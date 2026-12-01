@@ -183,3 +183,40 @@ describe('skipping', () => {
     expect(s.awayReport).toBeUndefined();
   });
 });
+
+describe('every-N windows', () => {
+  const mk = (s: ReturnType<typeof game>) =>
+    addDuty(s, { jobId: s.jobs[0].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: addDays('2026-12-01', 2) }, effort: 'standard' }, at('2026-12-01'));
+
+  it('a new duty has the full window with no penalty for waiting', () => {
+    const s = game();
+    const d = mk(s);
+    expect(dutyStatus(s.duties[0], '2026-12-01')).toBe('open');
+    expect(dutyStatus(s.duties[0], '2026-12-03')).toBe('due');
+    processDays(s, at('2026-12-03', 23));
+    expect(s.awayReport).toBeUndefined();
+    expect(completeDuty(s, d.id, at('2026-12-04', 3))!.chain).toBe(1); // 3 AM still counts for 12-03
+  });
+
+  it('doing it early rests until the window closes, then a new window opens', () => {
+    const s = game();
+    const d = mk(s);
+    completeDuty(s, d.id, at('2026-12-01'));
+    expect(dutyStatus(s.duties[0], '2026-12-02')).toBe('rest');
+    expect(canComplete(s.duties[0], '2026-12-03')).toBe(false);
+    expect(dutyStatus(s.duties[0], '2026-12-04')).toBe('open');
+    expect(completeDuty(s, d.id, at('2026-12-06'))!.chain).toBe(2);
+  });
+
+  it('a missed window breaks the chain once and opens a new window', () => {
+    const s = game();
+    const d = mk(s);
+    s.duties[0].chain = 5;
+    s.hero.wards = 0;
+    processDays(s, at('2026-12-05'));
+    expect(s.duties[0].chain).toBe(0);
+    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-06');
+    expect(dutyStatus(s.duties[0], '2026-12-05')).toBe('open');
+    expect(d.id).toBeTruthy();
+  });
+});

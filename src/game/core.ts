@@ -90,6 +90,17 @@ export function weekKey(key: string) {
   return addDays(key, -weekday(key));
 }
 
+/** "Due by Sun 3:59 AM · 2 days left" for a deadline game-day. */
+export function deadlineText(deadline: string, day: string, resetHour: number) {
+  const left = daysBetween(day, deadline);
+  const time = resetHour === 0 ? '11:59 PM' : `${resetHour - 1}:59 AM`;
+  const endDay = resetHour === 0 ? deadline : addDays(deadline, 1);
+  const wd = parseDay(endDay).toLocaleDateString('en-US', { weekday: 'short' });
+  if (left < 0) return `${-left} day${left === -1 ? '' : 's'} overdue`;
+  if (left === 0) return resetHour === 0 ? 'Due by 11:59 PM tonight' : `Due by ${time} tonight · last day`;
+  return `Due by ${wd} ${time} · ${left + 1} days left`;
+}
+
 export function msUntilReset(now: Date, resetHour: number) {
   const next = new Date(now);
   next.setHours(resetHour, 0, 0, 0);

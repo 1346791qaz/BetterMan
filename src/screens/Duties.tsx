@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
-import { daysBetween, fmt, weekKey } from '../game/core';
+import { addDays, daysBetween, deadlineText, fmt, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
 import { bonuses, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
 import type { Duty, GameState } from '../game/types';
@@ -25,29 +25,34 @@ function previewExp(s: GameState, d: Duty, day: string) {
   return Math.round(eff.exp * (1 + chain) * mom * (1 + b.jobExp / 100));
 }
 
-function dueText(d: Duty, day: string, st: DutyStatus) {
+function dayName(target: string, day: string) {
+  const n = daysBetween(day, target);
+  if (n <= 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  return new Date(`${target}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
   const c = d.cadence;
   if (c.type === 'honeydo') {
     if (d.done) return 'Complete';
     const n = daysBetween(day, c.due);
-    if (n > 1) return `Due in ${n} days${n >= 3 ? ' · early bonus' : ''}`;
-    if (n === 1) return 'Due tomorrow';
-    if (n === 0) return 'Due today';
-    return `${-n} day${n === -1 ? '' : 's'} overdue`;
+    return deadlineText(c.due, day, reset) + (n >= 3 ? ' · early bonus' : '');
   }
   if (c.type === 'weekly') {
     const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
     return `${count} of ${c.perWeek} this week`;
   }
   if (c.type === 'every') {
-    if (st === 'overdue') return 'Overdue';
     if (st === 'skipped') return 'Skipped, Chain held';
-    if (st === 'rest') return `Next in ${daysBetween(day, c.nextDue)} days`;
-    return `Every ${c.n} days`;
+    if (st === 'done') return `Done · next window opens ${dayName(addDays(c.nextDue, -(c.n - 1)), day)}`;
+    if (st === 'rest') return `Next window opens ${dayName(addDays(c.nextDue, -(c.n - 1)), day)}`;
+    return deadlineText(c.nextDue, day, reset);
   }
   if (st === 'rest') return 'Rest day';
   if (st === 'skipped') return 'Skipped, Chain held';
-  return 'Daily';
+  if (st === 'done') return 'Done today';
+  return deadlineText(day, day, reset);
 }
 
 export function Duties({ honey }: { honey?: boolean }) {
@@ -63,7 +68,7 @@ export function Duties({ honey }: { honey?: boolean }) {
     const reg = list.filter((d) => d.cadence.type !== 'honeydo');
     const st = (d: Duty) => dutyStatus(d, day);
     groups.push({ label: 'Due today', items: reg.filter((d) => st(d) === 'overdue' || st(d) === 'due') });
-    groups.push({ label: 'This week', items: reg.filter((d) => st(d) === 'open') });
+    groups.push({ label: 'Open', items: reg.filter((d) => st(d) === 'open').sort((a, b) => (a.cadence.type === 'every' ? a.cadence.nextDue : 'z').localeCompare(b.cadence.type === 'every' ? b.cadence.nextDue : 'z')) });
     groups.push({ label: 'Done', items: reg.filter((d) => st(d) === 'done') });
     groups.push({ label: 'Skipped today', items: reg.filter((d) => st(d) === 'skipped') });
     groups.push({ label: 'Resting today', items: reg.filter((d) => st(d) === 'rest') });
@@ -155,7 +160,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         <span className="grow col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: st === 'done' || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
-            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {dueText(duty, day, st)}</>}
+            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {dueText(duty, day, st, s.settings.dayResetHour)}</>}
             {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
           </span>
         </span>

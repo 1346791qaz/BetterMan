@@ -170,10 +170,13 @@ export function dutyStatus(d: Duty, day: string): DutyStatus {
       if (d.lastDoneDay === day) return count >= c.perWeek ? 'done' : 'done';
       return count >= c.perWeek ? 'done' : 'open';
     }
-    case 'every':
+    case 'every': {
+      // A window of n days ending on nextDue (the deadline day). Done early: rest until the next window opens.
       if (d.lastDoneDay === day) return 'done';
       if (c.nextDue < day) return 'overdue';
-      return c.nextDue === day ? 'due' : 'rest';
+      if (day < addDays(c.nextDue, -(c.n - 1))) return 'rest';
+      return c.nextDue === day ? 'due' : 'open';
+    }
     case 'honeydo':
       if (d.done) return 'finished';
       return c.due < day ? 'overdue' : 'open';
@@ -210,7 +213,7 @@ function missedOn(d: Duty, day: string): boolean {
     const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
     return count < c.perWeek;
   }
-  if (c.type === 'every') return c.nextDue <= day && (d.lastDoneDay ?? '') < c.nextDue;
+  if (c.type === 'every') return c.nextDue <= day;
   return false;
 }
 
@@ -242,7 +245,7 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
       }
     }
     for (const x of missed) {
-      if (x.cadence.type === 'every') x.cadence.nextDue = addDays(d, 1);
+      if (x.cadence.type === 'every') x.cadence.nextDue = addDays(d, x.cadence.n);
     }
     d = addDays(d, 1);
   }
@@ -403,7 +406,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
     duty.weekCount = duty.weekKey === wk ? (duty.weekCount ?? 0) + 1 : 1;
     duty.weekKey = wk;
   } else if (c.type === 'every') {
-    c.nextDue = addDays(day, c.n);
+    c.nextDue = addDays(c.nextDue < day ? day : c.nextDue, c.n);
   } else if (c.type === 'honeydo') {
     duty.done = true;
   }
@@ -457,7 +460,7 @@ export function skipsLeft(d: Duty, day: string) {
 export function canSkip(d: Duty, day: string) {
   if (d.archived || (d.cadence.type !== 'daily' && d.cadence.type !== 'every')) return false;
   const st = dutyStatus(d, day);
-  return (st === 'due' || st === 'overdue') && skipsLeft(d, day) > 0;
+  return (st === 'due' || st === 'overdue' || (d.cadence.type === 'every' && st === 'open')) && skipsLeft(d, day) > 0;
 }
 
 /** Skip today's occurrence: no reward, Chain held (neither broken nor grown). */
@@ -467,7 +470,7 @@ export function skipDuty(s: GameState, dutyId: string, now = new Date()) {
   const d = s.duties.find((x) => x.id === dutyId);
   if (!d || !canSkip(d, day)) return false;
   d.skippedDays = [...(d.skippedDays ?? []).filter((x) => x > addDays(day, -14)), day];
-  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(day, d.cadence.n);
+  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(d.cadence.nextDue < day ? day : d.cadence.nextDue, d.cadence.n);
   log(s, 'skip', `Skipped ${d.name} today. Chain held at ×${d.chain}.`, now.getTime());
   return true;
 }
@@ -477,7 +480,7 @@ export function unskipDuty(s: GameState, dutyId: string, now = new Date()) {
   const d = s.duties.find((x) => x.id === dutyId);
   if (!d?.skippedDays?.includes(day)) return false;
   d.skippedDays = d.skippedDays.filter((x) => x !== day);
-  if (d.cadence.type === 'every') d.cadence.nextDue = day;
+  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(d.cadence.nextDue, -d.cadence.n);
   log(s, 'undo', `Un-skipped ${d.name}.`, now.getTime());
   return true;
 }
@@ -494,7 +497,7 @@ export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
   duty.lastDoneDay = undefined;
   if (duty.cadence.type !== 'honeydo') duty.chain = Math.max(0, duty.chain - 1);
   if (duty.cadence.type === 'weekly') duty.weekCount = Math.max(0, (duty.weekCount ?? 1) - 1);
-  if (duty.cadence.type === 'every') duty.cadence.nextDue = day;
+  if (duty.cadence.type === 'every') duty.cadence.nextDue = addDays(duty.cadence.nextDue, -duty.cadence.n);
   if (duty.cadence.type === 'honeydo') duty.done = false;
   s.daily.completions = Math.max(0, s.daily.completions - 1);
   log(s, 'undo', `Undid ${duty.name}.`);

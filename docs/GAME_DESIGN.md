@@ -112,7 +112,7 @@ Hero EXP = sum of all job EXP. Hero curve = `2 * xpToNext(L)`, cap 99. The Hero 
 |---|---|
 | Name | Free text |
 | Job | One job |
-| Cadence | **Daily** (choose weekdays), **Weekly** (N times per week), **Custom** (every N days), **Honey-Do** (one-off) |
+| Cadence | **Daily** (choose weekdays), **Weekly** (N times per week), **Every N days** (an N-day window, see 6.2a), **Honey-Do** (one-off with due date) |
 | Effort | **Quick** (<10 min) 60 EXP · **Standard** (10-45 min) 120 EXP · **Heavy** (45+ min) 250 EXP |
 | Notes | Optional |
 
@@ -142,6 +142,13 @@ They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, 
 - Weekly duties chain by weeks met (N completions within the week).
 - At day reset, any scheduled occurrence not completed **breaks** its Chain, unless a Ward is used.
 - Chain milestones (7, 30, 100, 365) award a crate and a title.
+
+### 6.2a Deadlines and Every-N windows
+
+- Every duty's deadline is the end of its game day: the moment of the day reset (default 3:59 AM). The app always shows it, e.g. "Due by Fri 3:59 AM · 3 days left".
+- **Every N days** is a window of N game days. A duty created today with N = 3 is due by the reset after day 2 (today, tomorrow or the day after).
+- Done early: it rests until the window closes, then the next N-day window opens. Early completion never allows extra completions.
+- Window missed: counts as one missed day for its Chain (Ward rules apply), then a new N-day window starts.
 
 ### 6.3 Wards (streak savers)
 
@@ -568,3 +575,4 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - Honey-Do quests have due dates; rewards favor early completion (no growing bounty).
 - No cap on Boons.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
+- Every-N duties use N-day windows; all duties show their exact deadline (day reset time).

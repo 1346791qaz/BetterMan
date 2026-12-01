@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fx } from '../fx/fx';
-import { addDays } from '../game/core';
+import { addDays, deadlineText } from '../game/core';
 import { EFFORTS, GROUPS } from '../game/data';
 import { addDuty, today } from '../game/engine';
 import type { Cadence, Effort } from '../game/types';
@@ -26,7 +26,7 @@ export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; j
   const [weekdays, setWeekdays] = useState<number[]>(c?.type === 'daily' ? c.weekdays : [0, 1, 2, 3, 4, 5, 6]);
   const [perWeek, setPerWeek] = useState(c?.type === 'weekly' ? c.perWeek : 2);
   const [everyN, setEveryN] = useState(c?.type === 'every' ? c.n : 3);
-  const [due, setDue] = useState(c?.type === 'honeydo' ? c.due : addDays(day, 7));
+  const [due, setDue] = useState(c?.type === 'honeydo' ? c.due : addDays(day, 6));
   const [effort, setEffort] = useState<Effort>(existing?.effort ?? 'standard');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -38,7 +38,7 @@ export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; j
     const cadence: Cadence =
       kind === 'daily' ? { type: 'daily', weekdays: [...weekdays].sort() }
         : kind === 'weekly' ? { type: 'weekly', perWeek }
-          : kind === 'every' ? { type: 'every', n: everyN, nextDue: c?.type === 'every' ? c.nextDue : day }
+          : kind === 'every' ? { type: 'every', n: everyN, nextDue: c?.type === 'every' && c.n === everyN ? c.nextDue : addDays(day, everyN - 1) }
             : { type: 'honeydo', due };
     act((g) => {
       if (existing) {
@@ -105,11 +105,22 @@ export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; j
           </div>
         )}
         {kind === 'weekly' && <Stepper label="Times per week" value={perWeek} min={1} max={6} onChange={setPerWeek} />}
-        {kind === 'every' && <Stepper label="Every how many days" value={everyN} min={2} max={60} onChange={setEveryN} />}
+        {kind === 'every' && (
+          <>
+            <Stepper label="Every how many days" value={everyN} min={2} max={60} onChange={setEveryN} />
+            <span className="small muted">You get a {everyN}-day window to do it. {c?.type === 'every' && c.n === everyN ? '' : `First one: ${deadlineText(addDays(day, everyN - 1), day, s.settings.dayResetHour)}. `}Do it early and it rests until the window closes, then a new one opens.</span>
+          </>
+        )}
         {kind === 'honeydo' && (
           <div className="field">
             <label htmlFor="due">Due date</label>
+            <div className="row" style={{ gap: 6 }}>
+              {([['Today', 0], ['3 days', 2], ['1 week', 6], ['2 weeks', 13]] as [string, number][]).map(([l, n]) => (
+                <button key={l} className={`chip${due === addDays(day, n) ? ' on' : ''}`} style={{ flex: 1, justifyContent: 'center', padding: 0 }} onClick={() => { fx.tap(); setDue(addDays(day, n)); }}>{l}</button>
+              ))}
+            </div>
             <input id="due" type="date" className="input" value={due} min={existing ? undefined : day} onChange={(e) => e.target.value && setDue(e.target.value)} />
+            <span className="small" style={{ color: 'var(--gold)' }}>{deadlineText(due, day, s.settings.dayResetHour)}</span>
             <span className="small muted">Finish 3+ days early: +25% EXP and a better crate. Overdue loses 10% a day.</span>
           </div>
         )}
