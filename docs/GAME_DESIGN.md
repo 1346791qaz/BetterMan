@@ -568,6 +568,15 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 
 ---
 
+## 17a. Profiles (several heroes on one phone)
+
+- A "Who's playing?" picker lists every hero on the phone (max 8), with portrait, name, level and a lock if PIN-protected.
+- Optional 4 to 6 digit PIN per hero, hashed with PBKDF2. It is a gate, not encryption: saves stay readable on the device.
+- A PIN-protected hero locks again after 5 minutes in the background.
+- With a single hero and no PIN, the picker is skipped.
+- Each hero has its own save, settings, reminders and backups. Reminders from every hero are scheduled; with more than one hero, each notification is titled with the hero's name.
+- Existing single-hero saves migrate automatically into the first profile.
+
 ## 18. Decisions log
 
 - Hero name and portrait are set during onboarding.
@@ -575,5 +584,6 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - Honey-Do quests have due dates; rewards favor early completion (no growing bounty).
 - No cap on Boons.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
+- Multiple local profiles with optional PIN (no accounts, no encryption).
 - Every-N duties use N-day windows; all duties show their exact deadline (day reset time).
 - Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Delivered by the native Android app (Capacitor + local notifications): the next 7 days of reminders are re-planned after every change, each listing what will still be due at its moment.

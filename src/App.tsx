@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { configureFx, fx, motionReduced } from './fx/fx';
 import { FxLayer } from './fx/FxLayer';
 import type { CompletionResult } from './game/types';
@@ -19,12 +19,16 @@ import { RewardOverlay } from './screens/RewardOverlay';
 import { Settings } from './screens/Settings';
 import { Boons } from './screens/Boons';
 import { Title } from './screens/Title';
-import { getGame, useGame } from './store';
-import { ensureNotificationPermission, isNative, scheduleReminders } from './native';
+import { replanReminders, useGame, useLoaded, useProfiles } from './store';
+import { ensureNotificationPermission, isNative } from './native';
+import { ProfilePicker } from './screens/ProfilePicker';
 
 export default function App() {
   const game = useGame();
   const [started, setStarted] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const { profiles, currentId } = useProfiles();
+  const loaded = useLoaded();
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const [reward, setReward] = useState<CompletionResult | null>(null);
   const [crateId, setCrateId] = useState<string | null>(null);
@@ -38,8 +42,16 @@ export default function App() {
   const hasGame = !!game;
   useEffect(() => {
     if (!isNative || !hasGame || !started) return;
-    ensureNotificationPermission().then(() => { const g = getGame(); if (g) scheduleReminders(g); }).catch(() => undefined);
+    ensureNotificationPermission().then(() => replanReminders()).catch(() => undefined);
   }, [hasGame, started]);
+
+  // Switching heroes starts fresh on Home.
+  useEffect(() => {
+    setCreating(false);
+    setStack([{ name: 'home' }]);
+    setReward(null);
+    setCrateId(null);
+  }, [currentId]);
 
   // Android back button: every push adds a history entry; popstate pops one route (or closes an overlay).
   const overlayRef = useRef({ reward, crateId });
@@ -89,8 +101,10 @@ export default function App() {
 
   let content;
   if (!started) content = <Title onStart={() => setStarted(true)} />;
-  else if (!game) content = <Onboarding />;
-  else content = renderRoute(route);
+  else if (!game && loaded && (profiles.length === 0 || creating))
+    content = <Onboarding onCancel={profiles.length ? () => setCreating(false) : undefined} />;
+  else if (!game) content = <ProfilePicker onNew={() => setCreating(true)} />;
+  else content = <RequireGame>{renderRoute(route)}</RequireGame>;
 
   const reduced = motionReduced();
   return (
@@ -98,7 +112,7 @@ export default function App() {
       <div id="app-shell">
         <div className="stars" />
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={!started ? 'title' : !game ? 'onboard' : `${stack.length}-${route.name}`}
+          <motion.div key={!started ? 'title' : !game ? (creating || !profiles.length ? 'onboard' : 'picker') : `${currentId}-${stack.length}-${route.name}`}
             style={{ position: 'absolute', inset: 0 }}
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, filter: 'brightness(1.6)' }}
             animate={{ opacity: 1, y: 0, filter: 'brightness(1)' }}
@@ -108,15 +122,20 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
         <AnimatePresence>
-          {reward && <RewardOverlay key="reward" result={reward} onClose={closeOverlay} />}
+          {reward && game && <RewardOverlay key="reward" result={reward} onClose={closeOverlay} />}
         </AnimatePresence>
         <AnimatePresence>
-          {crateId && <CrateOverlay key={crateId} crateId={crateId} onClose={closeOverlay} />}
+          {crateId && game && <CrateOverlay key={crateId} crateId={crateId} onClose={closeOverlay} />}
         </AnimatePresence>
       </div>
       <FxLayer />
     </NavCtx.Provider>
   );
+}
+
+/** Screens assume a signed-in hero; while one animates out after signing out, render nothing. */
+function RequireGame({ children }: { children: ReactNode }) {
+  return useGame() ? <>{children}</> : null;
 }
 
 function renderRoute(r: Route) {

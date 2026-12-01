@@ -4,7 +4,7 @@ import { CONSUMABLES } from '../game/data';
 import { heroLevel } from '../game/core';
 import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
 import { useNav } from '../nav';
-import { act, useGame } from '../store';
+import { act, signOut, useGame, useProfiles } from '../store';
 import { useEffect, useState } from 'react';
 import { checkForUpdate, RELEASES_URL } from '../native';
 import { Icon } from '../ui/Icon';
@@ -13,6 +13,7 @@ import { Crystal, WardPips } from '../ui/kit';
 export function Home() {
   const s = useGame()!;
   const nav = useNav();
+  const { profiles } = useProfiles();
   const day = today(s);
   const prog = todayProgress(s, day);
   const hero = heroLevel(totalExp(s));
@@ -41,7 +42,15 @@ export function Home() {
     <div className="screen" style={{ overflow: 'hidden' }}>
       <div className="screen-body" style={{ padding: '0 18px calc(18px + var(--safe-bottom))', gap: 0 }}>
         <div className="row" style={{ justifyContent: 'space-between', height: 60 }}>
-          <span style={{ fontFamily: 'var(--serif)', letterSpacing: '.18em', fontSize: 13, color: 'var(--ink-2)' }}>BETTERMAN</span>
+          {profiles.length > 1 ? (
+            <button className="row" onClick={() => { fx.nav(); signOut(); }} aria-label="Switch hero"
+              style={{ gap: 8, padding: '6px 12px 6px 8px', borderRadius: 16, background: 'rgba(6,20,60,.55)', border: '1px solid rgba(170,210,255,.35)', color: 'var(--ink-2)' }}>
+              <Icon name="users" size={18} />
+              <span style={{ fontSize: 11, letterSpacing: '.12em' }}>SWITCH</span>
+            </button>
+          ) : (
+            <span style={{ fontFamily: 'var(--serif)', letterSpacing: '.18em', fontSize: 13, color: 'var(--ink-2)' }}>BETTERMAN</span>
+          )}
           <button className="row" onClick={() => nav.push({ name: 'hero' })}
             style={{ gap: 8, padding: '6px 12px', borderRadius: 16, background: 'rgba(6,20,60,.55)', border: '1px solid rgba(170,210,255,.35)' }}>
             <span style={{ fontSize: 11, letterSpacing: '.12em', color: '#cfe3ff' }}>WARDS</span>

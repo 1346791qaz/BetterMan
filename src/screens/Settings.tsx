@@ -3,10 +3,13 @@ import { fx } from '../fx/fx';
 import { uid } from '../game/core';
 import { dueSummary, reminders } from '../game/engine';
 import { showNow } from '../notify';
-import { APP_VERSION, ensureNotificationPermission, exactAlarmStatus, isNative, openExactAlarmSettings, RELEASES_URL, scheduleReminders, testNotification } from '../native';
+import { APP_VERSION, ensureNotificationPermission, exactAlarmStatus, isNative, openExactAlarmSettings, RELEASES_URL, testNotification } from '../native';
 import { useEffect } from 'react';
 import { useNav } from '../nav';
-import { act, exportSave, importSave, useGame, wipeGame } from '../store';
+import { act, checkPin, deleteProfile, exportSave, getCurrentId, hasPin, importSave, replanReminders, setPin, signOut, useGame, useProfiles } from '../store';
+import { AnimatePresence } from 'motion/react';
+import { Sheet } from '../ui/kit';
+import { PinPad } from '../ui/PinPad';
 import { resizeImage } from '../ui/image';
 import { Icon } from '../ui/Icon';
 import { Divider, GhostButton, Screen, Toggle } from '../ui/kit';
@@ -19,6 +22,13 @@ export function Settings() {
   const [confirmWipe, setConfirmWipe] = useState(false);
   const set = (f: (g: typeof s) => void) => act(f);
   const [note, setNote] = useState('');
+  const { profiles } = useProfiles();
+  const pinOn = hasPin(getCurrentId());
+  const [pinFlow, setPinFlow] = useState<null | 'set' | 'change' | 'change2' | 'remove' | 'delete'>(null);
+  const removeHero = async () => {
+    const id = getCurrentId();
+    if (id) await deleteProfile(id);
+  };
   const [notifStatus, setNotifStatus] = useState<{ perm: string; exact: string } | null>(null);
   const refreshStatus = async () => {
     if (!isNative) return;
@@ -49,6 +59,24 @@ export function Settings() {
         <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const p = await resizeImage(f, 480); set((g) => { g.hero.portrait = p; }); } }} />
       </label>
       {s.hero.portrait && <GhostButton onClick={() => set((g) => { g.hero.portrait = undefined; })}>Remove portrait</GhostButton>}
+
+      <div className="panel col" style={{ gap: 8 }}>
+        <div className="row">
+          <Icon name="lock" size={20} color={pinOn ? '#f0d48e' : '#9fb8e0'} />
+          <span className="grow">{pinOn ? 'PIN is on' : 'No PIN'}<br /><span className="small muted">{pinOn ? 'Asked when you pick this hero, and after 5 minutes away.' : 'Anyone using this phone can open this hero.'}</span></span>
+        </div>
+        <div className="row">
+          {pinOn ? (
+            <>
+              <GhostButton style={{ flex: 1 }} onClick={() => setPinFlow('change')}>Change PIN</GhostButton>
+              <GhostButton style={{ flex: 1 }} onClick={() => setPinFlow('remove')}>Remove PIN</GhostButton>
+            </>
+          ) : (
+            <GhostButton style={{ flex: 1 }} onClick={() => setPinFlow('set')}>Set a PIN</GhostButton>
+          )}
+        </div>
+      </div>
+      <GhostButton onClick={() => { signOut(); }}><Icon name="users" size={16} /> Switch hero{profiles.length > 1 ? ` (${profiles.length} on this phone)` : ''}</GhostButton>
 
       <Divider label="Feel" />
       <div className="panel col" style={{ gap: 0, padding: '4px 14px' }}>
@@ -90,7 +118,7 @@ export function Settings() {
             const p = await ensureNotificationPermission();
             if (p !== 'granted') { setNote('Notifications are blocked. Allow them for BetterMan in Android settings.'); return; }
             await testNotification(sum.title, sum.body);
-            await scheduleReminders(s);
+            replanReminders();
             setNote('Test sent. Your reminders are scheduled.');
             refreshStatus();
             return;
@@ -111,7 +139,7 @@ export function Settings() {
         <div className="panel col" style={{ gap: 8 }}>
           <span className="small">Notifications: <b style={{ color: notifStatus.perm === 'granted' ? '#86d69c' : '#f2a36b' }}>{notifStatus.perm === 'granted' ? 'allowed' : 'not allowed yet'}</b>
             {' · '}Exact timing: <b style={{ color: notifStatus.exact === 'granted' ? '#86d69c' : '#f2a36b' }}>{notifStatus.exact === 'granted' ? 'on' : 'off'}</b></span>
-          {notifStatus.perm !== 'granted' && <GhostButton onClick={async () => { await ensureNotificationPermission(); await scheduleReminders(s); refreshStatus(); }}>Allow notifications</GhostButton>}
+          {notifStatus.perm !== 'granted' && <GhostButton onClick={async () => { await ensureNotificationPermission(); replanReminders(); refreshStatus(); }}>Allow notifications</GhostButton>}
           {notifStatus.exact !== 'granted' && <GhostButton onClick={async () => { await openExactAlarmSettings(); refreshStatus(); }}>Allow exact timing</GhostButton>}
         </div>
       )}
@@ -143,16 +171,37 @@ export function Settings() {
       <Divider label="Danger" />
       {confirmWipe ? (
         <div className="col">
-          <span className="small" style={{ color: '#ffb3a8' }}>This erases your hero, jobs, duties and loot from this phone. Export a backup first if you might want it.</span>
+          <span className="small" style={{ color: '#ffb3a8' }}>This erases {s.hero.name}, with all jobs, duties and loot, from this phone. Other heroes are not affected. Export a backup first if you might want it.</span>
           <div className="row">
             <GhostButton style={{ flex: 1 }} onClick={() => setConfirmWipe(false)}>Cancel</GhostButton>
-            <GhostButton danger style={{ flex: 1 }} onClick={async () => { await wipeGame(); nav.reset({ name: 'home' }); }}>Erase everything</GhostButton>
+            <GhostButton danger style={{ flex: 1 }} onClick={() => (hasPin(getCurrentId()) ? setPinFlow('delete') : removeHero())}>Delete hero</GhostButton>
           </div>
         </div>
       ) : (
-        <GhostButton danger onClick={() => setConfirmWipe(true)}>Start over</GhostButton>
+        <GhostButton danger onClick={() => setConfirmWipe(true)}>Delete this hero</GhostButton>
       )}
       <span className="small muted" style={{ textAlign: 'center', marginTop: 10 }}>BetterMan {APP_VERSION} · Phase 1</span>
+      <AnimatePresence>
+        {pinFlow && (
+          <Sheet onClose={() => setPinFlow(null)}>
+            <div style={{ paddingTop: 18 }}>
+              {pinFlow === 'set' || pinFlow === 'change2' ? (
+                <PinPad mode="create" title={pinFlow === 'set' ? 'Choose a PIN' : 'Choose a new PIN'} onCancel={() => setPinFlow(null)}
+                  onSubmit={async (p) => { await setPin(getCurrentId()!, p); fx.ward(); setPinFlow(null); setMsg('PIN saved.'); return true; }} />
+              ) : (
+                <PinPad title="Enter your current PIN" subtitle={pinFlow === 'delete' ? `Confirm deleting ${s.hero.name}` : undefined} onCancel={() => setPinFlow(null)}
+                  onSubmit={async (p) => {
+                    if (!(await checkPin(getCurrentId()!, p))) return false;
+                    if (pinFlow === 'change') setPinFlow('change2');
+                    else if (pinFlow === 'remove') { await setPin(getCurrentId()!, null); setPinFlow(null); setMsg('PIN removed.'); }
+                    else if (pinFlow === 'delete') { setPinFlow(null); await removeHero(); }
+                    return true;
+                  }} />
+              )}
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
     </Screen>
   );
 }
