@@ -1,0 +1,29 @@
+import { createContext, useContext } from 'react';
+import type { CompletionResult } from './game/types';
+
+export type Route =
+  | { name: 'home' }
+  | { name: 'duties'; honey?: boolean }
+  | { name: 'dutyForm'; id?: string; honey?: boolean; jobId?: string }
+  | { name: 'jobForm'; id?: string }
+  | { name: 'hero' }
+  | { name: 'job'; id: string }
+  | { name: 'crates' }
+  | { name: 'inventory'; tab?: string }
+  | { name: 'journal' }
+  | { name: 'settings' }
+  | { name: 'boons' };
+
+export interface Nav {
+  route: Route;
+  push: (r: Route) => void;
+  back: () => void;
+  reset: (r: Route) => void;
+  showReward: (r: CompletionResult) => void;
+  openCrate: (crateId: string) => void;
+  /** From the reward overlay straight into a crate, reusing the overlay's history entry. */
+  swapToCrate: (crateId: string) => void;
+}
+
+export const NavCtx = createContext<Nav>(null as unknown as Nav);
+export const useNav = () => useContext(NavCtx);

@@ -1,0 +1,170 @@
+export type Group = 'hearth' | 'upkeep' | 'craft';
+export type Effort = 'quick' | 'standard' | 'heavy';
+export type Rarity = 0 | 1 | 2 | 3 | 4; // common, uncommon, rare, epic, legendary
+export type Slot =
+  | 'main' | 'off' | 'head' | 'body' | 'hands' | 'legs' | 'feet'
+  | 'ears' | 'neck' | 'wrist' | 'ring1' | 'ring2';
+
+export interface Job {
+  id: string;
+  name: string;
+  group: Group;
+  icon: string;
+  theme: string;
+  exp: number;
+  createdAt: number;
+}
+
+export type Cadence =
+  | { type: 'daily'; weekdays: number[] } // 0 = Monday ... 6 = Sunday
+  | { type: 'weekly'; perWeek: number }
+  | { type: 'every'; n: number; nextDue: string }
+  | { type: 'honeydo'; due: string };
+
+export interface Duty {
+  id: string;
+  jobId: string;
+  name: string;
+  cadence: Cadence;
+  effort: Effort;
+  chain: number;
+  bestChain: number;
+  archived: boolean;
+  done?: boolean; // honey-do finished
+  createdDay: string;
+  lastDoneDay?: string;
+  lastWardDay?: string;
+  skippedDays?: string[];
+  weekKey?: string;
+  weekCount?: number;
+}
+
+export interface TraitRoll { key: string; value: number }
+
+export interface Item {
+  id: string;
+  jobId: string;
+  slot: Slot;
+  tier: number; // 1..10
+  rarity: Rarity;
+  ilvl: number;
+  name: string;
+  stats: Record<string, number>;
+  traits: TraitRoll[];
+  obtainedAt: number;
+}
+
+export interface Crate {
+  id: string;
+  tier: Rarity;
+  jobId: string;
+  source: string;
+  seed: number;
+  at: number;
+}
+
+export interface BoonDef {
+  id: string;
+  name: string;
+  rarity: Rarity;
+  cooldownDays: number;
+  lastDroppedDay?: string;
+}
+
+export interface BoonHeld { id: string; defId: string; name: string; rarity: Rarity; at: number }
+
+export interface Relic { id: string; jobId: string; milestone: number; name: string; effect: string; value: number }
+
+export interface JournalEntry { at: number; kind: string; text: string }
+
+export interface Buff { key: string; remaining: number }
+
+export interface Settings {
+  dayResetHour: number;
+  sound: boolean;
+  haptics: boolean;
+  reducedMotion: boolean;
+  autoWard: boolean;
+  reminders?: Reminder[];
+  remindersQuiet?: boolean; // skip a reminder when nothing is due
+}
+
+export interface Reminder { id: string; time: string; on: boolean }
+
+export interface Daily {
+  day: string;
+  completions: number;
+  gatherEarned: number;
+  advEarned: number;
+  clearAwarded: boolean;
+  firstDutyBonus: boolean;
+  freeAdv: number;
+}
+
+export interface AwayReport { day: string; saved: string[]; broken: string[]; wardsUsed: number }
+
+export interface GameState {
+  version: 1;
+  createdAt: number;
+  hero: {
+    name: string;
+    title: string;
+    portrait?: string;
+    crowns: number;
+    wards: number;
+    wardProgress: number;
+    tokens: { adv: number; gather: number };
+    favors: Record<Group, number>;
+  };
+  jobs: Job[];
+  duties: Duty[];
+  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number }[];
+  items: Item[];
+  equipped: Record<string, Partial<Record<Slot, string>>>; // jobId -> slot -> itemId
+  crates: Crate[];
+  boonDefs: BoonDef[];
+  boons: BoonHeld[];
+  consumables: Record<string, number>;
+  materials: Record<string, number>;
+  titles: string[];
+  relics: Relic[];
+  relicSlots: (string | null)[];
+  buffs: Buff[];
+  journal: JournalEntry[];
+  settings: Settings;
+  lastProcessedDay: string;
+  daily: Daily;
+  pity: number;
+  seq: number;
+  awayReport?: AwayReport;
+}
+
+export interface CompletionResult {
+  dutyName: string;
+  jobId: string;
+  base: number;
+  lines: { label: string; value: string; tone?: string }[];
+  exp: number;
+  chain: number;
+  levelBefore: number;
+  honeyNote?: string;
+  levelAfter: number;
+  expBefore: number;
+  expAfter: number;
+  heroLevelBefore: number;
+  heroLevelAfter: number;
+  crates: Crate[];
+  relics: Relic[];
+  side: string[];
+  wardGained: boolean;
+  dailyClear: boolean;
+}
+
+export interface LootDrop {
+  kind: 'crowns' | 'gear' | 'consumable' | 'tokens' | 'boon' | 'title' | 'ward' | 'material';
+  rarity: Rarity;
+  name: string;
+  detail: string;
+  icon: string;
+  ref?: string;
+}

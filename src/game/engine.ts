@@ -1,0 +1,792 @@
+import {
+  addDays, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, newSeed, rng, uid, weekKey, weekday,
+  RARITY_NAMES, type Rng,
+} from './core';
+import {
+  CONSUMABLES, EFFORTS, GROUPS, MATERIALS, RELIC_MILESTONES, SLOTS, TIER_LEVELS, TITLES, TRAITS,
+  themeOf, tierForLevel,
+} from './data';
+import type {
+  AwayReport, BoonDef, CompletionResult, Crate, Duty, GameState, Group, Item, Job, LootDrop, Rarity, Relic, Slot,
+} from './types';
+
+// ======================= Caps and constants =======================
+export const BASE_WARD_CAP = 3;
+export const FAVOR_CAP = 30;
+export const ADV_HOLD_CAP = 10;
+export const ADV_EARN_CAP = 5;
+export const ADV_FREE = 3;
+export const GATHER_HOLD_CAP = 15;
+export const GATHER_EARN_CAP = 8;
+export const CHAIN_MILESTONES = [7, 30, 100, 365];
+
+// ======================= Creation =======================
+export function freshDaily(day: string) {
+  return { day, completions: 0, gatherEarned: 0, advEarned: 0, clearAwarded: false, firstDutyBonus: false, freeAdv: ADV_FREE };
+}
+
+export function newGame(opts: {
+  name: string;
+  portrait?: string;
+  jobs: { name: string; group: Group; icon: string; theme: string }[];
+  boons: { name: string; rarity: number; cooldownDays: number }[];
+  now: Date;
+  dayResetHour?: number;
+}): GameState {
+  const reset = opts.dayResetHour ?? 4;
+  const today = dayKey(opts.now, reset);
+  const jobs: Job[] = opts.jobs.map((j) => ({ ...j, id: uid(), exp: 0, createdAt: opts.now.getTime() }));
+  const s: GameState = {
+    version: 1,
+    createdAt: opts.now.getTime(),
+    hero: {
+      name: opts.name || 'Hero of the House',
+      title: 'Novice of the Hearth',
+      portrait: opts.portrait,
+      crowns: 100,
+      wards: 1,
+      wardProgress: 0,
+      tokens: { adv: 0, gather: 0 },
+      favors: { hearth: 0, upkeep: 0, craft: 0 },
+    },
+    jobs,
+    duties: [],
+    completions: [],
+    items: [],
+    equipped: {},
+    crates: [],
+    boonDefs: opts.boons.map((b) => ({ id: uid(), name: b.name, rarity: clampRarity(b.rarity), cooldownDays: b.cooldownDays })),
+    boons: [],
+    consumables: {},
+    materials: {},
+    titles: ['Novice of the Hearth'],
+    relics: [],
+    relicSlots: [null, null, null, null, null],
+    buffs: [],
+    journal: [{ at: opts.now.getTime(), kind: 'start', text: 'Your story begins.' }],
+    settings: { dayResetHour: reset, sound: true, haptics: true, reducedMotion: false, autoWard: true },
+    lastProcessedDay: today,
+    daily: freshDaily(today),
+    pity: 0,
+    seq: newSeed(),
+  };
+  // Starter kit: one item for each job's main hand and a welcome crate.
+  const r = rng(s.seq);
+  for (const j of jobs) {
+    const it = generateItem(r, j, 1, 0, 'main', 1, opts.now.getTime());
+    s.items.push(it);
+    s.equipped[j.id] = { main: it.id };
+  }
+  if (jobs[0]) s.crates.push({ id: uid(), tier: 1, jobId: jobs[0].id, source: 'Welcome gift', seed: newSeed(), at: opts.now.getTime() });
+  return s;
+}
+
+const nextRng = (s: GameState) => {
+  s.seq = (s.seq + 0x9e3779b9) >>> 0;
+  return rng(s.seq);
+};
+
+const log = (s: GameState, kind: string, text: string, at = Date.now()) => {
+  s.journal.unshift({ at, kind, text });
+  if (s.journal.length > 500) s.journal.length = 500;
+};
+
+export const today = (s: GameState, now = new Date()) => dayKey(now, s.settings.dayResetHour);
+export const jobById = (s: GameState, id: string) => s.jobs.find((j) => j.id === id);
+export const totalExp = (s: GameState) => s.jobs.reduce((a, j) => a + j.exp, 0);
+export const wardCap = (s: GameState) =>
+  BASE_WARD_CAP + Math.min(1, activeRelics(s).filter((r) => r.effect === 'wardCap').length);
+export const activeRelics = (s: GameState) =>
+  s.relicSlots.map((id) => s.relics.find((r) => r.id === id)).filter(Boolean) as Relic[];
+
+// ======================= Bonuses =======================
+export interface Bonuses {
+  jobExp: number; crateChance: number; chainCap: number; honeyFavor: number; doubleChain: number;
+  crowns: number; fortune: number; firstDutyToken: boolean; wardFast: boolean;
+}
+
+export function equippedItems(s: GameState, jobId: string): Item[] {
+  const eq = s.equipped[jobId] ?? {};
+  return Object.values(eq).map((id) => s.items.find((i) => i.id === id)).filter(Boolean) as Item[];
+}
+
+export function setCounts(items: Item[]) {
+  const c: Record<number, number> = {};
+  for (const it of items) c[it.tier] = (c[it.tier] ?? 0) + 1;
+  return c;
+}
+
+export function bonuses(s: GameState, jobId?: string): Bonuses {
+  const b: Bonuses = { jobExp: 0, crateChance: 0, chainCap: 0, honeyFavor: 0, doubleChain: 0, crowns: 0, fortune: 0, firstDutyToken: false, wardFast: false };
+  for (const job of s.jobs) {
+    const items = equippedItems(s, job.id);
+    const mine = job.id === jobId;
+    for (const it of items) {
+      b.fortune += it.stats.Fortune ?? 0;
+      for (const t of it.traits) {
+        switch (t.key) {
+          case 'crowns': b.crowns += t.value; break;
+          case 'fortune': b.fortune += t.value; break;
+          case 'firstDutyToken': b.firstDutyToken = true; break;
+          case 'wardFast': b.wardFast = true; break;
+          default:
+            if (!mine) break;
+            if (t.key === 'jobExp') b.jobExp += t.value;
+            if (t.key === 'crateChance') b.crateChance += t.value;
+            if (t.key === 'chainCap') b.chainCap += t.value;
+            if (t.key === 'honeyFavor') b.honeyFavor += t.value;
+            if (t.key === 'doubleChain') b.doubleChain += t.value;
+        }
+      }
+    }
+    if (mine && Object.values(setCounts(items)).some((n) => n >= 4)) b.jobExp += 5;
+  }
+  for (const r of activeRelics(s)) {
+    if (r.effect === 'crowns') b.crowns += r.value;
+    if (r.jobId === jobId && r.effect === 'jobExp') b.jobExp += r.value;
+    if (r.jobId === jobId && r.effect === 'crateChance') b.crateChance += r.value;
+  }
+  b.jobExp = Math.min(b.jobExp, 30);
+  b.crateChance = Math.min(b.crateChance, 10);
+  b.crowns = Math.min(b.crowns, 50);
+  b.chainCap = Math.min(b.chainCap, 50);
+  return b;
+}
+
+export const fortuneUpgradeChance = (fortune: number) => Math.min(fortune / 1000, 0.15);
+
+// ======================= Schedule =======================
+export type DutyStatus = 'due' | 'done' | 'rest' | 'open' | 'overdue' | 'finished' | 'skipped';
+
+export function dutyStatus(d: Duty, day: string): DutyStatus {
+  const c = d.cadence;
+  if ((c.type === 'daily' || c.type === 'every') && d.skippedDays?.includes(day) && d.lastDoneDay !== day) return 'skipped';
+  switch (c.type) {
+    case 'daily':
+      if (d.lastDoneDay === day) return 'done';
+      return c.weekdays.includes(weekday(day)) ? 'due' : 'rest';
+    case 'weekly': {
+      const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
+      if (d.lastDoneDay === day) return count >= c.perWeek ? 'done' : 'done';
+      return count >= c.perWeek ? 'done' : 'open';
+    }
+    case 'every': {
+      // A window of n days ending on nextDue (the deadline day). Done early: rest until the next window opens.
+      if (d.lastDoneDay === day) return 'done';
+      if (c.nextDue < day) return 'overdue';
+      if (day < addDays(c.nextDue, -(c.n - 1))) return 'rest';
+      return c.nextDue === day ? 'due' : 'open';
+    }
+    case 'honeydo':
+      if (d.done) return 'finished';
+      return c.due < day ? 'overdue' : 'open';
+  }
+}
+
+export const canComplete = (d: Duty, day: string) => {
+  if (d.archived) return false;
+  const st = dutyStatus(d, day);
+  return st === 'due' || st === 'open' || st === 'overdue';
+};
+
+/** Today's scheduled count for the Home screen: daily and every-N duties due today. */
+export function todayProgress(s: GameState, day: string) {
+  let total = 0;
+  let done = 0;
+  for (const d of s.duties) {
+    if (d.archived || d.cadence.type === 'honeydo' || d.cadence.type === 'weekly') continue;
+    const st = dutyStatus(d, day);
+    if (st === 'due' || st === 'overdue') total++;
+    if (st === 'done') { total++; done++; }
+  }
+  return { total, done };
+}
+
+function missedOn(d: Duty, day: string): boolean {
+  if (d.archived || d.createdDay > day) return false;
+  const c = d.cadence;
+  if (d.skippedDays?.includes(day)) return false;
+  if (c.type === 'daily') return c.weekdays.includes(weekday(day)) && d.lastDoneDay !== day;
+  if (c.type === 'weekly') {
+    if (weekday(day) !== 6) return false;
+    if (d.createdDay > weekKey(day)) return false; // created mid-week: grace week
+    const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
+    return count < c.perWeek;
+  }
+  if (c.type === 'every') return c.nextDue <= day;
+  return false;
+}
+
+/** Roll the calendar forward to `now`: break or save Chains for missed days, reset dailies. */
+export function processDays(s: GameState, now = new Date()): AwayReport | null {
+  const t = today(s, now);
+  if (s.lastProcessedDay >= t) return null;
+  const report: AwayReport = { day: t, saved: [], broken: [], wardsUsed: 0 };
+  let d = s.lastProcessedDay;
+  let guard = 0;
+  while (d < t && guard++ < 400) {
+    const missed = s.duties.filter((x) => missedOn(x, d));
+    const atRisk = missed.filter((x) => x.chain > 0);
+    const wardable = atRisk.filter((x) => x.chain >= 3 && x.lastWardDay !== addDays(d, -1));
+    let useWard = s.settings.autoWard && wardable.length > 0 && s.hero.wards > 0;
+    if (useWard) {
+      s.hero.wards--;
+      report.wardsUsed++;
+      log(s, 'ward', `A Ward shattered to protect ${wardable.map((x) => x.name).join(', ')}.`);
+    }
+    for (const x of atRisk) {
+      if (useWard && wardable.includes(x)) {
+        x.lastWardDay = d;
+        if (!report.saved.includes(x.name)) report.saved.push(x.name);
+      } else {
+        if (!report.broken.includes(x.name)) report.broken.push(x.name);
+        log(s, 'chain', `Chain broken: ${x.name} (was ×${x.chain}).`);
+        x.chain = 0;
+      }
+    }
+    for (const x of missed) {
+      if (x.cadence.type === 'every') x.cadence.nextDue = addDays(d, x.cadence.n);
+    }
+    d = addDays(d, 1);
+  }
+  s.lastProcessedDay = t;
+  s.daily = freshDaily(t);
+  const anything = report.saved.length || report.broken.length;
+  if (anything) s.awayReport = report;
+  return anything ? report : null;
+}
+
+// ======================= Completing a duty =======================
+function honeyModifier(due: string, day: string) {
+  const early = daysBetween(day, due);
+  if (early >= 3) return { mod: 0.25, crateUp: 1, note: `${early} days early` };
+  if (early > 0) return { mod: 0.1, crateUp: 0, note: 'before the due date' };
+  if (early === 0) return { mod: 0, crateUp: 0, note: 'on the due date' };
+  return { mod: Math.max(-0.5, 0.1 * early), crateUp: 0, note: `${-early} day${early === -1 ? '' : 's'} overdue` };
+}
+
+export function completeDuty(s: GameState, dutyId: string, now = new Date()): CompletionResult | null {
+  processDays(s, now);
+  const day = today(s, now);
+  const duty = s.duties.find((d) => d.id === dutyId);
+  if (!duty || !canComplete(duty, day)) return null;
+  const job = jobById(s, duty.jobId);
+  if (!job) return null;
+  const r = nextRng(s);
+  const b = bonuses(s, job.id);
+  const eff = EFFORTS[duty.effort];
+  const lines: CompletionResult['lines'] = [];
+  const side: string[] = [];
+  const crates: Crate[] = [];
+  const relics: Relic[] = [];
+  const at = now.getTime();
+
+  const isHoney = duty.cadence.type === 'honeydo';
+  let base: number = eff.exp;
+  let mult = 1;
+  let honeyNote: string | undefined;
+  let honeyCrateUp = 0;
+  if (isHoney) {
+    base = Math.round(eff.exp * 2.5);
+    const hm = honeyModifier((duty.cadence as { due: string }).due, day);
+    honeyNote = hm.note;
+    honeyCrateUp = hm.crateUp;
+    if (hm.mod !== 0) {
+      mult *= 1 + hm.mod;
+      lines.push({ label: `Honey-Do, ${hm.note}`, value: `${hm.mod > 0 ? '+' : ''}${Math.round(hm.mod * 100)}%`, tone: hm.mod > 0 ? 'gold' : 'ember' });
+    }
+  }
+  lines.unshift({ label: isHoney ? 'Base (Honey-Do)' : 'Base', value: fmt(base) });
+
+  // Chain
+  if (!isHoney) {
+    duty.chain += 1;
+    if (b.doubleChain && r.chance(b.doubleChain / 100)) {
+      duty.chain += 1;
+      side.push('Lucky link! Chain +2');
+    }
+    duty.bestChain = Math.max(duty.bestChain, duty.chain);
+    const chainBonus = Math.min(0.1 * duty.chain, 1 + b.chainCap / 100);
+    mult *= 1 + chainBonus;
+    lines.push({ label: `Chain ×${duty.chain} bonus`, value: `+${Math.round(chainBonus * 100)}%`, tone: 'gold' });
+  }
+
+  // Buff
+  const mom = s.buffs.find((x) => x.key === 'momentum');
+  if (mom) {
+    mult *= 2;
+    mom.remaining--;
+    lines.push({ label: 'Elixir of Momentum', value: '×2', tone: 'epic' });
+  }
+  if (b.jobExp > 0) {
+    mult *= 1 + b.jobExp / 100;
+    lines.push({ label: 'Gear and Relics', value: `+${b.jobExp}%`, tone: 'rare' });
+  }
+  const exp = Math.round(base * mult);
+
+  const levelBefore = jobLevel(job.exp).level;
+  const heroBefore = heroLevel(totalExp(s)).level;
+  const expBefore = job.exp;
+  job.exp += exp;
+  const levelAfter = jobLevel(job.exp).level;
+  const heroAfter = heroLevel(totalExp(s)).level;
+
+  for (let L = levelBefore + 1; L <= levelAfter; L++) {
+    const c: Crate = { id: uid(), tier: L % 5 === 0 ? 2 : 1, jobId: job.id, source: `${job.name} reached Lv ${L}`, seed: newSeed(), at };
+    crates.push(c);
+    log(s, 'level', `${job.name} reached level ${L}.`, at);
+    const ms = RELIC_MILESTONES.find((m) => m.level === L);
+    if (ms) {
+      const theme = themeOf(job.theme);
+      const relic: Relic = { id: uid(), jobId: job.id, milestone: L, name: theme.relics[RELIC_MILESTONES.indexOf(ms)], effect: ms.effect, value: ms.value };
+      s.relics.push(relic);
+      relics.push(relic);
+      const free = s.relicSlots.indexOf(null);
+      if (free >= 0) s.relicSlots[free] = relic.id;
+      log(s, 'relic', `Relic earned: ${relic.name}.`, at);
+    }
+    if (SLOTS.some((x) => x.unlock === L)) side.push(`New gear slot unlocked: ${SLOTS.filter((x) => x.unlock === L).map((x) => x.label).join(', ')}`);
+    if (TIER_LEVELS.includes(L) && L > 1) side.push(`New gear tier: ${themeOf(job.theme).sets[tierForLevel(L) - 1]} set`);
+  }
+  if (heroAfter > heroBefore) log(s, 'hero', `Hero level ${heroAfter}!`, at);
+
+  // Chain milestones
+  if (!isHoney && CHAIN_MILESTONES.includes(duty.chain)) {
+    const tier = clampRarity(CHAIN_MILESTONES.indexOf(duty.chain) + 1);
+    crates.push({ id: uid(), tier, jobId: job.id, source: `${duty.name}: Chain ×${duty.chain}`, seed: newSeed(), at });
+    side.push(`Chain milestone ×${duty.chain}!`);
+    log(s, 'chain', `Chain milestone: ${duty.name} ×${duty.chain}.`, at);
+  }
+
+  // Favors
+  const fav = 1 + (isHoney ? b.honeyFavor : 0);
+  s.hero.favors[job.group] = Math.min(FAVOR_CAP, s.hero.favors[job.group] + fav);
+  side.push(`+${fav} ${GROUPS[job.group].name} Favor`);
+
+  // Gathering tokens
+  let g = duty.effort === 'quick' ? (r.chance(0.3) ? 1 : 0) : duty.effort === 'standard' ? 1 : 2;
+  g = Math.max(0, Math.min(g, GATHER_EARN_CAP - s.daily.gatherEarned, GATHER_HOLD_CAP - s.hero.tokens.gather));
+  if (g > 0) {
+    s.daily.gatherEarned += g;
+    s.hero.tokens.gather += g;
+    side.push(`+${g} Gathering Token${g > 1 ? 's' : ''}`);
+  }
+
+  // Adventure tokens
+  s.daily.completions++;
+  let a = s.daily.completions % 3 === 0 ? 1 : 0;
+  if (b.firstDutyToken && !s.daily.firstDutyBonus) {
+    s.daily.firstDutyBonus = true;
+    a++;
+  }
+  a = Math.max(0, Math.min(a, ADV_EARN_CAP - s.daily.advEarned, ADV_HOLD_CAP - s.hero.tokens.adv));
+  if (a > 0) {
+    s.daily.advEarned += a;
+    s.hero.tokens.adv += a;
+    side.push(`+${a} Adventure Token`);
+  }
+
+  // Wards
+  let wardGained = false;
+  s.hero.wardProgress++;
+  if (s.hero.wardProgress >= (b.wardFast ? 6 : 7)) {
+    s.hero.wardProgress = 0;
+    if (s.hero.wards < wardCap(s)) {
+      s.hero.wards++;
+      wardGained = true;
+      side.push('A Ward has recharged');
+    }
+  }
+
+  // Mark the duty
+  duty.lastDoneDay = day;
+  const c = duty.cadence;
+  if (c.type === 'weekly') {
+    const wk = weekKey(day);
+    duty.weekCount = duty.weekKey === wk ? (duty.weekCount ?? 0) + 1 : 1;
+    duty.weekKey = wk;
+  } else if (c.type === 'every') {
+    c.nextDue = addDays(c.nextDue < day ? day : c.nextDue, c.n);
+  } else if (c.type === 'honeydo') {
+    duty.done = true;
+  }
+
+  // Crates
+  const charm = s.buffs.find((x) => x.key === 'crateCharm');
+  if (isHoney) {
+    const tier = clampRarity({ quick: 1, standard: 2, heavy: 3 }[duty.effort] + honeyCrateUp);
+    crates.push({ id: uid(), tier, jobId: job.id, source: `Honey-Do: ${duty.name}`, seed: newSeed(), at });
+  } else {
+    const chance = eff.crate + Math.min(duty.chain, 20) * 0.01 + b.crateChance / 100 + (charm ? 0.1 : 0);
+    if (r.chance(chance)) {
+      const tier = r.weighted<Rarity>([[0, 60], [1, 28], [2, 10], [3, 2]]);
+      crates.push({ id: uid(), tier, jobId: job.id, source: duty.name, seed: newSeed(), at });
+    }
+  }
+  if (charm) charm.remaining--;
+
+  // Daily clear
+  let dailyClear = false;
+  const prog = todayProgress(s, day);
+  if (!s.daily.clearAwarded && prog.total > 0 && prog.done === prog.total) {
+    s.daily.clearAwarded = true;
+    dailyClear = true;
+    const tier = r.weighted<Rarity>([[1, 70], [2, 25], [3, 5]]);
+    crates.push({ id: uid(), tier, jobId: job.id, source: 'All duties cleared today', seed: newSeed(), at });
+    log(s, 'clear', 'Every duty cleared today.', at);
+  }
+
+  s.buffs = s.buffs.filter((x) => x.remaining > 0);
+  s.crates.push(...crates);
+  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp });
+  log(s, 'duty', `${duty.name} complete. +${fmt(exp)} ${job.name} EXP.`, at);
+
+  return {
+    dutyName: duty.name, jobId: job.id, base, lines, exp, chain: duty.chain,
+    levelBefore, levelAfter, expBefore, expAfter: job.exp, heroLevelBefore: heroBefore, heroLevelAfter: heroAfter,
+    crates, relics, side, wardGained, dailyClear, honeyNote,
+  };
+}
+
+/** Undo the most recent completion of a duty today (mis-tap protection). Rewards already granted stay. */
+// ======================= Reminders =======================
+export const DEFAULT_REMINDERS = ['07:00', '12:00', '17:00', '22:00'];
+
+export function reminders(s: GameState) {
+  return s.settings.reminders ?? DEFAULT_REMINDERS.map((time, i) => ({ id: `r${i}`, time, on: true }));
+}
+
+/** What is still actionable at a given moment, for a compact notification. Pure: does not roll days. */
+export function dueSummary(s: GameState, at = new Date()) {
+  const day = today(s, at);
+  const items: { name: string; note: string; sort: string }[] = [];
+  for (const d of s.duties) {
+    if (d.archived) continue;
+    const st = dutyStatus(d, day);
+    if (st !== 'due' && st !== 'open' && st !== 'overdue') continue;
+    const c = d.cadence;
+    if (c.type === 'daily') items.push({ name: d.name, note: 'tonight', sort: day });
+    else if (c.type === 'every') {
+      const left = daysBetween(day, c.nextDue);
+      items.push({ name: d.name, note: left <= 0 ? 'tonight' : `${left + 1}d left`, sort: c.nextDue });
+    } else if (c.type === 'weekly') {
+      const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
+      items.push({ name: d.name, note: `${count}/${c.perWeek} this wk`, sort: addDays(weekKey(day), 6) });
+    } else if (c.type === 'honeydo') {
+      const left = daysBetween(day, c.due);
+      const wd = new Date(`${c.due}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
+      items.push({ name: d.name, note: left < 0 ? 'overdue' : left === 0 ? 'today' : `due ${wd}`, sort: c.due });
+    }
+  }
+  items.sort((a, b) => a.sort.localeCompare(b.sort));
+  const title = items.length ? `BetterMan · ${items.length} due` : 'BetterMan · all clear';
+  const body = items.length ? items.map((i) => `${i.name} (${i.note})`).join(' · ') : 'Nothing due right now. Rest, hero.';
+  return { count: items.length, title, body };
+}
+
+// ======================= Skipping =======================
+export const SKIP_LIMIT = 2; // per duty, per rolling 7 days
+
+export function skipsLeft(d: Duty, day: string) {
+  const recent = (d.skippedDays ?? []).filter((x) => x > addDays(day, -7) && x <= day);
+  return Math.max(0, SKIP_LIMIT - recent.length);
+}
+
+export function canSkip(d: Duty, day: string) {
+  if (d.archived || (d.cadence.type !== 'daily' && d.cadence.type !== 'every')) return false;
+  const st = dutyStatus(d, day);
+  return (st === 'due' || st === 'overdue' || (d.cadence.type === 'every' && st === 'open')) && skipsLeft(d, day) > 0;
+}
+
+/** Skip today's occurrence: no reward, Chain held (neither broken nor grown). */
+export function skipDuty(s: GameState, dutyId: string, now = new Date()) {
+  processDays(s, now);
+  const day = today(s, now);
+  const d = s.duties.find((x) => x.id === dutyId);
+  if (!d || !canSkip(d, day)) return false;
+  d.skippedDays = [...(d.skippedDays ?? []).filter((x) => x > addDays(day, -14)), day];
+  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(d.cadence.nextDue < day ? day : d.cadence.nextDue, d.cadence.n);
+  log(s, 'skip', `Skipped ${d.name} today. Chain held at ×${d.chain}.`, now.getTime());
+  return true;
+}
+
+export function unskipDuty(s: GameState, dutyId: string, now = new Date()) {
+  const day = today(s, now);
+  const d = s.duties.find((x) => x.id === dutyId);
+  if (!d?.skippedDays?.includes(day)) return false;
+  d.skippedDays = d.skippedDays.filter((x) => x !== day);
+  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(d.cadence.nextDue, -d.cadence.n);
+  log(s, 'undo', `Un-skipped ${d.name}.`, now.getTime());
+  return true;
+}
+
+export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
+  const day = today(s, now);
+  const idx = s.completions.map((c) => c.dutyId).lastIndexOf(dutyId);
+  const comp = s.completions[idx];
+  const duty = s.duties.find((d) => d.id === dutyId);
+  const job = duty && jobById(s, duty.jobId);
+  if (!comp || comp.day !== day || !duty || !job) return false;
+  job.exp = Math.max(0, job.exp - comp.exp);
+  s.completions.splice(idx, 1);
+  duty.lastDoneDay = undefined;
+  if (duty.cadence.type !== 'honeydo') duty.chain = Math.max(0, duty.chain - 1);
+  if (duty.cadence.type === 'weekly') duty.weekCount = Math.max(0, (duty.weekCount ?? 1) - 1);
+  if (duty.cadence.type === 'every') duty.cadence.nextDue = addDays(duty.cadence.nextDue, -duty.cadence.n);
+  if (duty.cadence.type === 'honeydo') duty.done = false;
+  s.daily.completions = Math.max(0, s.daily.completions - 1);
+  log(s, 'undo', `Undid ${duty.name}.`);
+  return true;
+}
+
+// ======================= Gear =======================
+export function unlockedSlots(level: number) {
+  return SLOTS.filter((x) => x.unlock <= level);
+}
+
+export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, slot?: Slot, tier?: number, at = Date.now()): Item {
+  const slots = unlockedSlots(level);
+  const sd = slot ? SLOTS.find((x) => x.slot === slot)! : r.pick(slots);
+  const maxTier = tierForLevel(level);
+  const t = tier ?? (r.chance(0.75) || maxTier === 1 ? maxTier : r.int(1, maxTier - 1));
+  const ilvl = TIER_LEVELS[t - 1] + [0, 2, 4, 6, 8][rarity];
+  const budget = Math.round((4 + 1.2 * ilvl) * sd.weight);
+  const g = GROUPS[job.group];
+  const sec = r.chance(0.5) ? 'Haste' : 'Fortune';
+  const stats: Record<string, number> = {
+    [g.primaryA]: Math.max(1, Math.round(budget * 0.6)),
+    [g.primaryB]: Math.max(1, Math.round(budget * 0.3)),
+    [sec]: Math.max(1, Math.round(budget * 0.1)),
+  };
+  const traits: Item['traits'] = [];
+  const normalCount = rarity === 4 ? 3 : rarity;
+  const scale = Math.min(1, 0.5 + ilvl / 110);
+  const pool = TRAITS.filter((x) => !x.legendary);
+  while (traits.length < normalCount) {
+    const td = r.pick(pool);
+    if (traits.some((x) => x.key === td.key)) continue;
+    traits.push({ key: td.key, value: rollTrait(r, td.min, td.max, scale) });
+  }
+  if (rarity === 4) {
+    const td = r.pick(TRAITS.filter((x) => x.legendary));
+    traits.push({ key: td.key, value: td.min });
+  }
+  const theme = themeOf(job.theme);
+  return {
+    id: uid(), jobId: job.id, slot: sd.slot, tier: t, rarity, ilvl,
+    name: `${theme.sets[t - 1]} ${theme.nouns[sd.base]}`,
+    stats, traits, obtainedAt: at,
+  };
+}
+
+function rollTrait(r: Rng, min: number, max: number, scale: number) {
+  if (min === max) return min;
+  return Math.max(min, Math.round(min + (max - min) * (0.3 + 0.7 * r.next()) * scale));
+}
+
+export const itemScore = (it: Item) => Object.values(it.stats).reduce((a, b) => a + b, 0) + it.traits.length * 8;
+
+export function equip(s: GameState, itemId: string) {
+  const it = s.items.find((x) => x.id === itemId);
+  const job = it && jobById(s, it.jobId);
+  if (!it || !job) return false;
+  let slot = it.slot;
+  const lv = jobLevel(job.exp).level;
+  // Rings fit either ring slot
+  if (slot === 'ring1' || slot === 'ring2') {
+    const eq = s.equipped[job.id] ?? {};
+    const r1ok = lv >= 18, r2ok = lv >= 20;
+    if (r1ok && !eq.ring1) slot = 'ring1';
+    else if (r2ok && !eq.ring2) slot = 'ring2';
+    else if (r1ok) slot = 'ring1';
+    else return false;
+  }
+  const sd = SLOTS.find((x) => x.slot === slot)!;
+  if (lv < sd.unlock || lv < TIER_LEVELS[it.tier - 1]) return false;
+  s.equipped[job.id] = { ...(s.equipped[job.id] ?? {}), [slot]: it.id };
+  for (const [k, v] of Object.entries(s.equipped[job.id])) {
+    if (v === it.id && k !== slot) delete (s.equipped[job.id] as Record<string, string>)[k];
+  }
+  return true;
+}
+
+export const isEquipped = (s: GameState, itemId: string) =>
+  Object.values(s.equipped).some((eq) => Object.values(eq).includes(itemId));
+
+export const salvageValue = (it: Item) => Math.round((8 + it.ilvl * 2) * [1, 1.6, 2.5, 4, 7][it.rarity]);
+
+export function salvage(s: GameState, itemId: string) {
+  const it = s.items.find((x) => x.id === itemId);
+  if (!it || isEquipped(s, itemId)) return 0;
+  const v = salvageValue(it);
+  s.hero.crowns += v;
+  s.items = s.items.filter((x) => x.id !== itemId);
+  return v;
+}
+
+// ======================= Crates =======================
+const CRATE_ROLLS = [2, 3, 3, 4, 5];
+const CRATE_ODDS: [Rarity, number][][] = [
+  [[0, 70], [1, 25], [2, 5]],
+  [[0, 45], [1, 40], [2, 13], [3, 2]],
+  [[0, 20], [1, 45], [2, 28], [3, 6], [4, 1]],
+  [[1, 30], [2, 45], [3, 20], [4, 5]],
+  [[2, 40], [3, 45], [4, 15]],
+];
+const CATEGORY_WEIGHTS: [LootDrop['kind'], number][] = [
+  ['crowns', 28], ['material', 24], ['gear', 16], ['consumable', 12], ['tokens', 8], ['boon', 6], ['title', 4], ['ward', 2],
+];
+const CROWN_RANGES = [[20, 50], [50, 100], [100, 180], [180, 280], [280, 400]];
+
+export function openCrate(s: GameState, crateId: string, now = new Date()): LootDrop[] {
+  const crate = s.crates.find((c) => c.id === crateId);
+  if (!crate) return [];
+  s.crates = s.crates.filter((c) => c.id !== crateId);
+  const r = rng(crate.seed);
+  const job = jobById(s, crate.jobId) ?? s.jobs[0];
+  const lv = job ? jobLevel(job.exp).level : 1;
+  const b = bonuses(s, job?.id);
+  const day = today(s, now);
+
+  // Rarities first
+  const rar: Rarity[] = [];
+  for (let i = 0; i < CRATE_ROLLS[crate.tier]; i++) {
+    let x = r.weighted(CRATE_ODDS[crate.tier]);
+    if (x < 4 && r.chance(fortuneUpgradeChance(b.fortune))) x = (x + 1) as Rarity;
+    rar.push(x);
+  }
+  rar.sort((a, b2) => b2 - a);
+  const lucky = s.buffs.find((x) => x.key === 'luckyDraught');
+  if (lucky) {
+    rar[0] = clampRarity(rar[0] + 1);
+    lucky.remaining = 0;
+    s.buffs = s.buffs.filter((x) => x.remaining > 0);
+  }
+  if (rar[0] >= 3) s.pity = 0;
+  else if (++s.pity >= 10) {
+    rar[0] = 3;
+    s.pity = 0;
+  }
+
+  const drops: LootDrop[] = [];
+  for (const rarity of rar) {
+    drops.push(rollDrop(s, r, rarity, job, lv, b.crowns, day, now.getTime()));
+  }
+  log(s, 'crate', `Opened a ${RARITY_NAMES[crate.tier]} crate: ${drops.map((d) => d.name).join(', ')}.`, now.getTime());
+  return drops;
+}
+
+function crownsDrop(s: GameState, r: Rng, rarity: Rarity, crownPct: number): LootDrop {
+  const [lo, hi] = CROWN_RANGES[rarity];
+  const n = Math.round(r.int(lo, hi) * (1 + crownPct / 100));
+  s.hero.crowns += n;
+  return { kind: 'crowns', rarity, name: `${fmt(n)} Crowns`, detail: 'Spend in the Bazaar on boons and gear.', icon: 'coin' };
+}
+
+function rollDrop(s: GameState, r: Rng, rarity: Rarity, job: Job | undefined, lv: number, crownPct: number, day: string, at: number): LootDrop {
+  const kind = r.weighted(CATEGORY_WEIGHTS);
+  switch (kind) {
+    case 'gear': {
+      if (!job) break;
+      const it = generateItem(r, job, lv, rarity, undefined, undefined, at);
+      s.items.push(it);
+      return { kind, rarity, name: it.name, detail: `${job.name} gear · Item level ${it.ilvl}`, icon: 'shield', ref: it.id };
+    }
+    case 'material': {
+      const band = Math.min(5, Math.floor((lv - 1) / 10) + 1);
+      const maxMatR = rarity <= 1 ? 0 : rarity === 2 ? 1 : 2;
+      const pool = MATERIALS.filter((m) => m.band <= band && m.rarity <= maxMatR);
+      const m = r.pick(pool.filter((p) => p.band === band).length ? [...pool.filter((p) => p.band === band), ...pool] : pool);
+      const qty = r.int(...([[1, 3], [2, 4], [2, 5], [3, 6], [4, 8]][rarity] as [number, number]));
+      s.materials[m.key] = (s.materials[m.key] ?? 0) + qty;
+      return { kind, rarity, name: `${qty} ${m.name}`, detail: 'A material for crafting and trade.', icon: 'gem', ref: m.key };
+    }
+    case 'consumable': {
+      const key = rarity >= 3 ? 'momentum' : rarity === 2 ? 'luckyDraught' : 'crateCharm';
+      s.consumables[key] = (s.consumables[key] ?? 0) + 1;
+      return { kind, rarity, name: CONSUMABLES[key].name, detail: CONSUMABLES[key].text, icon: CONSUMABLES[key].icon, ref: key };
+    }
+    case 'tokens': {
+      const n = [1, 1, 2, 2, 3][rarity];
+      if (r.chance(0.5)) {
+        s.hero.tokens.adv = Math.min(ADV_HOLD_CAP, s.hero.tokens.adv + n);
+        return { kind, rarity, name: `${n} Adventure Token${n > 1 ? 's' : ''}`, detail: 'Spend on adventures (coming in Phase 2).', icon: 'sword' };
+      }
+      s.hero.tokens.gather = Math.min(GATHER_HOLD_CAP, s.hero.tokens.gather + n);
+      return { kind, rarity, name: `${n} Gathering Token${n > 1 ? 's' : ''}`, detail: 'Spend on gathering (coming in Phase 2).', icon: 'pick' };
+    }
+    case 'boon': {
+      const eligible = s.boonDefs.filter((d) => d.rarity <= rarity && !(d.lastDroppedDay && daysBetween(d.lastDroppedDay, day) < d.cooldownDays));
+      if (!eligible.length) break;
+      const best = Math.max(...eligible.map((d) => d.rarity));
+      const def: BoonDef = r.pick(eligible.filter((d) => d.rarity === best));
+      def.lastDroppedDay = day;
+      s.boons.push({ id: uid(), defId: def.id, name: def.name, rarity: def.rarity, at });
+      return { kind, rarity: def.rarity, name: def.name, detail: 'Real-world reward. Redeem it from Boons on the home screen.', icon: 'gift', ref: def.id };
+    }
+    case 'title': {
+      const unowned = TITLES.filter((t) => !s.titles.includes(t));
+      if (!unowned.length) break;
+      const t = r.pick(unowned);
+      s.titles.push(t);
+      return { kind, rarity, name: `Title: ${t}`, detail: 'Equip it in Settings.', icon: 'scroll' };
+    }
+    case 'ward': {
+      if (s.hero.wards >= wardCap(s)) break;
+      s.hero.wards++;
+      return { kind, rarity, name: 'Ward', detail: 'Protects your Chains on a missed day.', icon: 'crystal' };
+    }
+    default:
+      break;
+  }
+  return crownsDrop(s, r, rarity, crownPct);
+}
+
+// ======================= Misc actions =======================
+export function useConsumable(s: GameState, key: string) {
+  if (!s.consumables[key]) return false;
+  const remaining = key === 'momentum' ? 3 : key === 'crateCharm' ? 5 : 1;
+  const existing = s.buffs.find((b) => b.key === key);
+  if (existing) existing.remaining += remaining;
+  else s.buffs.push({ key, remaining });
+  s.consumables[key]--;
+  if (!s.consumables[key]) delete s.consumables[key];
+  log(s, 'buff', `Used ${CONSUMABLES[key].name}.`);
+  return true;
+}
+
+export function redeemBoon(s: GameState, boonId: string) {
+  const b = s.boons.find((x) => x.id === boonId);
+  if (!b) return false;
+  s.boons = s.boons.filter((x) => x.id !== boonId);
+  log(s, 'boon', `Redeemed: ${b.name}. Enjoy it.`);
+  return true;
+}
+
+export function addJob(s: GameState, j: { name: string; group: Group; icon: string; theme: string }) {
+  const job: Job = { ...j, id: uid(), exp: 0, createdAt: Date.now() };
+  s.jobs.push(job);
+  const it = generateItem(nextRng(s), job, 1, 0, 'main', 1);
+  s.items.push(it);
+  s.equipped[job.id] = { main: it.id };
+  log(s, 'job', `New job: ${job.name}.`);
+  return job;
+}
+
+export function deleteJob(s: GameState, jobId: string) {
+  s.jobs = s.jobs.filter((j) => j.id !== jobId);
+  s.duties = s.duties.filter((d) => d.jobId !== jobId);
+  s.items = s.items.filter((i) => i.jobId !== jobId);
+  delete s.equipped[jobId];
+  const relicIds = s.relics.filter((r) => r.jobId === jobId).map((r) => r.id);
+  s.relics = s.relics.filter((r) => r.jobId !== jobId);
+  s.relicSlots = s.relicSlots.map((id) => (id && relicIds.includes(id) ? null : id));
+}
+
+export function addDuty(s: GameState, d: Omit<Duty, 'id' | 'chain' | 'bestChain' | 'archived' | 'createdDay'>, now = new Date()) {
+  const duty: Duty = { ...d, id: uid(), chain: 0, bestChain: 0, archived: false, createdDay: today(s, now) };
+  s.duties.push(duty);
+  return duty;
+}
+
+export { RARITY_NAMES };

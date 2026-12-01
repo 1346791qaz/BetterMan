@@ -1,0 +1,123 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { fx } from '../fx/fx';
+import { RARITY_COLORS, RARITY_NAMES } from '../game/core';
+import { openCrate } from '../game/engine';
+import type { LootDrop, Rarity } from '../game/types';
+import { useNav } from '../nav';
+import { act, getGame } from '../store';
+import { Icon } from '../ui/Icon';
+import { GhostButton, GoldButton } from '../ui/kit';
+
+export function CrateOverlay({ crateId, onClose }: { crateId: string; onClose: () => void }) {
+  const nav = useNav();
+  const [crate] = useState(() => getGame()?.crates.find((c) => c.id === crateId));
+  const [stage, setStage] = useState<'idle' | 'shaking' | 'open'>('idle');
+  const [shake, setShake] = useState(0);
+  const [drops, setDrops] = useState<LootDrop[]>([]);
+  const [shown, setShown] = useState(0);
+  const chestRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const tier = (crate?.tier ?? 0) as Rarity;
+  const color = RARITY_COLORS[tier];
+
+  const begin = () => {
+    if (stage !== 'idle' || !crate) return;
+    setStage('shaking');
+    const steps = 2 + Math.min(tier, 3);
+    for (let i = 0; i < steps; i++) {
+      setTimeout(() => { setShake(i + 1); fx.crateShake(tier, i); }, i * 380);
+    }
+    setTimeout(() => {
+      const d = act((g) => openCrate(g, crate.id));
+      fx.crateBurst(tier, chestRef.current);
+      setDrops(d);
+      setStage('open');
+    }, steps * 380 + 150);
+  };
+
+  // Reveal cards one at a time, best last for drama.
+  useEffect(() => {
+    if (stage !== 'open' || shown >= drops.length) return;
+    const t = setTimeout(() => {
+      const idx = shown;
+      setShown(idx + 1);
+      setTimeout(() => fx.reveal(ordered[idx].rarity, cardRefs.current[idx]), 260);
+    }, shown === 0 ? 500 : 650);
+    return () => clearTimeout(t);
+  }, [stage, shown, drops.length]);
+
+  const ordered = [...drops].sort((a, b) => a.rarity - b.rarity);
+  const nextCrate = getGame()?.crates[0];
+  const done = stage === 'open' && shown >= drops.length;
+
+  if (!crate) {
+    return (
+      <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <p className="empty">That crate is already open.</p>
+        <GhostButton onClick={onClose}>Close</GhostButton>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      onClick={() => (stage === 'idle' ? begin() : stage === 'open' && !done ? setShown(drops.length) : undefined)}>
+      <div className="rays" style={{ background: `repeating-conic-gradient(from 0deg, ${color}22 0deg 6deg, transparent 6deg 20deg)` }} />
+      <motion.div ref={chestRef} style={{ position: 'relative', marginTop: 20 }}
+        animate={stage === 'open' ? { scale: 0.7, y: -10 } : stage === 'shaking' ? { rotate: [0, -4 - shake * 2, 4 + shake * 2, 0], scale: 1 + shake * 0.04 } : { y: [0, -6, 0] }}
+        transition={stage === 'shaking' ? { duration: 0.35 } : stage === 'idle' ? { duration: 2.4, repeat: Infinity } : { type: 'spring' }}>
+        <div style={{ filter: `drop-shadow(0 0 ${18 + shake * 8}px ${color})` }}>
+          <svg width="130" height="130" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1" strokeLinejoin="round" aria-hidden="true">
+            {stage === 'open' ? (
+              <><path d="M3 12h18v8H3z" fill={`${color}33`} /><path d="M3 9.5L20 5l1 3L4 12.5z" fill={`${color}22`} /><path d="M11 14h2v3h-2z" /><path d="M12 2v2M7 3l1 1.5M17 3l-1 1.5" /></>
+            ) : (
+              <><path d="M3 10h18v10H3z" fill={`${color}22`} /><path d="M3 10a9 5 0 0 1 18 0" fill={`${color}33`} /><path d="M11 13h2v3h-2z" /></>
+            )}
+          </svg>
+        </div>
+      </motion.div>
+      <div className="col" style={{ alignItems: 'center', gap: 4, position: 'relative' }}>
+        <span className="big-title" style={{ fontSize: 24, color }}>{RARITY_NAMES[tier].toUpperCase()} CRATE</span>
+        <span className="small muted">From: {crate.source}</span>
+      </div>
+
+      {stage === 'idle' && (
+        <motion.span animate={{ opacity: [0.35, 1, 0.35] }} transition={{ duration: 1.8, repeat: Infinity }} className="serif" style={{ letterSpacing: '.2em', color: 'var(--gold)', marginTop: 20, position: 'relative' }}>
+          TAP TO OPEN
+        </motion.span>
+      )}
+
+      <div className="col" style={{ width: '100%', gap: 10, position: 'relative' }}>
+        <AnimatePresence>
+          {ordered.slice(0, shown).map((d, i) => (
+            <motion.div key={i} ref={(el) => { cardRefs.current[i] = el; }} className="panel row"
+              initial={{ rotateY: 90, opacity: 0, scale: 0.9 }} animate={{ rotateY: 0, opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 16 }}
+              style={{ gap: 14, borderColor: RARITY_COLORS[d.rarity], background: 'rgba(12,18,38,.94)', boxShadow: d.rarity >= 2 ? `0 0 ${10 + d.rarity * 7}px ${RARITY_COLORS[d.rarity]}66, inset 0 0 30px ${RARITY_COLORS[d.rarity]}14` : undefined }}>
+              <span style={{ width: 50, height: 50, flex: 'none', transform: 'rotate(45deg)', border: `1.5px solid ${RARITY_COLORS[d.rarity]}`, background: `${RARITY_COLORS[d.rarity]}1f`, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ transform: 'rotate(-45deg)', display: 'flex' }}><Icon name={d.icon} size={24} color={RARITY_COLORS[d.rarity]} /></span>
+              </span>
+              <div className="grow col" style={{ gap: 3 }}>
+                <span style={{ fontSize: 10, letterSpacing: '.16em', fontWeight: 600, color: RARITY_COLORS[d.rarity] }}>
+                  {RARITY_NAMES[d.rarity].toUpperCase()}{d.kind === 'boon' ? ' · REAL-WORLD BOON' : ''}
+                </span>
+                <span className="serif" style={{ fontWeight: 600, fontSize: 16 }}>{d.name}</span>
+                <span className="small" style={{ color: '#c3cadb' }}>{d.detail}</span>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {done && (
+        <motion.div className="row" style={{ width: '100%', position: 'relative' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={(e) => e.stopPropagation()}>
+          <GhostButton style={{ flex: 1 }} onClick={onClose}>Done</GhostButton>
+          {nextCrate ? (
+            <GoldButton style={{ flex: 2 }} onClick={() => nav.swapToCrate(nextCrate.id)}>Next crate ({getGame()!.crates.length})</GoldButton>
+          ) : null}
+        </motion.div>
+      )}
+    </motion.div>
+  );
+}

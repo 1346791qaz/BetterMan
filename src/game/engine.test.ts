@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, dayKey, jobLevel, rng, weekday, xpToNext } from './core';
+import { STARTER_BOONS, STARTER_JOBS } from './data';
+import {
+  addDuty, canComplete, completeDuty, dutyStatus, equip, generateItem, newGame, openCrate, processDays, todayProgress, undoCompletion,
+} from './engine';
+import type { Rarity } from './types';
+
+const at = (d: string, h = 12) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00`);
+const game = (d = '2026-12-01') => newGame({ name: 'Test', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: at(d) });
+const everyDay = { type: 'daily' as const, weekdays: [0, 1, 2, 3, 4, 5, 6] };
+
+describe('core', () => {
+  it('level curve matches the design doc', () => {
+    expect(xpToNext(1)).toBe(165);
+    let total = 0;
+    for (let l = 1; l < 50; l++) total += xpToNext(l);
+    expect(total).toBeGreaterThan(140_000);
+    expect(total).toBeLessThan(170_000);
+    expect(jobLevel(165).level).toBe(2);
+  });
+  it('day key respects the reset hour', () => {
+    expect(dayKey(at('2026-12-02', 2), 4)).toBe('2026-12-01');
+    expect(dayKey(at('2026-12-02', 5), 4)).toBe('2026-12-02');
+    expect(weekday('2026-11-30')).toBe(0); // Monday
+  });
+  it('rng is deterministic', () => {
+    expect(rng(5).next()).toBe(rng(5).next());
+  });
+});
+
+describe('duties and chains', () => {
+  it('completes once per day and builds a chain', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Dishes', cadence: everyDay, effort: 'standard' }, at('2026-12-01'));
+    const r1 = completeDuty(s, d.id, at('2026-12-01'))!;
+    expect(r1.chain).toBe(1);
+    expect(r1.exp).toBe(132); // 120 * 1.1
+    expect(completeDuty(s, d.id, at('2026-12-01', 18))).toBeNull();
+    const r2 = completeDuty(s, d.id, at('2026-12-02'))!;
+    expect(r2.chain).toBe(2);
+    expect(r2.exp).toBe(144);
+  });
+
+  it('breaks a chain on a missed day without a usable ward', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Dishes', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-02'));
+    processDays(s, at('2026-12-04'));
+    expect(s.duties[0].chain).toBe(0);
+    expect(s.awayReport?.broken).toContain('Dishes');
+    expect(s.hero.wards).toBe(1); // chain < 3 does not spend a ward
+  });
+
+  it('spends a ward to save a chain of 3+, not two days in a row', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) completeDuty(s, d.id, at(day));
+    s.hero.wards = 2;
+    processDays(s, at('2026-12-05')); // missed 12-04
+    expect(s.duties[0].chain).toBe(3);
+    expect(s.hero.wards).toBe(1);
+    processDays(s, at('2026-12-06')); // missed 12-05 too: second day in a row breaks
+    expect(s.duties[0].chain).toBe(0);
+    expect(s.hero.wards).toBe(1);
+  });
+
+  it('weekly duties allow N completions and break at week end if short', () => {
+    const s = game('2026-11-23');
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Mow', cadence: { type: 'weekly', perWeek: 2 }, effort: 'heavy' }, at('2026-11-23'));
+    completeDuty(s, d.id, at('2026-11-30'));
+    expect(dutyStatus(s.duties[0], '2026-11-30')).toBe('done');
+    expect(dutyStatus(s.duties[0], '2026-12-01')).toBe('open');
+    completeDuty(s, d.id, at('2026-12-01'));
+    expect(canComplete(s.duties[0], '2026-12-02')).toBe(false);
+    processDays(s, at('2026-12-15')); // next week had 0 completions
+    expect(s.duties[0].chain).toBe(0);
+  });
+
+  it('honey-do rewards early completion and always gives a crate', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[4].id, name: 'Fix door', cadence: { type: 'honeydo', due: addDays('2026-12-01', 5) }, effort: 'standard' }, at('2026-12-01'));
+    const r = completeDuty(s, d.id, at('2026-12-01'))!;
+    expect(r.exp).toBe(375); // 300 * 1.25
+    expect(r.crates.some((c) => c.tier === 3)).toBe(true); // Rare upgraded to Epic
+    expect(dutyStatus(s.duties[0], '2026-12-02')).toBe('finished');
+  });
+
+  it('overdue honey-do loses value down to half', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[4].id, name: 'Shelves', cadence: { type: 'honeydo', due: '2026-11-20' }, effort: 'standard' }, at('2026-11-10'));
+    const r = completeDuty(s, d.id, at('2026-12-01'))!;
+    expect(r.exp).toBe(150);
+  });
+
+  it('daily clear grants a bonus crate once', () => {
+    const s = game();
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'A', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[1].id, name: 'B', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    expect(completeDuty(s, a.id, at('2026-12-01'))!.dailyClear).toBe(false);
+    expect(completeDuty(s, b.id, at('2026-12-01'))!.dailyClear).toBe(true);
+    expect(todayProgress(s, '2026-12-01')).toEqual({ total: 2, done: 2 });
+  });
+
+  it('undo reverts exp and chain', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'A', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-01'));
+    expect(undoCompletion(s, d.id, at('2026-12-01'))).toBe(true);
+    expect(s.jobs[0].exp).toBe(0);
+    expect(s.duties[0].chain).toBe(0);
+    expect(canComplete(s.duties[0], '2026-12-01')).toBe(true);
+  });
+
+  it('wards recharge every 7 duties', () => {
+    const s = game();
+    s.hero.wards = 0;
+    const ds = Array.from({ length: 7 }, (_, i) => addDuty(s, { jobId: s.jobs[0].id, name: `D${i}`, cadence: everyDay, effort: 'quick' }, at('2026-12-01')));
+    ds.forEach((d) => completeDuty(s, d.id, at('2026-12-01')));
+    expect(s.hero.wards).toBe(1);
+  });
+});
+
+describe('loot and gear', () => {
+  it('opens crates into drops and applies pity', () => {
+    const s = game();
+    s.crates = [];
+    for (let i = 0; i < 30; i++) s.crates.push({ id: `c${i}`, tier: 0, jobId: s.jobs[0].id, source: 't', seed: i + 1, at: 0 });
+    let epicPlus = 0;
+    for (let i = 0; i < 30; i++) {
+      const drops = openCrate(s, `c${i}`, at('2026-12-01'));
+      expect(drops.length).toBe(2);
+      if (drops.some((d) => d.rarity >= 3)) epicPlus++;
+    }
+    expect(epicPlus).toBeGreaterThanOrEqual(2);
+  });
+
+  it('generates themed items and respects slot unlocks', () => {
+    const s = game();
+    const job = s.jobs[5];
+    const it = generateItem(rng(1), job, 1, 4 as Rarity, 'main', 1);
+    expect(it.name).toBe('Seedling Pruning Sickle');
+    expect(it.traits.length).toBe(4);
+    const head = generateItem(rng(2), job, 3, 0, 'head', 1);
+    s.items.push(head);
+    expect(equip(s, head.id)).toBe(false); // job is level 1
+    job.exp = 1000;
+    expect(equip(s, head.id)).toBe(true);
+  });
+});
+
+describe('skipping', () => {
+  it('holds the chain, drops out of today, and is limited to 2 per 7 days', async () => {
+    const { skipDuty, unskipDuty, canSkip } = await import('./engine');
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'AM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const other = addDuty(s, { jobId: s.jobs[0].id, name: 'PM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) completeDuty(s, d.id, at(day));
+    expect(skipDuty(s, d.id, at('2026-12-04'))).toBe(true);
+    expect(dutyStatus(s.duties[0], '2026-12-04')).toBe('skipped');
+    expect(todayProgress(s, '2026-12-04')).toEqual({ total: 1, done: 0 });
+    // finishing the only other duty clears the day despite the skip
+    expect(completeDuty(s, other.id, at('2026-12-04'))!.dailyClear).toBe(true);
+    processDays(s, at('2026-12-05'));
+    expect(s.duties[0].chain).toBe(3); // held, not broken
+    expect(s.hero.wards).toBe(1); // no ward spent
+    expect(completeDuty(s, d.id, at('2026-12-05'))!.chain).toBe(4);
+    expect(skipDuty(s, d.id, at('2026-12-06'))).toBe(true);
+    expect(canSkip(s.duties[0], '2026-12-07')).toBe(false); // 2 used in 7 days
+    expect(canSkip(s.duties[0], '2026-12-11')).toBe(true); // first skip aged out
+    expect(unskipDuty(s, d.id, at('2026-12-06'))).toBe(true);
+    expect(dutyStatus(s.duties[0], '2026-12-06')).toBe('due');
+  });
+
+  it('every-N skip moves the next due date', async () => {
+    const { skipDuty } = await import('./engine');
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-01' }, effort: 'standard' }, at('2026-12-01'));
+    skipDuty(s, d.id, at('2026-12-01'));
+    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-04');
+    processDays(s, at('2026-12-03'));
+    expect(s.awayReport).toBeUndefined();
+  });
+});
+
+describe('every-N windows', () => {
+  const mk = (s: ReturnType<typeof game>) =>
+    addDuty(s, { jobId: s.jobs[0].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: addDays('2026-12-01', 2) }, effort: 'standard' }, at('2026-12-01'));
+
+  it('a new duty has the full window with no penalty for waiting', () => {
+    const s = game();
+    const d = mk(s);
+    expect(dutyStatus(s.duties[0], '2026-12-01')).toBe('open');
+    expect(dutyStatus(s.duties[0], '2026-12-03')).toBe('due');
+    processDays(s, at('2026-12-03', 23));
+    expect(s.awayReport).toBeUndefined();
+    expect(completeDuty(s, d.id, at('2026-12-04', 3))!.chain).toBe(1); // 3 AM still counts for 12-03
+  });
+
+  it('doing it early rests until the window closes, then a new window opens', () => {
+    const s = game();
+    const d = mk(s);
+    completeDuty(s, d.id, at('2026-12-01'));
+    expect(dutyStatus(s.duties[0], '2026-12-02')).toBe('rest');
+    expect(canComplete(s.duties[0], '2026-12-03')).toBe(false);
+    expect(dutyStatus(s.duties[0], '2026-12-04')).toBe('open');
+    expect(completeDuty(s, d.id, at('2026-12-06'))!.chain).toBe(2);
+  });
+
+  it('a missed window breaks the chain once and opens a new window', () => {
+    const s = game();
+    const d = mk(s);
+    s.duties[0].chain = 5;
+    s.hero.wards = 0;
+    processDays(s, at('2026-12-05'));
+    expect(s.duties[0].chain).toBe(0);
+    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-06');
+    expect(dutyStatus(s.duties[0], '2026-12-05')).toBe('open');
+    expect(d.id).toBeTruthy();
+  });
+});
+
+describe('reminders', () => {
+  it('summarizes what is still due, soonest first', async () => {
+    const { dueSummary, reminders } = await import('./engine');
+    const s = game();
+    expect(reminders(s).map((r) => r.time)).toEqual(['07:00', '12:00', '17:00', '22:00']);
+    expect(dueSummary(s, at('2026-12-01')).title).toBe('BetterMan · all clear');
+    addDuty(s, { jobId: s.jobs[4].id, name: 'Fix door', cadence: { type: 'honeydo', due: '2026-12-05' }, effort: 'standard' }, at('2026-12-01'));
+    const floss = addDuty(s, { jobId: s.jobs[3].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    addDuty(s, { jobId: s.jobs[2].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-03' }, effort: 'standard' }, at('2026-12-01'));
+    const sum = dueSummary(s, at('2026-12-01', 7));
+    expect(sum.title).toBe('BetterMan · 3 due');
+    expect(sum.body).toBe('Floss (tonight) · Sheets (3d left) · Fix door (due Sat)');
+    completeDuty(s, floss.id, at('2026-12-01', 9));
+    expect(dueSummary(s, at('2026-12-01', 12)).count).toBe(2);
+  });
+});

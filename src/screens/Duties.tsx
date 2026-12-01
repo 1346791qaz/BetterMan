@@ -1,0 +1,198 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useRef, useState } from 'react';
+import { fx } from '../fx/fx';
+import { addDays, daysBetween, deadlineText, fmt, weekKey } from '../game/core';
+import { EFFORTS } from '../game/data';
+import { bonuses, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
+import type { Duty, GameState } from '../game/types';
+import { useNav } from '../nav';
+import { act, useGame } from '../store';
+import { Icon } from '../ui/Icon';
+import { Divider, JobBadge, Screen } from '../ui/kit';
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function previewExp(s: GameState, d: Duty, day: string) {
+  const b = bonuses(s, d.jobId);
+  const eff = EFFORTS[d.effort];
+  if (d.cadence.type === 'honeydo') {
+    const early = daysBetween(day, d.cadence.due);
+    const mod = early >= 3 ? 0.25 : early > 0 ? 0.1 : early === 0 ? 0 : Math.max(-0.5, 0.1 * early);
+    return Math.round(eff.exp * 2.5 * (1 + mod) * (1 + b.jobExp / 100));
+  }
+  const chain = Math.min(0.1 * (d.chain + 1), 1 + b.chainCap / 100);
+  const mom = s.buffs.some((x) => x.key === 'momentum') ? 2 : 1;
+  return Math.round(eff.exp * (1 + chain) * mom * (1 + b.jobExp / 100));
+}
+
+function dayName(target: string, day: string) {
+  const n = daysBetween(day, target);
+  if (n <= 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  return new Date(`${target}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
+  const c = d.cadence;
+  if (c.type === 'honeydo') {
+    if (d.done) return 'Complete';
+    const n = daysBetween(day, c.due);
+    return deadlineText(c.due, day, reset) + (n >= 3 ? ' · early bonus' : '');
+  }
+  if (c.type === 'weekly') {
+    const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
+    return `${count} of ${c.perWeek} this week`;
+  }
+  if (c.type === 'every') {
+    if (st === 'skipped') return 'Skipped, Chain held';
+    if (st === 'done') return `Done · next window opens ${dayName(addDays(c.nextDue, -(c.n - 1)), day)}`;
+    if (st === 'rest') return `Next window opens ${dayName(addDays(c.nextDue, -(c.n - 1)), day)}`;
+    return deadlineText(c.nextDue, day, reset);
+  }
+  if (st === 'rest') return 'Rest day';
+  if (st === 'skipped') return 'Skipped, Chain held';
+  if (st === 'done') return 'Done today';
+  return deadlineText(day, day, reset);
+}
+
+export function Duties({ honey }: { honey?: boolean }) {
+  const s = useGame()!;
+  const nav = useNav();
+  const [mode, setMode] = useState<'duties' | 'honey'>(honey ? 'honey' : 'duties');
+  const [filter, setFilter] = useState<string>('all');
+  const day = today(s);
+  const list = s.duties.filter((d) => !d.archived && (filter === 'all' || d.jobId === filter));
+
+  const groups: { label: string; items: Duty[] }[] = [];
+  if (mode === 'duties') {
+    const reg = list.filter((d) => d.cadence.type !== 'honeydo');
+    const st = (d: Duty) => dutyStatus(d, day);
+    groups.push({ label: 'Due today', items: reg.filter((d) => st(d) === 'overdue' || st(d) === 'due') });
+    groups.push({ label: 'Open', items: reg.filter((d) => st(d) === 'open').sort((a, b) => (a.cadence.type === 'every' ? a.cadence.nextDue : 'z').localeCompare(b.cadence.type === 'every' ? b.cadence.nextDue : 'z')) });
+    groups.push({ label: 'Done', items: reg.filter((d) => st(d) === 'done') });
+    groups.push({ label: 'Skipped today', items: reg.filter((d) => st(d) === 'skipped') });
+    groups.push({ label: 'Resting today', items: reg.filter((d) => st(d) === 'rest') });
+  } else {
+    const hd = list.filter((d) => d.cadence.type === 'honeydo');
+    const due = (d: Duty) => (d.cadence.type === 'honeydo' ? d.cadence.due : '');
+    groups.push({ label: 'Open quests', items: hd.filter((d) => !d.done).sort((a, b) => due(a).localeCompare(due(b))) });
+    groups.push({ label: 'Completed', items: hd.filter((d) => d.done).slice(-10).reverse() });
+  }
+  const empty = groups.every((g) => g.items.length === 0);
+
+  return (
+    <Screen title={mode === 'honey' ? 'Honey-Do Quests' : 'Duty Board'} sub={WEEKDAYS[(new Date().getDay() + 6) % 7]} onBack={nav.back}
+      right={<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button>}>
+      <div className="seg">
+        <button className={mode === 'duties' ? 'on' : ''} onClick={() => { fx.tap(); setMode('duties'); }}>Duties</button>
+        <button className={mode === 'honey' ? 'on' : ''} onClick={() => { fx.tap(); setMode('honey'); }}>Honey-Do</button>
+      </div>
+      <div className="row" style={{ overflowX: 'auto', gap: 8, paddingBottom: 2, flex: 'none' }}>
+        <button className={`chip${filter === 'all' ? ' on' : ''}`} onClick={() => { fx.tap(); setFilter('all'); }}>All</button>
+        {s.jobs.map((j) => (
+          <button key={j.id} className={`chip${filter === j.id ? ' on' : ''}`} style={{ whiteSpace: 'nowrap', flex: 'none' }} onClick={() => { fx.tap(); setFilter(j.id); }}>{j.name}</button>
+        ))}
+      </div>
+      {empty && (
+        <div className="empty">
+          {mode === 'honey' ? 'No Honey-Do quests yet. Add one-off jobs with a due date. Finish early for bigger rewards.' : 'No duties yet. Add the habits you want to build.'}
+          <div style={{ marginTop: 16 }}>
+            <button className="btn-ghost" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}>{mode === 'honey' ? 'New Honey-Do' : 'New Duty'}</button>
+          </div>
+        </div>
+      )}
+      {groups.filter((g) => g.items.length).map((g) => (
+        <div key={g.label} className="col">
+          <Divider label={g.label} />
+          <AnimatePresence initial={false}>
+            {g.items.map((d) => <DutyRow key={d.id} duty={d} day={day} preview={previewExp(s, d, day)} />)}
+          </AnimatePresence>
+        </div>
+      ))}
+    </Screen>
+  );
+}
+
+function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: number }) {
+  const s = useGame()!;
+  const nav = useNav();
+  const btn = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
+  const job = jobById(s, duty.jobId);
+  const st = dutyStatus(duty, day);
+  const doable = st === 'due' || st === 'open' || st === 'overdue';
+  const doneToday = duty.lastDoneDay === day && st !== 'finished' || (st === 'finished' && duty.lastDoneDay === day);
+  const isHoney = duty.cadence.type === 'honeydo';
+  const overdue = st === 'overdue';
+  const breaking = !isHoney && duty.chain >= 2 && st === 'due';
+
+  const complete = () => {
+    if (busy) return;
+    setBusy(true);
+    fx.complete(btn.current, null);
+    const res = act((g) => completeDuty(g, duty.id));
+    if (res) setTimeout(() => nav.showReward(res), 380);
+    setBusy(false);
+  };
+  const undo = () => {
+    fx.tap();
+    act((g) => undoCompletion(g, duty.id));
+  };
+  const [askSkip, setAskSkip] = useState(false);
+  const skippable = canSkip(duty, day);
+  const skip = () => {
+    fx.ward();
+    act((g) => skipDuty(g, duty.id));
+    setAskSkip(false);
+  };
+
+  if (!job) return null;
+  return (
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: st === 'done' || st === 'finished' || st === 'rest' || st === 'skipped' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
+      className="panel row" style={{
+        padding: 12, gap: 12,
+        borderColor: overdue ? 'rgba(242,163,107,.8)' : isHoney && doable ? 'rgba(240,212,142,.7)' : undefined,
+        background: overdue ? 'linear-gradient(160deg, rgba(90,40,20,.6), rgba(18,26,60,.9))' : isHoney && doable ? 'linear-gradient(160deg, rgba(70,52,18,.5), rgba(10,24,64,.88))' : undefined,
+        animation: overdue ? 'ember 2.4s ease-in-out infinite' : undefined,
+      }}>
+      <button onClick={() => nav.push({ name: 'dutyForm', id: duty.id })} aria-label={`Edit ${duty.name}`} style={{ border: 0, background: 'transparent', padding: 0, display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }}>
+        <JobBadge job={job} size={36} />
+        <span className="grow col" style={{ gap: 3 }}>
+          <span style={{ fontWeight: 600, fontSize: 15, textDecoration: st === 'done' || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
+          <span className="small" style={{ color: 'var(--muted)' }}>
+            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {dueText(duty, day, st, s.settings.dayResetHour)}</>}
+            {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
+          </span>
+        </span>
+      </button>
+      {askSkip ? (
+        <>
+          <button className="btn-ghost" style={{ height: 44, padding: '0 10px', fontSize: 13 }} onClick={() => { fx.tap(); setAskSkip(false); }}>Cancel</button>
+          <button className="btn-gold" style={{ height: 44, padding: '0 10px', fontSize: 12 }} onClick={skip} aria-label={`Confirm skip ${duty.name}, ${skipsLeft(duty, day) - 1} skips left this week`}>Skip</button>
+        </>
+      ) : st === 'skipped' ? (
+        <button className="icon-btn" onClick={() => { fx.tap(); act((g) => unskipDuty(g, duty.id)); }} aria-label={`Undo skip ${duty.name}`}><Icon name="undo" color="#9fb8e0" /></button>
+      ) : doable ? (
+        <>
+          {skippable && (
+            <button className="icon-btn" style={{ width: 36 }} onClick={() => { fx.tap(); setAskSkip(true); }} aria-label={`Skip ${duty.name} today`}>
+              <Icon name="moon" size={20} color="#9fb8e0" />
+            </button>
+          )}
+          <span className="col" style={{ alignItems: 'flex-end', gap: 0 }}>
+            <span className="exp" style={{ fontSize: 15 }}>+{fmt(preview)}</span>
+            <span style={{ fontSize: 10, color: 'var(--muted)' }}>EXP</span>
+          </span>
+          <motion.button ref={btn} whileTap={{ scale: 0.85 }} onClick={complete} aria-label={`Complete ${duty.name}`}
+            style={{ width: 48, height: 48, flex: 'none', borderRadius: 10, border: '1px solid #d8b86a', background: 'linear-gradient(160deg,#2b3459,#141c33)', color: '#f3dca0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="check" size={24} stroke={2.4} />
+          </motion.button>
+        </>
+      ) : doneToday ? (
+        <button className="icon-btn" onClick={undo} aria-label={`Undo ${duty.name}`}><Icon name="undo" color="#9fb8e0" /></button>
+      ) : st === 'done' || st === 'finished' ? (
+        <Icon name="check" color="#86d69c" stroke={2.4} />
+      ) : null}
+    </motion.div>
+  );
+}

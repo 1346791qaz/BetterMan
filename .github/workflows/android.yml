@@ -1,0 +1,82 @@
+name: Build Android app
+
+on:
+  push:
+    branches: [ccr-714023a0-4vrc33, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing key
+        id: key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ANDROID_KEYSTORE_B64 secret yet. Building unsigned to check the build; nothing will be published."
+          else
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/betterman.keystore"
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_APP_VERSION: v${{ env.VERSION }}
+      - run: npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Build signed APK
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: ${{ env.VERSION }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.key.outputs.has_key == 'true' && format('{0}/betterman.keystore', runner.temp) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: betterman-store
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          ls app/build/outputs/apk/release/
+          cp app/build/outputs/apk/release/app-release*.apk "$GITHUB_WORKSPACE/BetterMan-v$VERSION.apk"
+
+      - name: Publish release
+        if: steps.key.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "BetterMan-v$VERSION.apk" \
+            --title "BetterMan v$VERSION" \
+            --notes "$(git log -1 --pretty=%s)
+
+          Install: download the .apk below on your Android phone and open it." \
+            --target "$GITHUB_SHA" --latest
+
+      - name: Signing key missing
+        if: steps.key.outputs.has_key != 'true'
+        run: |
+          echo "::error::Build works, but the APK was not published: add the ANDROID_KEYSTORE_B64 repository secret, then re-run this workflow."
+          exit 1
