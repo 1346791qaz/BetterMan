@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { STARTER_BOONS, STARTER_JOBS, themeOf } from '../game/data';
 import { newGame } from '../game/engine';
-import { startGame } from '../store';
+import { importSave, startGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Crystal, GhostButton, GoldButton, GroupLabel, JobBadge, RarityTag } from '../ui/kit';
 import type { Rarity } from '../game/types';
@@ -14,6 +14,7 @@ export function Onboarding() {
   const [name, setName] = useState('');
   const [portrait, setPortrait] = useState<string | undefined>();
   const [jobs, setJobs] = useState(STARTER_JOBS.map((j) => ({ ...j, on: true })));
+  const [restoreError, setRestoreError] = useState('');
   const [boons, setBoons] = useState(STARTER_BOONS.map((b) => ({ ...b, on: true })));
 
   const next = () => { fx.nav(); setStep((s) => s + 1); };
@@ -67,6 +68,21 @@ export function Onboarding() {
                   </label>
                 </div>
                 <GoldButton onClick={next}>Continue</GoldButton>
+                <label className="btn-ghost" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
+                  <Icon name="upload" size={16} /> Restore from a backup
+                  <input type="file" accept="application/json,.json" hidden onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    try {
+                      await importSave(f);
+                      fx.levelUp();
+                    } catch (err) {
+                      fx.error();
+                      setRestoreError((err as Error).message || 'Could not read that file.');
+                    }
+                  }} />
+                </label>
+                {restoreError && <span className="small" style={{ color: '#ffb3a8' }}>{restoreError}</span>}
               </>
             )}
             {step === 1 && (
