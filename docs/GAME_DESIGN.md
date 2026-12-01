@@ -1,0 +1,509 @@
+# BetterMan: Game Design Document
+
+Version 0.1 · 2026-12-01
+UI mockups: https://claude.ai/artifact/R2eqQKUfJEedv9RrH9dDag (private canvas)
+
+A habit tracker built as a fantasy MMO-style game. Completing real-world duties earns EXP for a set of self-defined jobs (Husband, Father, Janitor, ...), plus loot, gear, tokens and materials that feed an adventure, gathering, crafting and trading layer.
+
+The look is an original high-fantasy MMO style (starfield blues, crystal light, gold trim, glass tiles), inspired by the genre and by MMO companion apps. No names, art, creatures or UI assets from any existing game are used.
+
+---
+
+## 1. Design pillars and guardrails
+
+1. **Real life is the only source of growth.** Job EXP comes only from logged real-world duties. Nothing in the game layer (adventures, crafting, market) grants job EXP. The game spends what life earns.
+2. **Logging is two taps.** Open app, tap check. Everything else is optional.
+3. **Forgiving, not punishing.** Streaks (Chains) can be protected with Wards. Missed Traveller requests just leave. No guilt screens.
+4. **Lottery on top, fairness underneath.** Random drops, rolled traits and market swings provide excitement. Caps, pity timers and bounded multipliers keep the numbers sane.
+5. **Anti-farming.** Each scheduled duty counts once per occurrence. Token earnings have daily caps. A duty cannot be logged more often than its schedule allows.
+6. **Local and private.** Runs offline on the phone. No account, no server.
+
+---
+
+## 2. Platform and tech
+
+| Decision | Choice | Why |
+|---|---|---|
+| Target | Android, installed as a PWA from Chrome ("Add to Home screen") | No app store, full-screen, offline, trivial updates |
+| Stack | Vite + TypeScript + Preact (or React) | Small, fast, well-supported |
+| Storage | IndexedDB via Dexie | Structured, large capacity, survives restarts |
+| Offline | Service worker (Workbox) precaches the app | Works with no signal |
+| Backup | One-tap export/import of a JSON save file; optional weekly auto-export reminder | Protects against storage clears and phone changes |
+| Randomness | Seeded PRNG per roll, seeds stored with results | Reproducible, debuggable, no reroll exploits |
+| Time | "Day" resets at a configurable hour (default 4:00 AM local) | Late-night logging counts for the right day |
+| Haptics/sound | Vibration API on reward moments; optional SFX | Juice |
+
+---
+
+## 3. Build phases
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **1. Core loop** | Onboarding, create jobs and duties, duty board, logging, EXP and levels, Chains, Wards, crates, loot, Boons, Relics, gear (drops, equip, compare), Hero sheet, backup | Used daily for 2 weeks without friction |
+| **2. Adventure** | Adventure and Gathering tokens, turn-based combat, 5 zones, bestiary, gathering minigame, materials | A full zone playable with balanced difficulty |
+| **3. Economy** | Crystal Exchange market, crafting, Bazaar, Travellers, Favors | Prices stable over 30 simulated days |
+
+---
+
+## 4. Core loop
+
+```
+Real duty done → tap Complete → EXP + Chain + Favor + token(s) + crate roll
+     ↓                                              ↓
+ Job levels up → gear tiers, slots, Relics     Crates → gear, materials, Crowns, buffs, Boons
+                                                    ↓
+                Tokens → Adventures / Gathering → materials, rare gear
+                                                    ↓
+                Materials → Crafting / Market / Travellers → gear, Relics, Crowns, Boons
+```
+
+---
+
+## 5. Jobs
+
+Created by the player from a clean slate.
+
+| Field | Notes |
+|---|---|
+| Name | Free text ("Husband") |
+| Group | **Hearth** (combat role: Tank), **Upkeep** (Healer), **Craft** (DPS). Sets color, stats and ability kit |
+| Icon | Chosen from a built-in icon library (~60 stroke icons) |
+| Gear theme | One of 15 themes (section 9.6). Drives gear and ability naming |
+| Ability names | Auto-generated from theme, renamable |
+
+Starting suggestion (offered during onboarding, editable):
+
+| Job | Group | Theme |
+|---|---|---|
+| Husband | Hearth | Vowkeeper |
+| Father | Hearth | Guardian |
+| Janitor | Upkeep | Purifier |
+| Hygienist | Upkeep | Wellspring |
+| Carpenter | Craft | Woodwright |
+| Gardener | Craft | Verdant |
+
+### 5.1 Leveling curve
+
+EXP to go from level L to L+1:
+
+```
+xpToNext(L) = round(150 + 15 * L^1.6)
+```
+
+| Level | EXP to next | Cumulative to reach | Approx. days at ~290 EXP/day for that job |
+|---|---|---|---|
+| 2 | 165 | 165 | 1 |
+| 10 | 747 | ~3,350 | 12 |
+| 20 | 1,960 | ~15,900 | 55 |
+| 30 | 3,610 | ~42,600 | 150 |
+| 50 (cap) | n/a | ~154,000 | ~530 |
+
+290 EXP/day assumes roughly 1.5 Standard duties per day for that job with an average Chain bonus. Fast early levels, about 1.5 years to max a well-used job.
+
+### 5.2 Hero level
+
+Hero EXP = sum of all job EXP. Hero curve = `2 * xpToNext(L)`, cap 99. The Hero level is the headline number on Home and gates Hero titles and cosmetic crests only (no stats), so adding many small jobs never feels mandatory.
+
+---
+
+## 6. Duties
+
+| Field | Values |
+|---|---|
+| Name | Free text |
+| Job | One job |
+| Cadence | **Daily** (choose weekdays), **Weekly** (N times per week), **Custom** (every N days), **Honey-Do** (one-off) |
+| Effort | **Quick** (<10 min) 60 EXP · **Standard** (10-45 min) 120 EXP · **Heavy** (45+ min) 250 EXP |
+| Notes | Optional |
+
+### 6.1 EXP per completion
+
+```
+EXP = base(effort) * (1 + chainBonus) * (1 + buffBonus) * (1 + gearTraitBonus)
+chainBonus  = min(0.10 * chain, 1.00)      # +10% per link, cap +100% at Chain 10
+buffBonus   = from consumables (e.g. Elixir of Momentum = +100% for 3 duties)
+gearTrait   = sum of "+x% <Job> EXP" traits on that job's equipped gear, cap +30%
+```
+
+Honey-Do quests: base = effort base × 2.5, plus **bounty growth** of +5% per day open, capped at +50%. They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, Heavy = Epic).
+
+### 6.2 Chains (streaks)
+
+- Each duty has its own Chain. Completing a scheduled occurrence adds 1 link.
+- Weekly duties chain by weeks met (N completions within the week).
+- At day reset, any scheduled occurrence not completed **breaks** its Chain, unless a Ward is used.
+- Chain milestones (7, 30, 100, 365) award a crate and a title.
+
+### 6.3 Wards (streak savers)
+
+- Hold maximum **3**. Start with **1**.
+- **Recharge:** +1 Ward per **7 completed duties** (any job). Also a rare crate drop and a craftable item.
+- At reset, if a Chain of 3+ would break and a Ward is held, the app asks (or auto-applies, per setting). One Ward protects every duty missed that day.
+- A Ward can't be used two days in a row on the same duty. Saving a streak still costs effort.
+
+### 6.4 Per-completion side rewards
+
+| Reward | Rule |
+|---|---|
+| Favor | +1 Favor of the job's group (Hearth/Upkeep/Craft). Hold cap 30 each |
+| Gathering Token | Quick: 30% chance · Standard: 1 · Heavy: 2. Earn cap 8/day |
+| Adventure Token | +1 per 3 completed duties. Earn cap 5/day (plus 3 free daily) |
+| Crate roll | Quick 8% · Standard 18% · Heavy 35%, +1% per Chain link (max +20%) |
+| Daily clear | Completing every daily due today grants a bonus crate |
+
+---
+
+## 7. Crates and loot
+
+### 7.1 Crate tiers and contents
+
+| Crate | Rolls | Rarity odds per roll (C / U / R / E / L) |
+|---|---|---|
+| Common | 2 | 70 / 25 / 5 / 0 / 0 |
+| Uncommon | 3 | 45 / 40 / 13 / 2 / 0 |
+| Rare | 3 | 20 / 45 / 28 / 6 / 1 |
+| Epic | 4 | 0 / 30 / 45 / 20 / 5 |
+| Legendary | 5 | 0 / 0 / 40 / 45 / 15 |
+
+Crate tier from a random duty roll: 60% Common, 28% Uncommon, 10% Rare, 2% Epic. Level-ups grant one crate a tier above the job's group average.
+
+### 7.2 Loot categories (per roll)
+
+| Category | Weight | Examples |
+|---|---|---|
+| Crowns | 28 | 20-400 by rarity |
+| Materials | 24 | Zone materials up to the job's level band |
+| Gear | 16 | A piece for the earning job, tier ≤ its level |
+| Consumable buff | 12 | Elixir of Momentum, Crate Charm (+crate chance), Lucky Draught (+Fortune) |
+| Tokens | 8 | Adventure or Gathering tokens |
+| Boon (real-world reward) | 6 | Player-defined, see 7.3 |
+| Cosmetic | 4 | Titles, crest colors, portrait frames |
+| Ward | 2 | Only if below cap |
+
+**Pity timer:** if 10 crates pass with no Epic+ roll, the next crate's best roll is upgraded to Epic.
+
+### 7.3 Boons (real-world rewards)
+
+Player-defined list, each with a rarity and an optional cooldown:
+
+| Rarity | Example |
+|---|---|
+| Common | A fancy coffee |
+| Uncommon | Guilt-free hour of gaming |
+| Rare | New book or game under a price limit |
+| Epic | Solo afternoon off |
+| Legendary | Takeout night, your pick |
+
+Boons are held in inventory and redeemed with a tap (logged in the Journal). They can also be bought in the Bazaar with Crowns. Cooldowns stop the same Boon dropping twice in a short span.
+
+### 7.4 Relics
+
+Permanent passive bonuses, one per job milestone (Lv 10, 20, 30, 40, 50), equipped in 5 Relic slots on the Hero sheet. Also obtainable from Travellers and Relic forging (crafting).
+
+Examples: Silver Trowel (+5% Gardener EXP), Vow Ring (+1 Ward capacity, max 4), Story Lantern (+10% Hearth Favors), Tinker's Loupe (+5% crafting quality), Pilgrim's Compass (+1 free Adventure Token per day).
+
+---
+
+## 8. Hero sheet and inventory
+
+- Header: Hero level, title, name, Crowns.
+- Active job: level, EXP bar.
+- Portrait: player-chosen image (stored locally) or default crystal silhouette.
+- Left column: 5 Relic slots. Right column: 3 Ward slots, active buff, held Boon.
+- Job grid grouped by Hearth / Upkeep / Craft with levels.
+- Inventory tabs: Gear, Materials, Consumables, Boons, Cosmetics.
+
+---
+
+## 9. Gear
+
+### 9.1 Slots and unlock levels (per job)
+
+| Slot | Unlocks at | Slot weight (stat budget) |
+|---|---|---|
+| Main hand | 1 | 2.0 |
+| Body | 1 | 1.5 |
+| Legs | 1 | 1.3 |
+| Feet | 1 | 1.0 |
+| Head | 3 | 1.0 |
+| Hands | 3 | 1.0 |
+| Off-hand / Tool | 5 | 1.2 |
+| Neck | 8 | 0.7 |
+| Ears | 12 | 0.7 |
+| Wrist | 15 | 0.7 |
+| Ring 1 | 18 | 0.7 |
+| Ring 2 | 20 | 0.7 |
+
+### 9.2 Tiers
+
+10 tiers per job, every 5 levels: T1 Lv 1, T2 Lv 5, T3 Lv 10 ... T10 Lv 45. Each tier is a named **set** of 12 pieces.
+That is **120 base items per job**, unique per job via theme vocabulary (9.6).
+
+**Item level** = tier required level + rarity bonus (Common +0, Uncommon +2, Rare +4, Epic +6, Legendary +8).
+
+### 9.3 Stats
+
+| Group | Primary A | Primary B |
+|---|---|---|
+| Hearth (Tank) | Vitality (HP) | Resolve (defense, threat) |
+| Upkeep (Healer) | Mind (healing power) | Spirit (MP, MP regen) |
+| Craft (DPS) | Might (damage) | Precision (crit chance) |
+
+Shared secondaries: **Haste** (turn order), **Fortune** (loot luck: crate rarity and gathering yield, capped).
+
+```
+statBudget = round((4 + 1.2 * itemLevel) * slotWeight)
+split: 60% Primary A, 30% Primary B, 10% one random secondary
+```
+
+### 9.4 Rolled traits (the lottery layer)
+
+Trait count by rarity: Common 0 · Uncommon 1 · Rare 2 · Epic 3 · Legendary 4 (one from the Legendary-only pool). Trait values scale with item level.
+
+Trait pool (initial ~30; sample):
+
+| Trait | Range |
+|---|---|
+| +x% \<Job\> EXP | 2-8% |
+| +x% crate chance on \<Job\> duties | 1-4% |
+| +x% Crowns from all sources | 3-10% |
+| +x% gathering yield | 3-10% |
+| Chain bonus cap +x% | 5-15% |
+| +x Fortune | scaled |
+| Ability X costs 1 less MP | n/a |
+| +x% damage to \<creature family\> | 5-15% |
+| Start adventures with +x% HP shield | 5-12% |
+| +1 Favor on Honey-Do completion | n/a |
+| **Legendary only:** 10% chance a completion counts double for Chain | n/a |
+| **Legendary only:** First duty each day grants +1 Adventure Token | n/a |
+| **Legendary only:** Wards recharge every 6 duties instead of 7 | n/a |
+
+Traits from the same family don't stack beyond the global caps listed in 6.1 and 6.4.
+
+### 9.5 Set bonuses
+
+Wearing 2 / 4 / 6 pieces of the same tier set: +3% primary stats / +5% job EXP (counts toward the 30% cap) / a set-specific adventure effect (e.g. Hearthguard 6: taunts also grant a 5% shield).
+
+### 9.6 Themes and naming
+
+Item name = `{Tier set name} {Slot noun}`, e.g. "Hearthguard's Lullaby Shield".
+Each of the 15 themes defines 10 tier set names and 12 slot nouns. New jobs pick a theme; the 6 starting jobs have hand-written sets:
+
+| Tier (Lv) | Husband · Vowkeeper | Father · Guardian | Janitor · Purifier | Hygienist · Wellspring | Carpenter · Woodwright | Gardener · Verdant |
+|---|---|---|---|---|---|---|
+| T1 (1) | Promise | Cradle | Scrubber's | Rinsing | Apprentice's | Seedling |
+| T2 (5) | Steadfast | Lullaby | Sweeper's | Minted | Joiner's | Sprout |
+| T3 (10) | Vowkeeper's | Lantern-bearer's | Dustward | Dewdrop | Oakhewn | Dewkissed |
+| T4 (15) | Hearthbound | Hearthguard's | Gleaming | Brightward | Dovetail | Thornwarden's |
+| T5 (20) | Twinflame | Dawnwarden's | Spotless | Crystalspring | Plumbline | Bloomtender's |
+| T6 (25) | Lodestar | Bulwark | Purifier's | Clearwater | Timberlord's | Rootbound |
+| T7 (30) | Devoted | Elderoak | Lustrous | Pearlescent | Ironwood | Grovekeeper's |
+| T8 (35) | Oathsworn | Highshield | Pristine | Silverspring | Master Joiner's | Wildcrown |
+| T9 (40) | Heartforged | Lionheart | Radiant | Moonwell | Architect's | Elderbloom |
+| T10 (45) | Eternal Vow | Sire of Dawn | Immaculate | Font of Purity | Worldframe | Worldroot |
+
+Slot nouns:
+
+| Slot | Husband | Father | Janitor | Hygienist | Carpenter | Gardener |
+|---|---|---|---|---|---|---|
+| Main | Oathblade | Warden's Mace | Grand Broom | Crystal Rod | Framing Hammer | Pruning Sickle |
+| Off | Rose Buckler | Lullaby Shield | Pail of Holding | Basin | Chisel Set | Trowel |
+| Head | Circlet | Helm | Dust Cowl | Hood | Cap | Sunhat |
+| Body | Doublet | Hauberk | Apron | Robe | Work Vest | Smock |
+| Hands | Gauntlets | Gauntlets | Scrubbing Gloves | Gloves | Grips | Gloves |
+| Legs | Breeches | Greaves | Trousers | Skirt | Trousers | Breeches |
+| Feet | Boots | Sabatons | Clogs | Slippers | Boots | Boots |
+| Ears | Earrings | Earring | Ear Cuff | Pearl Earrings | Earring | Seed Earrings |
+| Neck | Locket | Gorget Charm | Pendant | Amulet | Plumb Pendant | Acorn Pendant |
+| Wrist | Bracer | Vambrace | Wristwrap | Bangle | Tape Bracer | Vinebraid |
+| Ring | Band | Signet | Ring | Ring | Ring | Ring |
+
+The 15 themes for player-created jobs: Vowkeeper, Guardian, Shepherd, Scholar, Purifier, Wellspring, Woodwright, Verdant, Tinker, Ember (cooking), Tidewarden, Steward (finances, admin), Bard (arts, music), Pilgrim (fitness, travel), Sage (learning, faith). The full vocabulary tables live in `data/themes.ts`.
+
+### 9.7 Acquisition
+
+| Source | What |
+|---|---|
+| Crates | Random piece for the earning job, any unlocked tier |
+| Bazaar | Common and Uncommon pieces of current tier for Crowns |
+| Adventures | Rare+ pieces, zone-specific traits |
+| Crafting | Guaranteed Uncommon+, choose slot |
+| Travellers | Unique named pieces |
+| Salvage | Breaks gear into materials and Crowns |
+
+---
+
+## 10. Adventures (Phase 2)
+
+### 10.1 Tokens
+
+- **3 free Adventure Tokens daily**, reset at day reset (unused free ones don't carry over).
+- Earned tokens (6.4) carry over, hold cap 10.
+- One token = one run.
+
+### 10.2 Party and combat
+
+- Party of 3 jobs. Any combination is allowed. A balanced party (one of each group) gets +10% all stats.
+- Turn-based. Turn order by Haste. Speed controls: ×1, ×2, Auto (AI uses a simple priority list).
+- Each job has 4 abilities: **Basic** (free), **Signature** (MP), **Utility** (cooldown), **Limit** (charges from damage dealt/taken/healed).
+
+| Group | Basic | Signature | Utility | Limit |
+|---|---|---|---|---|
+| Hearth | Strike | Taunt (forces enemy target, 2 turns) | Guard (−50% damage, 1 turn) | Last Stand (party can't drop below 1 HP for 2 turns) |
+| Upkeep | Smite | Heal (single target) | Regen / Cleanse | Restoration (full party heal + cleanse) |
+| Craft | Strike | Damage-over-time | Burst (big hit, 2-turn cooldown) | Finisher (huge hit) |
+
+Ability names come from the job's theme (Father's Taunt = "Dad Voice", Gardener's DoT = "Overgrowth"), renamable.
+
+```
+HP     = 400 + 80*L + 10*Vitality
+MP     = 100 + 4*Spirit
+Attack = 20 + 6*L + 2*(Might or Mind or Resolve, by group)
+Damage = Attack * abilityPower * 100/(100 + enemyDefense) * rand(0.9..1.1) * (crit ? 1.5 : 1)
+Crit   = 5% + Precision/20 %
+```
+
+- Enemies follow patterns with **telegraphs**: a big attack is announced one turn ahead ("The Matriarch coils its thorns..."), so Taunt and Guard are real decisions.
+- **Wipe:** run ends, keep 50% of materials found, token spent. No other penalty.
+- Runs: 3-5 encounters, last is an Elite or Boss. Target 2-4 minutes at ×1.
+
+### 10.3 Zones and bestiary (original creatures)
+
+| Zone (levels) | Regulars | Elite | Boss |
+|---|---|---|---|
+| **Briarhollow Thicket** (1-10) | Bramblehog, Mossback Toad, Thistle Sprite, Dustmote Swarm | Burrow Rat-King | Thornmaw Matriarch |
+| **Saltglass Shore** (10-20) | Glasscrab, Brine Wisp, Tidecaller Gull, Kelp Strangler | Barnacle Golem | The Drowned Bellringer |
+| **Ashen Quarry** (20-30) | Cinderling, Rockjaw Mole, Slagback Lizard, Ash Wraith | Foreman Golem | Magmaw, the Hollow Furnace |
+| **Gloamwood** (30-40) | Gloam Moth, Hollow Stag, Lantern Eater, Mirewood Spider | The Sleepless Knight | The Night Gardener |
+| **Shattered Spire** (40-50) | Voidglass Sentinel, Shardwing, Echo of Regret, Prism Hound | The Unmade Archivist | The Fractured Sovereign |
+
+Each creature entry in `data/bestiary.ts`: id, name, family (beast, plant, elemental, construct, spirit, void), level range, HP/attack/defense multipliers, 2-3 abilities, telegraphed move, drop table, silhouette art key.
+
+Art: stylized silhouettes with glow and family color at launch; images can be swapped in per creature later.
+
+---
+
+## 11. Gathering (Phase 2)
+
+- Spend 1 Gathering Token at a zone's gathering spot (unlocked at the zone's level band by any job).
+- Minigame: 3 swings. A ring closes on a crystal; tap at the right moment. **Perfect** ×2 yield + rare chance, **Good** ×1, **Miss** ×0.5. About 10 seconds.
+- Fortune adds to rare chance (capped at +15%).
+
+---
+
+## 12. Materials
+
+Per zone: 2 common gathered, 1 uncommon gathered, 2 creature drops, 1 rare.
+
+| Zone | Gathered | Uncommon | Creature drops | Rare |
+|---|---|---|---|---|
+| Briarhollow | Dewcap Herb, Briar Twig | Honeyamber | Bramble Bristle, Thornmaw Hide | Heartseed |
+| Saltglass | Sea Salt, Driftwood | Saltglass Pearl | Glasscrab Shell, Brine Essence | Bellmetal Shard |
+| Ashen Quarry | Glimmer Ore, Quarrystone | Emberstone | Cinder Ash, Slag Scale | Furnace Core |
+| Gloamwood | Gloamcap Mushroom, Ironwood Log | Moonsilk | Moth Dust, Antler of Hollow | Lantern Heart |
+| Shattered Spire | Skyglass Shard, Prism Sand | Starcrystal | Voidglass, Echo Fragment | Sovereign's Tear |
+
+Uses: crafting, Traveller requests, market, Relic forging.
+
+---
+
+## 13. Crafting (Phase 3)
+
+- Done at the Workbench. Recipe level is gated by your **highest Craft-group job level** (crafting gives the Craft group its purpose). Crafting never grants job EXP (pillar 1).
+- Recipes:
+  - **Gear:** choose job, tier and slot. Guaranteed Uncommon+, traits rolled. Cost: tier materials + Crowns.
+  - **Upgrade:** raise one item's rarity by one step (rerolls traits, keeps one you lock). Cost scales steeply.
+  - **Consumables:** Elixirs, Crate Charms, Lucky Draughts.
+  - **Ward:** expensive, 1 per week.
+  - **Relic forging:** combine a rare material set into a Relic.
+- **Quality roll:** Precision on the crafting job's gear adds a chance for +1 rarity.
+
+---
+
+## 14. Economy (Phase 3)
+
+### 14.1 Currencies (final list; no more will be added)
+
+| Currency | Earned by | Spent on | Cap |
+|---|---|---|---|
+| EXP | Real duties only | Levels | n/a |
+| Crowns | Crates, selling, Travellers, adventures | Bazaar, crafting fees, buying materials | none |
+| Adventure Tokens | 3 daily + duties | Adventure runs | 10 held |
+| Gathering Tokens | Duties | Gathering | 15 held |
+| Favors (Hearth/Upkeep/Craft) | Duties of that group | Traveller requests | 30 each |
+| Wards | Every 7 duties, rare drops, crafting | Saving Chains | 3 (4 with Relic) |
+| Materials | Gathering, adventures, crates | Crafting, Travellers, selling | none |
+
+### 14.2 Crystal Exchange (simulated adaptive market)
+
+Solo game, so the market is simulated, not player-to-player. Each material has a base price.
+
+```
+price = base * demand * supply * drift
+supply: −1.5% per unit you sell (floor 0.40), recovers 10% of the gap per day
+demand: events and Traveller wants, ×1.2 to ×1.5 for 2-4 days (1-2 events per week)
+drift:  mean-reverting random walk, ±5% per day, bounded 0.7..1.4
+buy price = sell price * 1.25, limited daily stock
+```
+
+- 7-day sparkline per material.
+- **Barter** tab: Travellers and merchants offer fixed-rate swaps.
+- **Bazaar** (fixed-price shop): current-tier Common/Uncommon gear, consumables, and the player's own Boons priced by rarity.
+
+### 14.3 Travellers
+
+- A Traveller arrives every 3-6 days. Max 2 in town. Each stays 2-5 days (shown on their card).
+- Each brings 1-3 requests mixing Favors, materials and specific adventure drops: e.g. "6 Hearth Favors and 2 Glasscrab Shells."
+- Rewards: unique Relic, unique named gear, title, Legendary crate, or a recipe.
+- While in town, they raise market demand for what they want.
+- If they leave unfulfilled, nothing is lost. Some return later with the same request.
+
+Initial roster (original characters): Odile the Cartographer, Brother Fennick, Mags Tallow the candlemaker, The Quiet Knight, Pim and Pell (twin peddlers), Sister Auren the crystal pilgrim, Haskel Brine the fisherman, Old Wynn the storyteller, Corvin the collector, Lady Isolde Vane, Tamsin Reed the bard, Gorm the wandering smith.
+
+---
+
+## 15. Data model (sketch)
+
+```ts
+Job        { id, name, group: 'hearth'|'upkeep'|'craft', icon, theme, exp, abilityNames[4], createdAt }
+Duty       { id, jobId, name, cadence: {type, weekdays?, perWeek?, everyNDays?}, effort, chain, bestChain, active, honeyDo?: {openedAt} }
+Completion { id, dutyId, jobId, at, dayKey, exp, rolls: RollResult[], seed }
+Hero       { name, title, portraitBlobId?, crowns, wards, wardProgress, tokens: {adv, advFree, gather}, favors: {hearth, upkeep, craft} }
+Item       { id, jobId, slot, tier, rarity, itemLevel, stats, traits[], setId, name, equipped }
+Relic      { id, key, slotIndex? }
+Boon       { id, name, rarity, cooldownDays, lastDroppedAt? }
+InvStack   { key, kind: 'material'|'consumable'|'boon'|'cosmetic', qty }
+Market     { materialKey, supply, demand, drift, history[7] }
+Traveller  { key, arrivedAt, leavesAt, requests[], fulfilled }
+Settings   { dayResetHour, autoWard, sound, haptics }
+```
+
+Static data (`src/data/`): `themes.ts`, `traits.ts`, `bestiary.ts`, `zones.ts`, `materials.ts`, `recipes.ts`, `travellers.ts`, `relics.ts`, `icons.ts`.
+
+---
+
+## 16. Screens
+
+| # | Screen | Phase | Mockup |
+|---|---|---|---|
+| 1 | Home (crystal, daily count, tile grid) | 1 | ✔ |
+| 2 | Hero sheet (relics, wards, job grid) | 1 | ✔ |
+| 3 | Duty Board (dailies, Honey-Do) | 1 | ✔ (needs restyle) |
+| 4 | Duty Complete (EXP breakdown, level up) | 1 | ✔ (needs restyle) |
+| 5 | Crate Opened | 1 | ✔ (needs restyle) |
+| 6 | New Duty | 1 | ✔ |
+| 7 | Gear | 1 | ✔ |
+| 8 | Adventure combat | 2 | ✔ |
+| 9 | Crystal Exchange | 3 | ✔ |
+| | Onboarding, New Job, Inventory, Journal, Settings/Backup | 1 | to do |
+| | Zone select, Gathering minigame | 2 | to do |
+| | Workbench, Bazaar, Traveller board | 3 | to do |
+
+---
+
+## 17. Open questions
+
+1. Hero name and portrait: set during onboarding?
+2. Sound: original ambient/SFX pack, or silent with haptics only?
+3. Should Honey-Do quests support a due date that adds urgency, or only the growing bounty?
+4. Do Boons need a weekly budget (max Legendary per month) to keep them meaningful?
