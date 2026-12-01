@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
+import { uid } from '../game/core';
+import { dueSummary, reminders } from '../game/engine';
+import { showNow } from '../notify';
 import { useNav } from '../nav';
 import { act, exportSave, importSave, useGame, wipeGame } from '../store';
 import { resizeImage } from '../ui/image';
@@ -13,6 +16,9 @@ export function Settings() {
   const [msg, setMsg] = useState('');
   const [confirmWipe, setConfirmWipe] = useState(false);
   const set = (f: (g: typeof s) => void) => act(f);
+  const [note, setNote] = useState('');
+  const setRem = (f: (list: ReturnType<typeof reminders>) => ReturnType<typeof reminders>) =>
+    act((g) => { g.settings.reminders = f(reminders(g)); });
 
   return (
     <Screen title="Settings" onBack={nav.back}>
@@ -49,6 +55,41 @@ export function Settings() {
         <span className="small muted">Anything you log before this hour counts for the previous day.</span>
       </div>
 
+      <Divider label="Reminders" />
+      <span className="small muted">A short list of what is due, at the times you choose.</span>
+      <div className="col">
+        {[...reminders(s)].sort((a, b) => a.time.localeCompare(b.time)).map((r) => (
+          <div key={r.id} className="panel row" style={{ padding: '8px 8px 8px 14px', opacity: r.on ? 1 : 0.55 }}>
+            <input type="time" className="input" aria-label="Reminder time" value={r.time} style={{ width: 168, height: 44, fontSize: 16, padding: '0 10px', colorScheme: 'dark' }}
+              onChange={(e) => e.target.value && setRem((list) => list.map((x) => (x.id === r.id ? { ...x, time: e.target.value } : x)))} />
+            <span className="grow" />
+            <button type="button" role="switch" aria-checked={r.on} aria-label={`Reminder at ${r.time}`} className={`toggle${r.on ? ' on' : ''}`}
+              onClick={() => { fx.tap(); setRem((list) => list.map((x) => (x.id === r.id ? { ...x, on: !x.on } : x))); }}><i /></button>
+            <button className="icon-btn" aria-label={`Delete reminder at ${r.time}`} onClick={() => { fx.tap(); setRem((list) => list.filter((x) => x.id !== r.id)); }}>
+              <Icon name="trash" size={18} color="#ffb3a8" />
+            </button>
+          </div>
+        ))}
+        {reminders(s).length === 0 && <span className="small muted">No reminders set.</span>}
+      </div>
+      <div className="row">
+        <GhostButton style={{ flex: 1 }} onClick={() => setRem((list) => [...list, { id: uid(), time: nextFreeTime(list.map((x) => x.time)), on: true }])}><Icon name="plus" size={16} /> Add reminder</GhostButton>
+        <GhostButton style={{ flex: 1 }} onClick={async () => {
+          const sum = dueSummary(s);
+          const res = await showNow(sum.title, sum.body);
+          setNote(res === 'shown' ? 'Test sent. Check your notification shade.' : res === 'denied' ? 'Notifications are blocked. Allow them for this app in Android settings.' : 'This browser cannot show notifications.');
+        }}><Icon name="bell" size={16} /> Send test</GhostButton>
+      </div>
+      <div className="panel col" style={{ gap: 6, background: 'var(--panel-2)' }}>
+        <span className="label">Preview</span>
+        <b style={{ fontSize: 14 }}>{dueSummary(s).title}</b>
+        <span className="small" style={{ color: '#cfe3ff' }}>{dueSummary(s).body}</span>
+      </div>
+      <div className="panel col" style={{ gap: 0, padding: '4px 14px' }}>
+        <Toggle label="Stay quiet when nothing is due" on={!!s.settings.remindersQuiet} onChange={(v) => set((g) => { g.settings.remindersQuiet = v; })} />
+      </div>
+      {note && <span className="small" style={{ color: 'var(--gold)' }}>{note}</span>}
+
       <Divider label="Backup" />
       <span className="small muted">Your save lives only on this phone. Export a backup now and then, especially before clearing browser data or switching phones.</span>
       <div className="row">
@@ -84,4 +125,12 @@ export function Settings() {
       <span className="small muted" style={{ textAlign: 'center', marginTop: 10 }}>BetterMan v0.1 · Phase 1</span>
     </Screen>
   );
+}
+
+function nextFreeTime(taken: string[]) {
+  for (let h = 8; h < 24; h++) {
+    const t = `${String(h).padStart(2, '0')}:00`;
+    if (!taken.includes(t)) return t;
+  }
+  return '09:30';
 }

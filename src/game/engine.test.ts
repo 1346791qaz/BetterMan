@@ -220,3 +220,20 @@ describe('every-N windows', () => {
     expect(d.id).toBeTruthy();
   });
 });
+
+describe('reminders', () => {
+  it('summarizes what is still due, soonest first', async () => {
+    const { dueSummary, reminders } = await import('./engine');
+    const s = game();
+    expect(reminders(s).map((r) => r.time)).toEqual(['07:00', '12:00', '17:00', '22:00']);
+    expect(dueSummary(s, at('2026-12-01')).title).toBe('BetterMan · all clear');
+    addDuty(s, { jobId: s.jobs[4].id, name: 'Fix door', cadence: { type: 'honeydo', due: '2026-12-05' }, effort: 'standard' }, at('2026-12-01'));
+    const floss = addDuty(s, { jobId: s.jobs[3].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    addDuty(s, { jobId: s.jobs[2].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-03' }, effort: 'standard' }, at('2026-12-01'));
+    const sum = dueSummary(s, at('2026-12-01', 7));
+    expect(sum.title).toBe('BetterMan · 3 due');
+    expect(sum.body).toBe('Floss (tonight) · Sheets (3d left) · Fix door (due Sat)');
+    completeDuty(s, floss.id, at('2026-12-01', 9));
+    expect(dueSummary(s, at('2026-12-01', 12)).count).toBe(2);
+  });
+});

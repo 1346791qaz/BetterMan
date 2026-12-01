@@ -576,3 +576,4 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - No cap on Boons.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
 - Every-N duties use N-day windows; all duties show their exact deadline (day reset time).
+- Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Scheduled delivery mechanism (native app vs web push) pending decision.

@@ -85,7 +85,11 @@ export interface Settings {
   haptics: boolean;
   reducedMotion: boolean;
   autoWard: boolean;
+  reminders?: Reminder[];
+  remindersQuiet?: boolean; // skip a reminder when nothing is due
 }
+
+export interface Reminder { id: string; time: string; on: boolean }
 
 export interface Daily {
   day: string;

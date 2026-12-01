@@ -449,6 +449,41 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
 }
 
 /** Undo the most recent completion of a duty today (mis-tap protection). Rewards already granted stay. */
+// ======================= Reminders =======================
+export const DEFAULT_REMINDERS = ['07:00', '12:00', '17:00', '22:00'];
+
+export function reminders(s: GameState) {
+  return s.settings.reminders ?? DEFAULT_REMINDERS.map((time, i) => ({ id: `r${i}`, time, on: true }));
+}
+
+/** What is still actionable at a given moment, for a compact notification. Pure: does not roll days. */
+export function dueSummary(s: GameState, at = new Date()) {
+  const day = today(s, at);
+  const items: { name: string; note: string; sort: string }[] = [];
+  for (const d of s.duties) {
+    if (d.archived) continue;
+    const st = dutyStatus(d, day);
+    if (st !== 'due' && st !== 'open' && st !== 'overdue') continue;
+    const c = d.cadence;
+    if (c.type === 'daily') items.push({ name: d.name, note: 'tonight', sort: day });
+    else if (c.type === 'every') {
+      const left = daysBetween(day, c.nextDue);
+      items.push({ name: d.name, note: left <= 0 ? 'tonight' : `${left + 1}d left`, sort: c.nextDue });
+    } else if (c.type === 'weekly') {
+      const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
+      items.push({ name: d.name, note: `${count}/${c.perWeek} this wk`, sort: addDays(weekKey(day), 6) });
+    } else if (c.type === 'honeydo') {
+      const left = daysBetween(day, c.due);
+      const wd = new Date(`${c.due}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
+      items.push({ name: d.name, note: left < 0 ? 'overdue' : left === 0 ? 'today' : `due ${wd}`, sort: c.due });
+    }
+  }
+  items.sort((a, b) => a.sort.localeCompare(b.sort));
+  const title = items.length ? `BetterMan · ${items.length} due` : 'BetterMan · all clear';
+  const body = items.length ? items.map((i) => `${i.name} (${i.note})`).join(' · ') : 'Nothing due right now. Rest, hero.';
+  return { count: items.length, title, body };
+}
+
 // ======================= Skipping =======================
 export const SKIP_LIMIT = 2; // per duty, per rolling 7 days
 
