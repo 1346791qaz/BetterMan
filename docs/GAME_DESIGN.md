@@ -150,6 +150,13 @@ They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, 
 - At reset, if a Chain of 3+ would break and a Ward is held, the app asks (or auto-applies, per setting). One Ward protects every duty missed that day.
 - A Ward can't be used two days in a row on the same duty. Saving a streak still costs effort.
 
+### 6.3a Skipping
+
+- Daily and every-N duties can be **skipped** for today: no reward, Chain **held** (not broken, not grown), and the duty drops out of today's count and the daily-clear check.
+- Limit: **2 skips per duty per rolling 7 days**. Past that, a Ward or a broken Chain applies as usual.
+- Skipping an every-N duty moves its next due date forward by N days. A skip can be undone the same day.
+- Weekly duties (any day) and Honey-Do quests (editable due date) don't need it.
+
 ### 6.4 Per-completion side rewards
 
 | Reward | Rule |
@@ -560,3 +567,4 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - Sound and haptics both on, each toggleable.
 - Honey-Do quests have due dates; rewards favor early completion (no growing bounty).
 - No cap on Boons.
+- Skip without penalty: Chain held, 2 skips per duty per 7 days.

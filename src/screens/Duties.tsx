@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
 import { daysBetween, fmt, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
-import { bonuses, completeDuty, dutyStatus, jobById, today, undoCompletion, type DutyStatus } from '../game/engine';
+import { bonuses, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
 import type { Duty, GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
@@ -41,10 +41,12 @@ function dueText(d: Duty, day: string, st: DutyStatus) {
   }
   if (c.type === 'every') {
     if (st === 'overdue') return 'Overdue';
+    if (st === 'skipped') return 'Skipped, Chain held';
     if (st === 'rest') return `Next in ${daysBetween(day, c.nextDue)} days`;
     return `Every ${c.n} days`;
   }
   if (st === 'rest') return 'Rest day';
+  if (st === 'skipped') return 'Skipped, Chain held';
   return 'Daily';
 }
 
@@ -63,6 +65,7 @@ export function Duties({ honey }: { honey?: boolean }) {
     groups.push({ label: 'Due today', items: reg.filter((d) => st(d) === 'overdue' || st(d) === 'due') });
     groups.push({ label: 'This week', items: reg.filter((d) => st(d) === 'open') });
     groups.push({ label: 'Done', items: reg.filter((d) => st(d) === 'done') });
+    groups.push({ label: 'Skipped today', items: reg.filter((d) => st(d) === 'skipped') });
     groups.push({ label: 'Resting today', items: reg.filter((d) => st(d) === 'rest') });
   } else {
     const hd = list.filter((d) => d.cadence.type === 'honeydo');
@@ -130,10 +133,17 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
     fx.tap();
     act((g) => undoCompletion(g, duty.id));
   };
+  const [askSkip, setAskSkip] = useState(false);
+  const skippable = canSkip(duty, day);
+  const skip = () => {
+    fx.ward();
+    act((g) => skipDuty(g, duty.id));
+    setAskSkip(false);
+  };
 
   if (!job) return null;
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: st === 'done' || st === 'finished' || st === 'rest' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: st === 'done' || st === 'finished' || st === 'rest' || st === 'skipped' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
       className="panel row" style={{
         padding: 12, gap: 12,
         borderColor: overdue ? 'rgba(242,163,107,.8)' : isHoney && doable ? 'rgba(240,212,142,.7)' : undefined,
@@ -145,13 +155,25 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         <span className="grow col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: st === 'done' || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
-            {job.name} · {dueText(duty, day, st)}
-            {!isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
+            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {dueText(duty, day, st)}</>}
+            {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
           </span>
         </span>
       </button>
-      {doable ? (
+      {askSkip ? (
         <>
+          <button className="btn-ghost" style={{ height: 44, padding: '0 10px', fontSize: 13 }} onClick={() => { fx.tap(); setAskSkip(false); }}>Cancel</button>
+          <button className="btn-gold" style={{ height: 44, padding: '0 10px', fontSize: 12 }} onClick={skip} aria-label={`Confirm skip ${duty.name}, ${skipsLeft(duty, day) - 1} skips left this week`}>Skip</button>
+        </>
+      ) : st === 'skipped' ? (
+        <button className="icon-btn" onClick={() => { fx.tap(); act((g) => unskipDuty(g, duty.id)); }} aria-label={`Undo skip ${duty.name}`}><Icon name="undo" color="#9fb8e0" /></button>
+      ) : doable ? (
+        <>
+          {skippable && (
+            <button className="icon-btn" style={{ width: 36 }} onClick={() => { fx.tap(); setAskSkip(true); }} aria-label={`Skip ${duty.name} today`}>
+              <Icon name="moon" size={20} color="#9fb8e0" />
+            </button>
+          )}
           <span className="col" style={{ alignItems: 'flex-end', gap: 0 }}>
             <span className="exp" style={{ fontSize: 15 }}>+{fmt(preview)}</span>
             <span style={{ fontSize: 10, color: 'var(--muted)' }}>EXP</span>

@@ -149,3 +149,37 @@ describe('loot and gear', () => {
     expect(equip(s, head.id)).toBe(true);
   });
 });
+
+describe('skipping', () => {
+  it('holds the chain, drops out of today, and is limited to 2 per 7 days', async () => {
+    const { skipDuty, unskipDuty, canSkip } = await import('./engine');
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'AM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const other = addDuty(s, { jobId: s.jobs[0].id, name: 'PM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) completeDuty(s, d.id, at(day));
+    expect(skipDuty(s, d.id, at('2026-12-04'))).toBe(true);
+    expect(dutyStatus(s.duties[0], '2026-12-04')).toBe('skipped');
+    expect(todayProgress(s, '2026-12-04')).toEqual({ total: 1, done: 0 });
+    // finishing the only other duty clears the day despite the skip
+    expect(completeDuty(s, other.id, at('2026-12-04'))!.dailyClear).toBe(true);
+    processDays(s, at('2026-12-05'));
+    expect(s.duties[0].chain).toBe(3); // held, not broken
+    expect(s.hero.wards).toBe(1); // no ward spent
+    expect(completeDuty(s, d.id, at('2026-12-05'))!.chain).toBe(4);
+    expect(skipDuty(s, d.id, at('2026-12-06'))).toBe(true);
+    expect(canSkip(s.duties[0], '2026-12-07')).toBe(false); // 2 used in 7 days
+    expect(canSkip(s.duties[0], '2026-12-11')).toBe(true); // first skip aged out
+    expect(unskipDuty(s, d.id, at('2026-12-06'))).toBe(true);
+    expect(dutyStatus(s.duties[0], '2026-12-06')).toBe('due');
+  });
+
+  it('every-N skip moves the next due date', async () => {
+    const { skipDuty } = await import('./engine');
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-01' }, effort: 'standard' }, at('2026-12-01'));
+    skipDuty(s, d.id, at('2026-12-01'));
+    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-04');
+    processDays(s, at('2026-12-03'));
+    expect(s.awayReport).toBeUndefined();
+  });
+});

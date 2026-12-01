@@ -5,7 +5,7 @@ import { Screen } from '../ui/kit';
 
 const ICONS: Record<string, string> = {
   duty: 'check', level: 'star', hero: 'shieldStar', relic: 'star', crate: 'chest', chain: 'chain', ward: 'crystal', boon: 'gift',
-  clear: 'sparkle', buff: 'flask', job: 'plus', start: 'book', undo: 'undo',
+  clear: 'sparkle', buff: 'flask', job: 'plus', start: 'book', undo: 'undo', skip: 'moon',
 };
 
 export function Journal() {

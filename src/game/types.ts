@@ -34,6 +34,7 @@ export interface Duty {
   createdDay: string;
   lastDoneDay?: string;
   lastWardDay?: string;
+  skippedDays?: string[];
   weekKey?: string;
   weekCount?: number;
 }

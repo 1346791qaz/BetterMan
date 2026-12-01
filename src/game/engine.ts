@@ -156,10 +156,11 @@ export function bonuses(s: GameState, jobId?: string): Bonuses {
 export const fortuneUpgradeChance = (fortune: number) => Math.min(fortune / 1000, 0.15);
 
 // ======================= Schedule =======================
-export type DutyStatus = 'due' | 'done' | 'rest' | 'open' | 'overdue' | 'finished';
+export type DutyStatus = 'due' | 'done' | 'rest' | 'open' | 'overdue' | 'finished' | 'skipped';
 
 export function dutyStatus(d: Duty, day: string): DutyStatus {
   const c = d.cadence;
+  if ((c.type === 'daily' || c.type === 'every') && d.skippedDays?.includes(day) && d.lastDoneDay !== day) return 'skipped';
   switch (c.type) {
     case 'daily':
       if (d.lastDoneDay === day) return 'done';
@@ -201,6 +202,7 @@ export function todayProgress(s: GameState, day: string) {
 function missedOn(d: Duty, day: string): boolean {
   if (d.archived || d.createdDay > day) return false;
   const c = d.cadence;
+  if (d.skippedDays?.includes(day)) return false;
   if (c.type === 'daily') return c.weekdays.includes(weekday(day)) && d.lastDoneDay !== day;
   if (c.type === 'weekly') {
     if (weekday(day) !== 6) return false;
@@ -444,6 +446,42 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
 }
 
 /** Undo the most recent completion of a duty today (mis-tap protection). Rewards already granted stay. */
+// ======================= Skipping =======================
+export const SKIP_LIMIT = 2; // per duty, per rolling 7 days
+
+export function skipsLeft(d: Duty, day: string) {
+  const recent = (d.skippedDays ?? []).filter((x) => x > addDays(day, -7) && x <= day);
+  return Math.max(0, SKIP_LIMIT - recent.length);
+}
+
+export function canSkip(d: Duty, day: string) {
+  if (d.archived || (d.cadence.type !== 'daily' && d.cadence.type !== 'every')) return false;
+  const st = dutyStatus(d, day);
+  return (st === 'due' || st === 'overdue') && skipsLeft(d, day) > 0;
+}
+
+/** Skip today's occurrence: no reward, Chain held (neither broken nor grown). */
+export function skipDuty(s: GameState, dutyId: string, now = new Date()) {
+  processDays(s, now);
+  const day = today(s, now);
+  const d = s.duties.find((x) => x.id === dutyId);
+  if (!d || !canSkip(d, day)) return false;
+  d.skippedDays = [...(d.skippedDays ?? []).filter((x) => x > addDays(day, -14)), day];
+  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(day, d.cadence.n);
+  log(s, 'skip', `Skipped ${d.name} today. Chain held at ×${d.chain}.`, now.getTime());
+  return true;
+}
+
+export function unskipDuty(s: GameState, dutyId: string, now = new Date()) {
+  const day = today(s, now);
+  const d = s.duties.find((x) => x.id === dutyId);
+  if (!d?.skippedDays?.includes(day)) return false;
+  d.skippedDays = d.skippedDays.filter((x) => x !== day);
+  if (d.cadence.type === 'every') d.cadence.nextDue = day;
+  log(s, 'undo', `Un-skipped ${d.name}.`, now.getTime());
+  return true;
+}
+
 export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
   const day = today(s, now);
   const idx = s.completions.map((c) => c.dutyId).lastIndexOf(dutyId);
