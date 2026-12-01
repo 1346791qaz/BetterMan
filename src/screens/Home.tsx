@@ -1,0 +1,135 @@
+import { motion } from 'motion/react';
+import { fx } from '../fx/fx';
+import { CONSUMABLES } from '../game/data';
+import { heroLevel } from '../game/core';
+import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
+import { useNav } from '../nav';
+import { act, useGame } from '../store';
+import { Icon } from '../ui/Icon';
+import { Crystal, WardPips } from '../ui/kit';
+
+export function Home() {
+  const s = useGame()!;
+  const nav = useNav();
+  const day = today(s);
+  const prog = todayProgress(s, day);
+  const hero = heroLevel(totalExp(s));
+  const open = s.duties.filter((d) => !d.archived && canComplete(d, day));
+  const dueFirst = open.filter((d) => dutyStatus(d, day) === 'overdue' || dutyStatus(d, day) === 'due');
+  const next = dueFirst[0] ?? open[0];
+  const nextJob = next && jobById(s, next.jobId);
+  const honeyOpen = s.duties.filter((d) => d.cadence.type === 'honeydo' && !d.done && !d.archived).length;
+  const lastLine = s.journal[0];
+  const report = s.awayReport;
+
+  const tiles = [
+    { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
+    { label: 'Honey-Do', icon: 'clipboard', badge: honeyOpen, go: () => nav.push({ name: 'duties', honey: true }) },
+    { label: 'Hero', icon: 'shieldStar', badge: 0, go: () => nav.push({ name: 'hero' }) },
+    { label: 'Crates', icon: 'chest', badge: s.crates.length, go: () => nav.push({ name: 'crates' }) },
+    { label: 'Inventory', icon: 'gem', badge: 0, go: () => nav.push({ name: 'inventory' }) },
+    { label: 'Boons', icon: 'gift', badge: s.boons.length, go: () => nav.push({ name: 'boons' }) },
+    { label: 'Journal', icon: 'book', badge: 0, go: () => nav.push({ name: 'journal' }) },
+    { label: 'Settings', icon: 'settings', badge: 0, go: () => nav.push({ name: 'settings' }) },
+  ];
+
+  return (
+    <div className="screen" style={{ overflow: 'hidden' }}>
+      <div className="screen-body" style={{ padding: '0 18px calc(18px + var(--safe-bottom))', gap: 0 }}>
+        <div className="row" style={{ justifyContent: 'space-between', height: 60 }}>
+          <span style={{ fontFamily: 'var(--serif)', letterSpacing: '.18em', fontSize: 13, color: 'var(--ink-2)' }}>BETTERMAN</span>
+          <button className="row" onClick={() => nav.push({ name: 'hero' })}
+            style={{ gap: 8, padding: '6px 12px', borderRadius: 16, background: 'rgba(6,20,60,.55)', border: '1px solid rgba(170,210,255,.35)' }}>
+            <span style={{ fontSize: 11, letterSpacing: '.12em', color: '#cfe3ff' }}>WARDS</span>
+            <WardPips wards={s.hero.wards} cap={wardCap(s)} />
+          </button>
+        </div>
+
+        <div style={{ position: 'relative', height: 300, display: 'flex', justifyContent: 'center' }}>
+          <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ position: 'absolute', top: 0, filter: 'drop-shadow(0 0 30px rgba(150,215,255,.85)) drop-shadow(0 0 70px rgba(80,160,255,.5))' }}>
+            <Crystal size={160} />
+          </motion.div>
+          <div style={{ position: 'absolute', top: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 110, lineHeight: 1, textShadow: '0 4px 18px rgba(0,30,90,.7)' }}>
+              {prog.done}<span style={{ color: 'rgba(255,255,255,.55)' }}>/</span>{prog.total}
+            </span>
+            <span style={{ padding: '4px 12px', borderRadius: 6, background: 'rgba(6,20,60,.7)', border: '1px solid rgba(170,210,255,.35)', fontSize: 11, fontWeight: 600, letterSpacing: '.16em', color: '#dbeaff' }}>
+              {prog.total === 0 ? 'NO DUTIES DUE TODAY' : prog.done === prog.total ? 'ALL DUTIES CLEARED' : 'DUTIES TODAY'}
+            </span>
+          </div>
+        </div>
+
+        {report ? (
+          <div className="glass row" style={{ padding: '12px 14px', borderRadius: 16, marginBottom: 14 }}>
+            <Icon name="crystal" color="#9fe0ff" />
+            <div className="grow col" style={{ gap: 2 }}>
+              {report.saved.length > 0 && <span style={{ fontSize: 14 }}>A Ward saved: {report.saved.join(', ')}</span>}
+              {report.broken.length > 0 && <span style={{ fontSize: 14, color: '#ffd2c8' }}>Chains broken: {report.broken.join(', ')}</span>}
+              <span className="small muted">While you were away</span>
+            </div>
+            <button className="icon-btn" aria-label="Dismiss" onClick={() => { fx.tap(); act((g) => { g.awayReport = undefined; }); }}><Icon name="close" /></button>
+          </div>
+        ) : (
+          <button className="glass row" style={{ padding: '12px 16px', borderRadius: 16, marginBottom: 14, textAlign: 'left', minHeight: 68 }}
+            onClick={() => (next ? nav.push({ name: 'duties', honey: next.cadence.type === 'honeydo' }) : nav.push({ name: 'dutyForm' }))}>
+            <Icon name="bell" fill="#f0b64a" color="#f0b64a" />
+            <div className="grow col" style={{ gap: 2 }}>
+              {next ? (
+                <>
+                  <span style={{ fontSize: 15, fontWeight: 500 }}>{next.name} is next</span>
+                  <span className="small" style={{ color: '#cfe3ff' }}>{nextJob?.name}{next.chain > 0 ? ` · Chain ×${next.chain}` : ''}</span>
+                </>
+              ) : s.duties.length === 0 ? (
+                <>
+                  <span style={{ fontSize: 15, fontWeight: 500 }}>Create your first duty</span>
+                  <span className="small" style={{ color: '#cfe3ff' }}>Tap here to begin your first quest</span>
+                </>
+              ) : (
+                <>
+                  <span style={{ fontSize: 15, fontWeight: 500 }}>Nothing left today</span>
+                  <span className="small" style={{ color: '#cfe3ff' }}>Rest, hero. Or add a Honey-Do.</span>
+                </>
+              )}
+            </div>
+            {s.buffs.length > 0 && (
+              <span className="small" style={{ color: '#cdb8ff', textAlign: 'right' }}>
+                {s.buffs.map((b) => `${CONSUMABLES[b.key]?.name.split(' ').pop()} ×${b.remaining}`).join(' · ')}
+              </span>
+            )}
+          </button>
+        )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 14, justifyItems: 'center' }}>
+          {tiles.map((t) => (
+            <motion.button key={t.label} aria-label={t.badge ? `${t.label}, ${t.badge} waiting` : t.label} whileTap={{ scale: 0.92 }} onClick={() => t.go()}
+              style={{ border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,.6)', padding: 0 }}>
+              <span className="glass" style={{ width: 72, height: 72, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={t.icon} size={36} color="#f0d48e" fill="rgba(240,212,142,.2)" stroke={1.6} />
+                {t.badge > 0 && <span className="badge">{t.badge}</span>}
+              </span>
+              {t.label}
+            </motion.button>
+          ))}
+        </div>
+
+        <div className="row" style={{ marginTop: 'auto', paddingTop: 18, gap: 14 }}>
+          <button onClick={() => nav.push({ name: 'hero' })} aria-label="Open hero sheet"
+            style={{ width: 64, height: 64, flex: 'none', borderRadius: 16, border: '1.5px solid rgba(220,235,255,.7)', padding: 0, overflow: 'hidden', position: 'relative',
+              background: 'radial-gradient(circle at 50% 30%, #7cc4ff, #1b4aa8 70%)', boxShadow: '0 4px 12px rgba(0,0,0,.4)' }}>
+            {s.hero.portrait && <img src={s.hero.portrait} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }} />}
+            <span style={{ position: 'relative', fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 22, textShadow: '0 1px 4px #000' }}>{hero.level}</span>
+          </button>
+          <div className="grow col" style={{ gap: 3 }}>
+            <span className="serif" style={{ fontWeight: 600, fontSize: 16 }}>{s.hero.name}</span>
+            <span className="small" style={{ color: '#b9cdf0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lastLine?.text}</span>
+          </div>
+          <motion.button whileTap={{ scale: 0.9 }} aria-label="Go to duties" onClick={() => nav.push({ name: 'duties' })}
+            style={{ width: 62, height: 62, flex: 'none', borderRadius: 18, border: '1.5px solid #ffe6a8', background: 'linear-gradient(160deg,#3a2a10,#140c04)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 18px rgba(240,190,90,.45)' }}>
+            <Icon name="check" size={32} color="#ffcf6a" stroke={2.6} />
+          </motion.button>
+        </div>
+      </div>
+    </div>
+  );
+}
