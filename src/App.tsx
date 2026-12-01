@@ -19,7 +19,8 @@ import { RewardOverlay } from './screens/RewardOverlay';
 import { Settings } from './screens/Settings';
 import { Boons } from './screens/Boons';
 import { Title } from './screens/Title';
-import { useGame } from './store';
+import { getGame, useGame } from './store';
+import { ensureNotificationPermission, isNative, scheduleReminders } from './native';
 
 export default function App() {
   const game = useGame();
@@ -32,6 +33,13 @@ export default function App() {
   useEffect(() => {
     if (game) configureFx({ sound: game.settings.sound, haptics: game.settings.haptics, reducedMotion: game.settings.reducedMotion });
   }, [game?.settings.sound, game?.settings.haptics, game?.settings.reducedMotion]);
+
+  // Native app: ask for notification permission once a hero exists, then plan the week's reminders.
+  const hasGame = !!game;
+  useEffect(() => {
+    if (!isNative || !hasGame || !started) return;
+    ensureNotificationPermission().then(() => { const g = getGame(); if (g) scheduleReminders(g); }).catch(() => undefined);
+  }, [hasGame, started]);
 
   // Android back button: every push adds a history entry; popstate pops one route (or closes an overlay).
   const overlayRef = useRef({ reward, crateId });

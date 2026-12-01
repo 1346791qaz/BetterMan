@@ -24,7 +24,7 @@ The look is an original high-fantasy MMO style (starfield blues, crystal light, 
 
 | Decision | Choice | Why |
 |---|---|---|
-| Target | Android, installed as a PWA from Chrome ("Add to Home screen") | No app store, full-screen, offline, trivial updates |
+| Target | Native Android app (Capacitor wrapper of the web app), APK from GitHub Releases. Web version stays on GitHub Pages. | Exact-time reminders, storage Chrome can't clear |
 | Stack | Vite + TypeScript + React | Needed for the Motion animation library (section 16) |
 | Storage | IndexedDB via Dexie | Structured, large capacity, survives restarts |
 | Offline | Service worker (Workbox) precaches the app | Works with no signal |
@@ -576,4 +576,4 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - No cap on Boons.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
 - Every-N duties use N-day windows; all duties show their exact deadline (day reset time).
-- Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Scheduled delivery mechanism (native app vs web push) pending decision.
+- Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Delivered by the native Android app (Capacitor + local notifications): the next 7 days of reminders are re-planned after every change, each listing what will still be due at its moment.

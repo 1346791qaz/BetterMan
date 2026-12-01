@@ -14,4 +14,4 @@ npm test         # engine unit tests
 npm run build    # production build in dist/
 ```
 
-Pushing to the default branch deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+Pushing to the default branch deploys the web version to GitHub Pages (`deploy.yml`) and builds a signed Android APK published as a GitHub Release (`android.yml`). The Android build needs the repository secret `ANDROID_KEYSTORE_B64` (base64 of the signing keystore). Keep the keystore safe: every update must be signed with the same key or Android will refuse to install it over the old app.

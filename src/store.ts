@@ -2,6 +2,7 @@ import { get, set, del } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import { processDays } from './game/engine';
 import type { GameState } from './game/types';
+import { isNative, scheduleReminders, shareBackup } from './native';
 
 const KEY = 'betterman-save-v1';
 let state: GameState | null = null;
@@ -16,7 +17,12 @@ function persist() {
   saveTimer = window.setTimeout(() => {
     if (state) set(KEY, state).catch((e) => console.error('Save failed', e));
   }, 150);
+  window.clearTimeout(remindTimer);
+  remindTimer = window.setTimeout(() => {
+    if (state) scheduleReminders(state).catch((e) => console.warn('Reminder scheduling failed', e));
+  }, 1500);
 }
+let remindTimer: number | undefined;
 
 export async function loadGame() {
   try {
@@ -83,8 +89,14 @@ export async function wipeGame() {
   emit();
 }
 
-export function exportSave() {
+export async function exportSave() {
   if (!state) return;
+  const d0 = new Date();
+  const name0 = `betterman-backup-${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}.json`;
+  if (isNative) {
+    await shareBackup(JSON.stringify(state), name0);
+    return;
+  }
   const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

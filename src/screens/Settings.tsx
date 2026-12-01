@@ -3,6 +3,8 @@ import { fx } from '../fx/fx';
 import { uid } from '../game/core';
 import { dueSummary, reminders } from '../game/engine';
 import { showNow } from '../notify';
+import { APP_VERSION, ensureNotificationPermission, exactAlarmStatus, isNative, openExactAlarmSettings, RELEASES_URL, scheduleReminders, testNotification } from '../native';
+import { useEffect } from 'react';
 import { useNav } from '../nav';
 import { act, exportSave, importSave, useGame, wipeGame } from '../store';
 import { resizeImage } from '../ui/image';
@@ -17,6 +19,14 @@ export function Settings() {
   const [confirmWipe, setConfirmWipe] = useState(false);
   const set = (f: (g: typeof s) => void) => act(f);
   const [note, setNote] = useState('');
+  const [notifStatus, setNotifStatus] = useState<{ perm: string; exact: string } | null>(null);
+  const refreshStatus = async () => {
+    if (!isNative) return;
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const p = await LocalNotifications.checkPermissions();
+    setNotifStatus({ perm: p.display, exact: await exactAlarmStatus() });
+  };
+  useEffect(() => { refreshStatus(); }, []);
   const setRem = (f: (list: ReturnType<typeof reminders>) => ReturnType<typeof reminders>) =>
     act((g) => { g.settings.reminders = f(reminders(g)); });
 
@@ -76,6 +86,15 @@ export function Settings() {
         <GhostButton style={{ flex: 1 }} onClick={() => setRem((list) => [...list, { id: uid(), time: nextFreeTime(list.map((x) => x.time)), on: true }])}><Icon name="plus" size={16} /> Add reminder</GhostButton>
         <GhostButton style={{ flex: 1 }} onClick={async () => {
           const sum = dueSummary(s);
+          if (isNative) {
+            const p = await ensureNotificationPermission();
+            if (p !== 'granted') { setNote('Notifications are blocked. Allow them for BetterMan in Android settings.'); return; }
+            await testNotification(sum.title, sum.body);
+            await scheduleReminders(s);
+            setNote('Test sent. Your reminders are scheduled.');
+            refreshStatus();
+            return;
+          }
           const res = await showNow(sum.title, sum.body);
           setNote(res === 'shown' ? 'Test sent. Check your notification shade.' : res === 'denied' ? 'Notifications are blocked. Allow them for this app in Android settings.' : 'This browser cannot show notifications.');
         }}><Icon name="bell" size={16} /> Send test</GhostButton>
@@ -88,12 +107,23 @@ export function Settings() {
       <div className="panel col" style={{ gap: 0, padding: '4px 14px' }}>
         <Toggle label="Stay quiet when nothing is due" on={!!s.settings.remindersQuiet} onChange={(v) => set((g) => { g.settings.remindersQuiet = v; })} />
       </div>
+      {isNative && notifStatus && (
+        <div className="panel col" style={{ gap: 8 }}>
+          <span className="small">Notifications: <b style={{ color: notifStatus.perm === 'granted' ? '#86d69c' : '#f2a36b' }}>{notifStatus.perm === 'granted' ? 'allowed' : 'not allowed yet'}</b>
+            {' · '}Exact timing: <b style={{ color: notifStatus.exact === 'granted' ? '#86d69c' : '#f2a36b' }}>{notifStatus.exact === 'granted' ? 'on' : 'off'}</b></span>
+          {notifStatus.perm !== 'granted' && <GhostButton onClick={async () => { await ensureNotificationPermission(); await scheduleReminders(s); refreshStatus(); }}>Allow notifications</GhostButton>}
+          {notifStatus.exact !== 'granted' && <GhostButton onClick={async () => { await openExactAlarmSettings(); refreshStatus(); }}>Allow exact timing</GhostButton>}
+        </div>
+      )}
+      {!isNative && (
+        <span className="small muted">Reminders at set times need the Android app. <a href={RELEASES_URL} target="_blank" rel="noreferrer">Get it here</a>, then move your save with Export and Import below.</span>
+      )}
       {note && <span className="small" style={{ color: 'var(--gold)' }}>{note}</span>}
 
       <Divider label="Backup" />
       <span className="small muted">Your save lives only on this phone. Export a backup now and then, especially before clearing browser data or switching phones.</span>
       <div className="row">
-        <GhostButton style={{ flex: 1 }} onClick={() => { exportSave(); setMsg('Backup downloaded.'); }}><Icon name="download" size={16} /> Export</GhostButton>
+        <GhostButton style={{ flex: 1 }} onClick={() => { exportSave().then(() => setMsg(isNative ? 'Choose where to save your backup.' : 'Backup downloaded.')).catch(() => setMsg('Export was cancelled.')); }}><Icon name="download" size={16} /> Export</GhostButton>
         <GhostButton style={{ flex: 1 }} onClick={() => file.current?.click()}><Icon name="upload" size={16} /> Import</GhostButton>
       </div>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={async (e) => {
@@ -122,7 +152,7 @@ export function Settings() {
       ) : (
         <GhostButton danger onClick={() => setConfirmWipe(true)}>Start over</GhostButton>
       )}
-      <span className="small muted" style={{ textAlign: 'center', marginTop: 10 }}>BetterMan v0.1 · Phase 1</span>
+      <span className="small muted" style={{ textAlign: 'center', marginTop: 10 }}>BetterMan {APP_VERSION} · Phase 1</span>
     </Screen>
   );
 }
