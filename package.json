@@ -10,11 +10,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/core": "^9.0.0",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/local-notifications": "^9.0.0",
-    "@capacitor/share": "^9.0.2",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3",
     "@fontsource/barlow-condensed": "^5.3.0",
     "@fontsource/cinzel": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
