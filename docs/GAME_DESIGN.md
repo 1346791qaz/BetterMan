@@ -25,13 +25,13 @@ The look is an original high-fantasy MMO style (starfield blues, crystal light, 
 | Decision | Choice | Why |
 |---|---|---|
 | Target | Android, installed as a PWA from Chrome ("Add to Home screen") | No app store, full-screen, offline, trivial updates |
-| Stack | Vite + TypeScript + Preact (or React) | Small, fast, well-supported |
+| Stack | Vite + TypeScript + React | Needed for the Motion animation library (section 16) |
 | Storage | IndexedDB via Dexie | Structured, large capacity, survives restarts |
 | Offline | Service worker (Workbox) precaches the app | Works with no signal |
 | Backup | One-tap export/import of a JSON save file; optional weekly auto-export reminder | Protects against storage clears and phone changes |
 | Randomness | Seeded PRNG per roll, seeds stored with results | Reproducible, debuggable, no reroll exploits |
 | Time | "Day" resets at a configurable hour (default 4:00 AM local) | Late-night logging counts for the right day |
-| Haptics/sound | Vibration API on reward moments; optional SFX | Juice |
+| Feel | Howler.js, ZzFX, Motion, canvas particles, Vibration API | See section 16 |
 
 ---
 
@@ -125,7 +125,16 @@ buffBonus   = from consumables (e.g. Elixir of Momentum = +100% for 3 duties)
 gearTrait   = sum of "+x% <Job> EXP" traits on that job's equipped gear, cap +30%
 ```
 
-Honey-Do quests: base = effort base × 2.5, plus **bounty growth** of +5% per day open, capped at +50%. They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, Heavy = Epic).
+Honey-Do quests: base = effort base × 2.5. Each has a **due date** (default: 7 days out, editable). Rewards favor acting early, never waiting:
+
+| Completed | Reward modifier |
+|---|---|
+| 3+ days before due | +25% EXP, crate upgraded one tier |
+| Before due | +10% EXP |
+| On due day | base |
+| Overdue | −10% per day, floor −50%. Card turns ember-orange and pulses |
+
+They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, Heavy = Epic).
 
 ### 6.2 Chains (streaks)
 
@@ -482,7 +491,51 @@ Static data (`src/data/`): `themes.ts`, `traits.ts`, `bestiary.ts`, `zones.ts`, 
 
 ---
 
-## 16. Screens
+## 16. Feel: sound, haptics and motion
+
+Every game event goes through one **FX bus**: `fx.emit('levelUp', {job})`. The bus plays the matching sound, haptic and visual together, so reward moments stay consistent and can be tuned in one table. Settings: sound volume, music on/off, haptics on/off, and reduced motion (also honors the phone's system setting).
+
+### 16.1 Libraries (all free, open source)
+
+| Need | Library | License | Role |
+|---|---|---|---|
+| Audio playback | Howler.js | MIT | Mixing, sprites, Android audio unlock, music loops |
+| Generated SFX | ZzFX | MIT | Tiny code-generated chimes, ticks and blips, no files |
+| Recorded SFX | Kenney audio packs (UI, RPG, Impact, Interface) | CC0 | Coins, chest creaks, hits, page turns |
+| Music | CC0 ambient tracks from OpenGameArt | CC0 | Home and adventure ambience; credits screen anyway |
+| UI motion | Motion (formerly Framer Motion) | MIT | Screen transitions, springs, count-ups, card flips |
+| Particles | Custom canvas layer, plus canvas-confetti for bursts | own / ISC | Crystal shards, sparkles, light motes |
+| Combat effects (Phase 2) | PixiJS + pixi-filters | MIT | Glow, bloom, hit flashes, screen shake |
+| Haptics | Vibration API | built in | Patterned pulses on Android Chrome |
+
+Audio only starts after the first tap (browser rule), so the app opens on a "tap to begin" title screen.
+
+### 16.2 Event feedback table
+
+| Event | Sound | Haptic | Visual |
+|---|---|---|---|
+| Tap / navigate | soft crystal tick | none | tile press-in, glass shine sweep |
+| Screen change | airy whoosh | none | crystal-light wipe, content rises in |
+| Duty complete | bright chime | short pulse | check bursts into shards that fly to the EXP bar |
+| EXP gain | rising ticks while counting | light ticks | number counts up, bar fills with a leading glow |
+| Chain +1 | link clink, pitch rises with chain length | pulse | chain counter pops, gold ring flash |
+| Chain milestone (7/30/100/365) | fanfare | double pulse | banner unfurls, title card |
+| Level up | choir swell + bell | long pulse | screen flash, light pillar through job icon, LEVEL UP banner |
+| Crate earned | heavy thunk | pulse | crate drops in, bounces, glows by tier |
+| Crate opening | building rumble | rising buzz | crate shakes harder by rarity, then bursts open |
+| Item reveal | chime pitched by rarity | rarity-scaled pulse | card flips; beam of rarity color; Legendary adds screen shake + gold rain |
+| Ward used | glass ring | double pulse | crystal shatters and reforms around the chain |
+| Overdue Honey-Do | low ember hum (once/day) | none | card pulses ember-orange |
+| Adventure hit / crit / heal | impact / crunch / sparkle | pulse on crit | hit flash, floating numbers, shake on crit |
+| Boss defeated | victory sting | long pulse | slow-mo freeze, flash, loot fountain |
+
+### 16.3 Performance rules
+
+Animate only transform and opacity. Particle budget about 150 on screen. Pause ambient effects when the app is in the background. Reduced motion swaps bursts and shakes for simple fades.
+
+---
+
+## 17. Screens
 
 | # | Screen | Phase | Mockup |
 |---|---|---|---|
@@ -495,15 +548,15 @@ Static data (`src/data/`): `themes.ts`, `traits.ts`, `bestiary.ts`, `zones.ts`, 
 | 7 | Gear | 1 | ✔ |
 | 8 | Adventure combat | 2 | ✔ |
 | 9 | Crystal Exchange | 3 | ✔ |
-| | Onboarding, New Job, Inventory, Journal, Settings/Backup | 1 | to do |
+| | Onboarding (title screen, hero name, portrait), New Job, Inventory, Journal, Settings/Backup | 1 | to do |
 | | Zone select, Gathering minigame | 2 | to do |
 | | Workbench, Bazaar, Traveller board | 3 | to do |
 
 ---
 
-## 17. Open questions
+## 18. Decisions log
 
-1. Hero name and portrait: set during onboarding?
-2. Sound: original ambient/SFX pack, or silent with haptics only?
-3. Should Honey-Do quests support a due date that adds urgency, or only the growing bounty?
-4. Do Boons need a weekly budget (max Legendary per month) to keep them meaningful?
+- Hero name and portrait are set during onboarding.
+- Sound and haptics both on, each toggleable.
+- Honey-Do quests have due dates; rewards favor early completion (no growing bounty).
+- No cap on Boons.
