@@ -60,6 +60,9 @@ function syncProfileMeta() {
   p.lastUsed = Date.now();
 }
 
+/** Save right away (token spends, banked rewards) instead of waiting for animations to settle. */
+export const saveNow = () => flushSave();
+
 function flushSave() {
   window.clearTimeout(saveTimer);
   if (state && currentId) {
