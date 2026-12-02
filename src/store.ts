@@ -107,9 +107,7 @@ export async function loadGame() {
   } catch (e) {
     console.error('Load failed', e);
   }
-  // One hero with no PIN: go straight in, no picker.
-  const only = index.profiles.length === 1 ? index.profiles[0] : null;
-  if (only && !only.pinHash) await openProfile(only.id);
+  // Always start at the hero picker (no automatic sign-in).
   loaded = true;
   try {
     await navigator.storage?.persist?.();

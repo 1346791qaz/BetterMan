@@ -10,9 +10,10 @@ import { act, checkPin, deleteProfile, exportSave, getCurrentId, hasPin, importS
 import { AnimatePresence } from 'motion/react';
 import { Sheet } from '../ui/kit';
 import { PinPad } from '../ui/PinPad';
+import { applyUpdate, checkForUpdates, useUpdate } from '../updater';
 import { resizeImage } from '../ui/image';
 import { Icon } from '../ui/Icon';
-import { Divider, GhostButton, Screen, Toggle } from '../ui/kit';
+import { Divider, GhostButton, GoldButton, Screen, Toggle } from '../ui/kit';
 
 export function Settings() {
   const s = useGame()!;
@@ -23,6 +24,7 @@ export function Settings() {
   const set = (f: (g: typeof s) => void) => act(f);
   const [note, setNote] = useState('');
   const { profiles } = useProfiles();
+  const upd = useUpdate();
   const pinOn = hasPin(getCurrentId());
   const [pinFlow, setPinFlow] = useState<null | 'set' | 'change' | 'change2' | 'remove' | 'delete'>(null);
   const removeHero = async () => {
@@ -147,6 +149,30 @@ export function Settings() {
         <span className="small muted">Reminders at set times need the Android app. <a href={RELEASES_URL} target="_blank" rel="noreferrer">Get it here</a>, then move your save with Export and Import below.</span>
       )}
       {note && <span className="small" style={{ color: 'var(--gold)' }}>{note}</span>}
+
+      {isNative && (
+        <>
+          <Divider label="Updates" />
+          <div className="panel col" style={{ gap: 8 }}>
+            <span className="small">Running <b>{APP_VERSION}</b>. Updates download in the background and apply when you restart or next open the app.</span>
+            <span className="small" style={{ color: 'var(--gold)' }}>
+              {upd.kind === 'checking' ? 'Checking for updates...'
+                : upd.kind === 'downloading' ? `Downloading v${upd.version}: ${upd.done} of ${upd.total} files`
+                : upd.kind === 'ready' ? `v${upd.version} is ready.`
+                : upd.kind === 'native' ? `v${upd.version} needs a new app install.`
+                : upd.kind === 'current' ? 'You have the latest version.'
+                : upd.kind === 'error' ? `Couldn't check: ${upd.message}` : ''}
+            </span>
+            {upd.kind === 'ready' ? (
+              <GoldButton onClick={() => applyUpdate()}>Restart into v{upd.version}</GoldButton>
+            ) : upd.kind === 'native' ? (
+              <a className="btn-ghost" href={RELEASES_URL} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>Download the new app</a>
+            ) : (
+              <GhostButton onClick={() => checkForUpdates(true)}>Check now</GhostButton>
+            )}
+          </div>
+        </>
+      )}
 
       <Divider label="Backup" />
       <span className="small muted">Your save lives only on this phone. Export a backup now and then, especially before clearing browser data or switching phones.</span>

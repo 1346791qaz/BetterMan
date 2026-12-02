@@ -98,24 +98,3 @@ export async function shareBackup(json: string, name: string) {
   const res = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
   await Share.share({ title: 'BetterMan backup', files: [res.uri] });
 }
-
-/** Returns the newer release tag, if any. Checked at most once a day. */
-export async function checkForUpdate(): Promise<string | null> {
-  if (!isNative || APP_VERSION === 'dev') return null;
-  try {
-    const last = Number(localStorage.getItem('bm-update-check') ?? 0);
-    const cached = localStorage.getItem('bm-update-tag');
-    let tag = cached;
-    if (Date.now() - last > 20 * 3600_000 || !cached) {
-      const r = await fetch('https://api.github.com/repos/1346791qaz/BetterMan/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
-      if (!r.ok) return null;
-      tag = ((await r.json()) as { tag_name?: string }).tag_name ?? null;
-      localStorage.setItem('bm-update-check', String(Date.now()));
-      if (tag) localStorage.setItem('bm-update-tag', tag);
-    }
-    const build = (t: string | null) => Number(t?.split('.').pop() ?? 0);
-    return tag && build(tag) > build(APP_VERSION) ? tag : null;
-  } catch {
-    return null;
-  }
-}

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { applyUpdate, useUpdate } from '../updater';
 import { fx } from '../fx/fx';
 import { MAX_PROFILES, signIn, useProfiles, type Profile } from '../store';
 import { Icon } from '../ui/Icon';
@@ -10,6 +11,9 @@ export function ProfilePicker({ onNew }: { onNew: () => void }) {
   const { profiles } = useProfiles();
   const [pinFor, setPinFor] = useState<Profile | null>(null);
   const sorted = [...profiles].sort((a, b) => b.lastUsed - a.lastUsed);
+  const upd = useUpdate();
+  // An update that finished downloading during play is installed before the next sign-in.
+  useEffect(() => { if (upd.kind === 'ready') applyUpdate(); }, [upd.kind]);
 
   const choose = async (p: Profile) => {
     fx.tap();

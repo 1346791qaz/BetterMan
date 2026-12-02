@@ -5,8 +5,8 @@ import { heroLevel } from '../game/core';
 import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
 import { useNav } from '../nav';
 import { act, signOut, useGame, useProfiles } from '../store';
-import { useEffect, useState } from 'react';
-import { checkForUpdate, RELEASES_URL } from '../native';
+import { RELEASES_URL } from '../native';
+import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
 import { Crystal, WardPips } from '../ui/kit';
 
@@ -24,8 +24,7 @@ export function Home() {
   const honeyOpen = s.duties.filter((d) => d.cadence.type === 'honeydo' && !d.done && !d.archived).length;
   const lastLine = s.journal[0];
   const report = s.awayReport;
-  const [update, setUpdate] = useState<string | null>(null);
-  useEffect(() => { checkForUpdate().then(setUpdate); }, []);
+  const update = useUpdate();
 
   const tiles = [
     { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
@@ -73,10 +72,16 @@ export function Home() {
           </div>
         </div>
 
-        {update && (
+        {update.kind === 'ready' && (
+          <button className="glass row" onClick={() => { fx.milestone(); applyUpdate(); }} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
+            <Icon name="sparkle" color="#f0d48e" />
+            <span className="grow" style={{ fontSize: 14 }}>Update ready (v{update.version}). Tap to restart into it.</span>
+          </button>
+        )}
+        {update.kind === 'native' && (
           <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="glass row" style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, color: 'var(--ink)', textDecoration: 'none', borderColor: 'var(--gold)' }}>
             <Icon name="download" color="#f0d48e" />
-            <span className="grow" style={{ fontSize: 14 }}>Update available ({update}). Tap to download.</span>
+            <span className="grow" style={{ fontSize: 14 }}>v{update.version} needs a new app install. Tap to download.</span>
           </a>
         )}
         {report ? (

@@ -11,8 +11,20 @@ import App from './App';
 import { loadGame } from './store';
 import { isNative } from './native';
 
-loadGame();
-createRoot(document.getElementById('root')!).render(<App />);
+import { applyIfReadyOnLaunch, checkForUpdates, confirmBoot } from './updater';
+
+// Android: if an update finished downloading last time, switch to it before anything else (page reloads).
+applyIfReadyOnLaunch().then((switching) => {
+  if (switching) return;
+  loadGame();
+  createRoot(document.getElementById('root')!).render(<App />);
+  if (isNative) {
+    setTimeout(() => confirmBoot(), 800);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForUpdates();
+    });
+  }
+});
 
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative) {

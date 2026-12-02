@@ -190,16 +190,42 @@ export const canComplete = (d: Duty, day: string) => {
 };
 
 /** Today's scheduled count for the Home screen: daily and every-N duties due today. */
+/**
+ * Home counter: only what is due today (or overdue). Dailies scheduled today, every-N duties whose due
+ * date is today or past, and Honey-Dos due today or past. Weekly duties and early completions don't count.
+ */
 export function todayProgress(s: GameState, day: string) {
   let total = 0;
   let done = 0;
   for (const d of s.duties) {
-    if (d.archived || d.cadence.type === 'honeydo' || d.cadence.type === 'weekly') continue;
-    const st = dutyStatus(d, day);
-    if (st === 'due' || st === 'overdue') total++;
-    if (st === 'done') { total++; done++; }
+    if (d.archived) continue;
+    const c = d.cadence;
+    const doneToday = d.lastDoneDay === day;
+    if (c.type === 'daily') {
+      if (!c.weekdays.includes(weekday(day)) || (d.skippedDays?.includes(day) && !doneToday)) continue;
+      total++;
+      if (doneToday) done++;
+    } else if (c.type === 'every') {
+      if (doneToday) {
+        if ((d.prevNextDue ?? c.nextDue) <= day) { total++; done++; }
+      } else if (!d.skippedDays?.includes(day) && c.nextDue <= day) total++;
+    } else if (c.type === 'honeydo') {
+      if (c.due > day) continue;
+      if (d.done) { if (doneToday) { total++; done++; } } else total++;
+    }
   }
   return { total, done };
+}
+
+/** Repair every-N duties created before N-day due dates existed (their first due date was the creation day). */
+function migrateDuties(s: GameState) {
+  for (const d of s.duties) {
+    const c = d.cadence;
+    if (c.type === 'every' && !d.lastDoneDay && !d.skippedDays?.length) {
+      const first = addDays(d.createdDay, c.n - 1);
+      if (c.nextDue < first) c.nextDue = first;
+    }
+  }
 }
 
 function missedOn(d: Duty, day: string): boolean {
@@ -213,12 +239,13 @@ function missedOn(d: Duty, day: string): boolean {
     const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
     return count < c.perWeek;
   }
-  if (c.type === 'every') return c.nextDue <= day;
+  if (c.type === 'every') return c.nextDue === day;
   return false;
 }
 
 /** Roll the calendar forward to `now`: break or save Chains for missed days, reset dailies. */
 export function processDays(s: GameState, now = new Date()): AwayReport | null {
+  migrateDuties(s);
   const t = today(s, now);
   if (s.lastProcessedDay >= t) return null;
   const report: AwayReport = { day: t, saved: [], broken: [], wardsUsed: 0 };
@@ -243,9 +270,6 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
         log(s, 'chain', `Chain broken: ${x.name} (was ×${x.chain}).`);
         x.chain = 0;
       }
-    }
-    for (const x of missed) {
-      if (x.cadence.type === 'every') x.cadence.nextDue = addDays(d, x.cadence.n);
     }
     d = addDays(d, 1);
   }
@@ -406,7 +430,8 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
     duty.weekCount = duty.weekKey === wk ? (duty.weekCount ?? 0) + 1 : 1;
     duty.weekKey = wk;
   } else if (c.type === 'every') {
-    c.nextDue = addDays(c.nextDue < day ? day : c.nextDue, c.n);
+    duty.prevNextDue = c.nextDue;
+    c.nextDue = c.nextDue < day ? addDays(day, c.n - 1) : addDays(c.nextDue, c.n);
   } else if (c.type === 'honeydo') {
     duty.done = true;
   }
@@ -468,7 +493,7 @@ export function dueSummary(s: GameState, at = new Date()) {
     if (c.type === 'daily') items.push({ name: d.name, note: 'tonight', sort: day });
     else if (c.type === 'every') {
       const left = daysBetween(day, c.nextDue);
-      items.push({ name: d.name, note: left <= 0 ? 'last day' : `due ${dueByDate(c.nextDue, s.settings.dayResetHour).replace(/^\w+, /, '')}`, sort: c.nextDue });
+      items.push({ name: d.name, note: left < 0 ? 'overdue' : left === 0 ? 'last day' : `due ${dueByDate(c.nextDue, s.settings.dayResetHour).replace(/^\w+, /, '')}`, sort: c.nextDue });
     } else if (c.type === 'weekly') {
       const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
       items.push({ name: d.name, note: `${count}/${c.perWeek} this wk`, sort: addDays(weekKey(day), 6) });
@@ -505,7 +530,10 @@ export function skipDuty(s: GameState, dutyId: string, now = new Date()) {
   const d = s.duties.find((x) => x.id === dutyId);
   if (!d || !canSkip(d, day)) return false;
   d.skippedDays = [...(d.skippedDays ?? []).filter((x) => x > addDays(day, -14)), day];
-  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(d.cadence.nextDue < day ? day : d.cadence.nextDue, d.cadence.n);
+  if (d.cadence.type === 'every') {
+    d.prevNextDue = d.cadence.nextDue;
+    d.cadence.nextDue = d.cadence.nextDue < day ? addDays(day, d.cadence.n - 1) : addDays(d.cadence.nextDue, d.cadence.n);
+  }
   log(s, 'skip', `Skipped ${d.name} today. Chain held at ×${d.chain}.`, now.getTime());
   return true;
 }
@@ -515,7 +543,7 @@ export function unskipDuty(s: GameState, dutyId: string, now = new Date()) {
   const d = s.duties.find((x) => x.id === dutyId);
   if (!d?.skippedDays?.includes(day)) return false;
   d.skippedDays = d.skippedDays.filter((x) => x !== day);
-  if (d.cadence.type === 'every') d.cadence.nextDue = addDays(d.cadence.nextDue, -d.cadence.n);
+  if (d.cadence.type === 'every') d.cadence.nextDue = d.prevNextDue ?? addDays(d.cadence.nextDue, -d.cadence.n);
   log(s, 'undo', `Un-skipped ${d.name}.`, now.getTime());
   return true;
 }
@@ -532,7 +560,7 @@ export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
   duty.lastDoneDay = undefined;
   if (duty.cadence.type !== 'honeydo') duty.chain = Math.max(0, duty.chain - 1);
   if (duty.cadence.type === 'weekly') duty.weekCount = Math.max(0, (duty.weekCount ?? 1) - 1);
-  if (duty.cadence.type === 'every') duty.cadence.nextDue = addDays(duty.cadence.nextDue, -duty.cadence.n);
+  if (duty.cadence.type === 'every') duty.cadence.nextDue = duty.prevNextDue ?? addDays(duty.cadence.nextDue, -duty.cadence.n);
   if (duty.cadence.type === 'honeydo') duty.done = false;
   s.daily.completions = Math.max(0, s.daily.completions - 1);
   log(s, 'undo', `Undid ${duty.name}.`);
