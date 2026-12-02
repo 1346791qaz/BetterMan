@@ -624,6 +624,20 @@ Crafting (Workbench):
 - Reward chosen at arrival and shown up front, from the traveller's pool: unique Relic (once each: +1 free adventure a day; +2-3% EXP for every job; +2-3% crate chance on all duties; +10% Crowns), Epic gear (15% Legendary) for a job you choose, a unique title, or a Legendary crate; plus 80 Crowns x band.
 - 12 travellers; portraits currently emblems (prompts in docs/ART_PROMPTS.md). Visitors tab in the Bazaar, Home banner on arrival, badge on the Bazaar tile. Leaving unfulfilled costs nothing.
 
+## 17c2. Gear wear and bonus completions (built)
+
+Gear wear:
+- Every equipped piece has durability (150). Each duty its job completes costs 1; each adventure run costs 1 per two fights fought, for every job in the party.
+- At 0 a piece is **Broken**: no stats, no trait bonuses (duties or battles) until repaired. Below 20% it shows as Worn.
+- Repair at the Workbench (any job, no level gate): crowns plus the tier's zone materials, getting pricier with each repair.
+- Each repair can crack the piece: 5% on the first, +10% per earlier repair, capped at 60%. A crack still repairs it but cuts max durability by a third; the third crack shatters it (a few materials salvaged). The odds are shown before you commit. A piece typically survives about 6 repairs.
+- Rough pace: a job doing 2 duties a day breaks gear in about 2.5 months; heavy adventuring roughly every 2 weeks.
+
+Bonus completions (Upkeep jobs only):
+- An Upkeep duty that is resting (off weekday, weekly target already met, every-N already done for its window) can be done anyway, once per duty per day.
+- Full rewards: base EXP plus the current Chain bonus, crates, favors, tokens, ward progress.
+- It never extends the Chain, never moves due dates or weekly counts, and doesn't count in the Home "due today" total. Undo restores everything.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).
