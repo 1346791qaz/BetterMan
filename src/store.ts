@@ -60,15 +60,23 @@ function syncProfileMeta() {
   p.lastUsed = Date.now();
 }
 
+function flushSave() {
+  window.clearTimeout(saveTimer);
+  if (state && currentId) {
+    set(saveKey(currentId), state).catch((e) => console.error('Save failed', e));
+    syncProfileMeta();
+    saveIndex();
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+}
+
 function persist() {
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    if (state && currentId) {
-      set(saveKey(currentId), state).catch((e) => console.error('Save failed', e));
-      syncProfileMeta();
-      saveIndex();
-    }
-  }, 150);
+  // Save after reward animations settle; an unload flushes immediately (below).
+  saveTimer = window.setTimeout(flushSave, 1200);
   planReminders();
 }
 

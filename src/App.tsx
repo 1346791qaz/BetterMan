@@ -117,8 +117,8 @@ export default function App() {
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={!started ? 'title' : !gatePassed ? 'gate' : !game ? (creating || !profiles.length ? 'onboard' : 'picker') : `${currentId}-${stack.length}-${route.name}`}
             style={{ position: 'absolute', inset: 0 }}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, filter: 'brightness(1.6)' }}
-            animate={{ opacity: 1, y: 0, filter: 'brightness(1)' }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -10 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}>
             {content}

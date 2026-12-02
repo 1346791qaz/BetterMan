@@ -9,6 +9,10 @@ export function configureFx(c: Partial<typeof cfg>) {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) cfg.reducedMotion = true;
 }
 export const motionReduced = () => cfg.reducedMotion;
+/** Set by the particle layer when the device struggles; lowers effect intensity for the session. */
+let fxQuality = 1;
+export const setFxQuality = (q: number) => { fxQuality = q; };
+export const fxLite = () => fxQuality < 0.75;
 
 export function unlockAudio() {
   try {

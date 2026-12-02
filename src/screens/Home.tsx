@@ -57,13 +57,13 @@ export function Home() {
           </button>
         </div>
 
-        <div style={{ position: 'relative', height: 300, display: 'flex', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', height: 'clamp(230px, 37vh, 300px)', flex: 'none', display: 'flex', justifyContent: 'center' }}>
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-            style={{ position: 'absolute', top: 0, filter: 'drop-shadow(0 0 30px rgba(150,215,255,.85)) drop-shadow(0 0 70px rgba(80,160,255,.5))' }}>
+            style={{ position: 'absolute', top: 0, willChange: 'transform', filter: 'drop-shadow(0 0 30px rgba(150,215,255,.85)) drop-shadow(0 0 70px rgba(80,160,255,.5))' }}>
             <Crystal size={160} />
           </motion.div>
-          <div style={{ position: 'absolute', top: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 110, lineHeight: 1, textShadow: '0 4px 18px rgba(0,30,90,.7)' }}>
+          <div style={{ position: 'absolute', bottom: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 'clamp(80px, 13vh, 110px)', lineHeight: 1, textShadow: '0 4px 18px rgba(0,30,90,.7)' }}>
               {prog.done}<span style={{ color: 'rgba(255,255,255,.55)' }}>/</span>{prog.total}
             </span>
             <span style={{ padding: '4px 12px', borderRadius: 6, background: 'rgba(6,20,60,.7)', border: '1px solid rgba(170,210,255,.35)', fontSize: 11, fontWeight: 600, letterSpacing: '.16em', color: '#dbeaff' }}>
