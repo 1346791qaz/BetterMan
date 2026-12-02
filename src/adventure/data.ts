@@ -77,9 +77,11 @@ export function abilityName(group: Group, theme: string, i: number) {
 }
 
 /** Which composited battle sprite a job wears. */
+const THEME_HERO: Record<string, string> = {
+  vowkeeper: 'husband', guardian: 'father', purifier: 'janitor', wellspring: 'hygienist', woodwright: 'carpenter', verdant: 'gardener',
+};
 export function outfitFor(theme: string, group: Group) {
-  if (['vowkeeper', 'guardian', 'purifier', 'wellspring', 'woodwright', 'verdant'].includes(theme)) return theme;
-  return group === 'hearth' ? 'guardian' : group === 'upkeep' ? 'wellspring' : 'woodwright';
+  return THEME_HERO[theme] ?? group; // other themes use their group's hero (hearth / upkeep / craft)
 }
 
 // ---------- Creatures ----------
@@ -146,7 +148,7 @@ export interface Zone {
 }
 
 export const ZONES: Zone[] = [
-  { key: 'briarhollow', name: 'Briarhollow Thicket', band: [1, 10], bg: 'grass', sky: ['#3f7fd8', '#bfe2ff'], hills: ['#6f9fb8', '#3f7a5a'],  open: true,
+  { key: 'briarhollow', name: 'Briarhollow Thicket', band: [1, 10], bg: 'briarhollow', sky: ['#3f7fd8', '#bfe2ff'], hills: ['#6f9fb8', '#3f7a5a'],  open: true,
     blurb: 'Bramble-choked woods at the edge of home. Beasts, bugs and something old in the roots.',
     encounters: [
       ['mossback_toad', 'thistle_wasp'],
@@ -157,12 +159,12 @@ export const ZONES: Zone[] = [
       ['thornmaw_treant'],
     ],
     materials: ['dewcap', 'briar', 'bristle', 'honeyamber', 'thornhide', 'heartseed'] },
-  { key: 'saltglass', name: 'Saltglass Shore', band: [10, 20], bg: 'sand', sky: ['#5fb0e8', '#fbe6c0'], hills: ['#9ab8c8', '#c8a878'],  open: false,
+  { key: 'saltglass', name: 'Saltglass Shore', band: [10, 20], bg: 'saltglass_shore', sky: ['#5fb0e8', '#fbe6c0'], hills: ['#9ab8c8', '#c8a878'],  open: false,
     blurb: 'Glittering dunes and tidepools. Coming soon.', encounters: [], materials: [] },
-  { key: 'ashen', name: 'Ashen Quarry', band: [20, 30], bg: 'volcano', sky: ['#3a1a1a', '#a2462a'], hills: ['#4a2420', '#2a1210'],  open: false,
+  { key: 'ashen', name: 'Ashen Quarry', band: [20, 30], bg: 'ashen_quarry', sky: ['#3a1a1a', '#a2462a'], hills: ['#4a2420', '#2a1210'],  open: false,
     blurb: 'Smoldering pits and slag. Coming soon.', encounters: [], materials: [] },
-  { key: 'gloamwood', name: 'Gloamwood', band: [30, 40], bg: 'jungle', sky: ['#0d1a2e', '#2e4a3a'], hills: ['#1a2a3a', '#14261c'],  open: false,
+  { key: 'gloamwood', name: 'Gloamwood', band: [30, 40], bg: 'gloamwood', sky: ['#0d1a2e', '#2e4a3a'], hills: ['#1a2a3a', '#14261c'],  open: false,
     blurb: 'A forest that never quite wakes. Coming soon.', encounters: [], materials: [] },
-  { key: 'spire', name: 'Shattered Spire', band: [40, 50], bg: 'moon', sky: ['#05030f', '#3a2a6a'], hills: ['#2a2050', '#1a1438'],  open: false,
+  { key: 'spire', name: 'Shattered Spire', band: [40, 50], bg: 'shattered_spire', sky: ['#05030f', '#3a2a6a'], hills: ['#2a2050', '#1a1438'],  open: false,
     blurb: 'Where the crystal broke. Coming soon.', encounters: [], materials: [] },
 ];

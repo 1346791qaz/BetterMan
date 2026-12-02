@@ -1,46 +1,38 @@
 import type { CSSProperties } from 'react';
 import meta from '../art/meta.json';
+import art from '../art/v2.json';
 
-const C = meta.frame; // 192: hero cell (body is 64, centered)
-const B = meta.body; // 64
-const COLS = Math.max(...Object.values(meta.anims).map((a) => a.frames));
-export type HeroAnim = keyof typeof meta.anims;
+export type Pose = 'idle' | 'attack' | 'down';
+const SCALE = 2; // whole-number scale keeps pixels crisp
 
-export const heroFrames = (anim: HeroAnim) => meta.anims[anim].frames;
-
-/** A hero from a composited LPC sheet. The box is the body size; the oversize cell overflows it. */
-export function HeroSprite({ outfit, anim, frame, scale = 1.4, style }: { outfit: string; anim: HeroAnim; frame: number; scale?: number; style?: CSSProperties }) {
-  const row = meta.anims[anim].row;
-  const f = Math.min(frame, meta.anims[anim].frames - 1);
-  const cell = C * scale;
+/** A hero sprite (generated art set). Anchor: bottom center. */
+export function HeroSprite({ hero, pose, scale = SCALE, style, breathe }: { hero: string; pose: Pose; scale?: number; style?: CSSProperties; breathe?: boolean }) {
+  const poses = (art.heroes as Record<string, Partial<Record<Pose, { w: number; h: number }>>>)[hero] ?? art.heroes.hearth;
+  const p = poses[pose] ?? poses.idle!;
+  const file = poses[pose] ? pose : 'idle';
   return (
-    <div style={{ width: B * scale, height: B * scale, position: 'relative', ...style }}>
-      <div
-        style={{
-          position: 'absolute', left: -((C - B) / 2) * scale, top: -((C - B) / 2) * scale, width: cell, height: cell,
-          backgroundImage: `url(./art/heroes/${outfit}.png)`, backgroundRepeat: 'no-repeat',
-          backgroundSize: `${COLS * cell}px ${Object.keys(meta.anims).length * cell}px`,
-          backgroundPosition: `${-f * cell}px ${-row * cell}px`, imageRendering: 'pixelated', pointerEvents: 'none',
-        }}
-      />
-    </div>
+    <img src={`./art/v2/heroes/${hero in art.heroes ? hero : 'hearth'}_${file}.png`} alt="" draggable={false}
+      className={breathe && pose === 'idle' ? 'breathe' : undefined}
+      style={{ width: p.w * scale, height: p.h * scale, imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...style }} />
   );
 }
 
-/** A monster from its cropped sheet (frame 0 = stand, 1 = attack when present). */
-export function MonsterSprite({ id, frame = 0, scale = 1.5, style }: { id: string; frame?: number; scale?: number; style?: CSSProperties }) {
-  const m = (meta.monsters as Record<string, { w: number; h: number; frames: number }>)[id];
+export const heroSize = (hero: string, pose: Pose = 'idle') => {
+  const poses = (art.heroes as Record<string, Partial<Record<Pose, { w: number; h: number }>>>)[hero] ?? art.heroes.hearth;
+  return poses[pose] ?? poses.idle!;
+};
+
+/** A monster sprite (generated art set). Anchor: bottom center. */
+export function MonsterSprite({ id, scale = SCALE, style, breathe }: { id: string; scale?: number; style?: CSSProperties; breathe?: boolean }) {
+  const m = (art.monsters as Record<string, { w: number; h: number }>)[id];
   if (!m) return null;
-  const f = Math.min(frame, m.frames - 1);
   return (
-    <div
-      style={{
-        width: m.w * scale, height: m.h * scale, backgroundImage: `url(./art/monsters/${id}.png)`, backgroundRepeat: 'no-repeat',
-        backgroundSize: `${m.w * m.frames * scale}px ${m.h * scale}px`, backgroundPosition: `${-f * m.w * scale}px 0`, imageRendering: 'pixelated', ...style,
-      }}
-    />
+    <img src={`./art/v2/monsters/${id}.png`} alt="" draggable={false} className={breathe ? 'breathe' : undefined}
+      style={{ width: m.w * scale, height: m.h * scale, imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...style }} />
   );
 }
+
+export const bgUrl = (key: string) => `./art/v2/bg/${key}.png`;
 
 /** One-shot effect sprite (animated strips step through frames). */
 export function EffectSprite({ id, frame, scale = 1.5 }: { id: string; frame: number; scale?: number }) {
@@ -58,4 +50,3 @@ export function EffectSprite({ id, frame, scale = 1.5 }: { id: string; frame: nu
 }
 
 export const fxFrames = (id: string) => (meta.fx as Record<string, { frames: number }>)[id]?.frames ?? 1;
-export const monsterSize = (id: string) => (meta.monsters as Record<string, { w: number; h: number }>)[id];

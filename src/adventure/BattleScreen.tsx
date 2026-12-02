@@ -7,33 +7,25 @@ import { autoChoice, enemyAct, heroAct, nextTurn, unit, usable, type BattleEvent
 import { CREATURES } from './data';
 import { fightLoot, isBossFight, nextFight, zoneOf, type Loot, type Run } from './run';
 import { saveRun } from '../store';
-import { EffectSprite, fxFrames, HeroSprite, MonsterSprite, heroFrames, type HeroAnim } from './Sprites';
+import { bgUrl, EffectSprite, fxFrames, HeroSprite, MonsterSprite, type Pose } from './Sprites';
 
 type Phase = 'intro' | 'busy' | 'input' | 'target' | 'won' | 'lost' | 'cleared';
 interface Floater { id: number; uid: string; text: string; color: string; high?: boolean }
 interface FxShow { id: number; uid: string; fx: string; frame: number }
 
 // Positions in % of the battlefield (anchor: bottom center of the sprite)
-const ENEMY_SPOTS = [[24, 62], [11, 84], [37, 88]];
-const BOSS_SPOT = [26, 84];
-const HERO_SPOTS = [[68, 58], [77, 75], [86, 92]];
+const ENEMY_SPOTS = [[25, 58], [13, 80], [37, 91]];
+const BOSS_SPOT = [27, 90];
+const HERO_SPOTS = [[60, 52], [71, 73], [81, 94]];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Sky with drifting clouds and layered hills that blend into the zone's ground art. */
+/** The zone's painted battle scene, filling the field (anchored to the ground). */
 function BattleSky({ zone }: { zone: ReturnType<typeof zoneOf> }) {
   return (
     <>
-      <div style={{ position: 'absolute', left: '72%', top: '4%', width: 70, height: 70, borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(255,250,220,.95), rgba(255,240,190,.35) 60%, rgba(255,240,190,0))' }} />
-      {[[3, 160, 46, 0], [12, 120, 34, -22], [19, 200, 52, -41]].map(([top, w, h, delay], i) => (
-        <div key={i} className="sky-cloud" style={{ top: `${top}%`, left: 0, width: w, height: h, animationDelay: `${delay}s`, animationDuration: `${70 + i * 25}s`, opacity: 0.85 - i * 0.15 }} />
-      ))}
-      <svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: '15%', width: '100%', height: '17%' }}>
-        <path d="M0 60 L0 34 Q30 18 60 30 T130 22 T200 30 T270 16 T340 28 T400 20 L400 60 Z" fill={zone.hills[0]} opacity="0.75" />
-        <path d="M0 60 L0 44 Q40 30 90 40 T180 36 T260 44 T330 32 T400 40 L400 60 Z" fill={zone.hills[1]} />
-      </svg>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: '28%', bottom: 0, backgroundImage: `url(./art/bg/${zone.bg}.png)`, backgroundSize: '100% 100%', imageRendering: 'pixelated' }} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: '26%', height: '8%', background: `linear-gradient(180deg, ${zone.sky[1]}00, ${zone.sky[1]}55 45%, ${zone.sky[1]}00)` }} />
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bgUrl(zone.bg)})`, backgroundSize: 'cover', backgroundPosition: 'center bottom', imageRendering: 'pixelated' }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%', background: 'linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.22))' }} />
     </>
   );
 }
@@ -47,7 +39,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
   const [active, setActive] = useState<string | null>(run.pendingActor ?? null);
   const [pending, setPending] = useState<string | null>(null); // ability waiting for a target
   const [banner, setBanner] = useState<string>('');
-  const [anim, setAnim] = useState<Record<string, { a: HeroAnim; f: number; dx: number; flash?: boolean; dim?: boolean }>>({});
+  const [anim, setAnim] = useState<Record<string, { pose: Pose; dx: number; flash?: boolean; dim?: boolean }>>({});
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [shows, setShows] = useState<FxShow[]>([]);
   const [lastLoot, setLastLoot] = useState<Loot | null>(run.battle.outcome === 'win' ? run.lastLoot ?? null : null);
@@ -69,7 +61,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
   const setAuto = (v: boolean) => { autoRef.current = v; setAutoState(v); fx.tap(); };
   const T = (ms: number) => wait(ms / speedRef.current);
 
-  const setUnitAnim = (uid: string, v: { a: HeroAnim; f: number; dx: number; flash?: boolean; dim?: boolean } | null) =>
+  const setUnitAnim = (uid: string, v: { pose: Pose; dx: number; flash?: boolean; dim?: boolean } | null) =>
     setAnim((m) => {
       const n = { ...m };
       if (v) n[uid] = v;
@@ -107,22 +99,20 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
     setBanner(ev.label);
     if (ev.kind === 'telegraph') {
       fx.telegraph();
-      setUnitAnim(actor.uid, { a: 'idle', f: 0, dx: 0, flash: true });
+      setUnitAnim(actor.uid, { pose: 'idle', dx: 0, flash: true });
       await T(900);
       setUnitAnim(actor.uid, null);
       setBanner('');
       return;
     }
     if (actor.side === 'party') {
-      const a: HeroAnim = ev.anim === 'cast' ? 'cast' : ev.anim === 'thrust' ? 'thrust' : 'slash';
-      const n = heroFrames(a);
-      const step = ev.kind === 'attack' ? -38 : -14;
-      for (let f = 0; f < n; f++) {
-        setUnitAnim(actor.uid, { a, f, dx: step });
-        await T(70);
-      }
+      const step = ev.kind === 'attack' ? -40 : -14;
+      setUnitAnim(actor.uid, { pose: 'idle', dx: step / 2 });
+      await T(110);
+      setUnitAnim(actor.uid, { pose: 'attack', dx: step });
+      await T(ev.anim === 'cast' ? 420 : 320);
     } else {
-      setUnitAnim(actor.uid, { a: 'idle', f: 1, dx: 34 });
+      setUnitAnim(actor.uid, { pose: 'idle', dx: 34 });
       await T(160);
     }
     const targets = ev.results.map((r) => r.target);
@@ -135,7 +125,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
         float(r.target, `${r.amount}${r.crit ? '!' : ''}`, r.crit ? '#ffe27a' : '#ffffff');
         fx.hit(!!r.crit);
         const t = unit(b, r.target);
-        setUnitAnim(r.target, { a: t.side === 'party' ? 'hurt' : 'idle', f: 0, dx: t.side === 'party' ? 8 : -8, flash: true });
+        setUnitAnim(r.target, { pose: 'idle', dx: t.side === 'party' ? 10 : -10, flash: true });
         if (r.note) setTimeout(() => float(r.target, r.note!, '#c9a0ff'), 250 / speedRef.current);
       }
     }
@@ -146,7 +136,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       const t = unit(b, r.target);
       if (r.ko) {
         if (t.side === 'enemy') fx.enemyDown();
-        setUnitAnim(r.target, t.side === 'party' ? { a: 'hurt', f: 5, dx: 0, dim: true } : { a: 'idle', f: 0, dx: 0, dim: true });
+        setUnitAnim(r.target, t.side === 'party' ? { pose: 'down', dx: 0 } : { pose: 'idle', dx: 0, dim: true });
       } else setUnitAnim(r.target, null);
     }
     rerender();
@@ -300,16 +290,15 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
           const st = anim[u.uid];
           const isTarget = phase === 'target' && u.side === 'enemy' && !u.ko;
           const isActive = active === u.uid;
-          const c = u.creature ? CREATURES[u.creature] : null;
-          return (
+                    return (
             <div key={u.uid} onClick={() => isTarget && pickTarget(u.uid)}
               style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: `translate(-50%, -100%) translateX(${st?.dx ?? 0}px)`, transition: 'transform 120ms ease-out',
                 zIndex: Math.round(y), cursor: isTarget ? 'pointer' : undefined, opacity: u.ko && u.side === 'enemy' ? 0 : 1 }}>
-              <div style={{ position: 'relative', filter: st?.flash ? 'brightness(2.2)' : st?.dim || u.ko ? 'grayscale(1) brightness(.6)' : undefined, transition: 'opacity .5s' }}>
+              <div style={{ position: 'relative', filter: st?.flash ? 'brightness(2.2)' : u.ko && u.side === 'party' ? 'saturate(.5) brightness(.8)' : st?.dim ? 'grayscale(1) brightness(.6)' : undefined, transition: 'opacity .5s' }}>
                 {u.side === 'party' ? (
-                  <HeroSprite outfit={u.sprite} anim={u.ko ? 'hurt' : st?.a ?? 'idle'} frame={u.ko ? 5 : st?.f ?? 0} scale={1.35} />
+                  <HeroSprite hero={u.sprite} pose={u.ko ? 'down' : st?.pose ?? 'idle'} breathe={!st && !u.ko} />
                 ) : (
-                  <MonsterSprite id={u.sprite} frame={st?.f ?? 0} scale={1.45 * (c?.scale ?? 1)} />
+                  <MonsterSprite id={u.sprite} breathe={!st} />
                 )}
                 {isActive && <motion.span animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.8 }}
                   style={{ position: 'absolute', top: -14, left: '50%', marginLeft: -6, width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: '9px solid #ffe27a' }} />}

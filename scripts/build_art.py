@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Builds the game's pixel art into public/art/ (run by hand when art changes; output is committed).
+Builds the battle effect sprites into public/art/fx (run by hand; output is committed).
+Originally also composited LPC heroes and Monster RPG 2 monsters; those were replaced by the generated art pack.
 
 Sources (both openly licensed; see public/art/CREDITS.md, generated here):
   - Heroes: Liberated Pixel Cup (LPC) layers via the Universal LPC Spritesheet Character Generator
@@ -155,18 +156,9 @@ def lpc_credits(used):
 
 
 def main():
-    for d in ('heroes', 'monsters', 'bg', 'fx'):
-        os.makedirs(os.path.join(OUT, d), exist_ok=True)
-    used = set()
-    for key, layers in OUTFITS.items():
-        build_hero(key, layers)
-        used.update(l if isinstance(l, str) else l[1] for l in layers)
-    meta = {'frame': C, 'body': F, 'anims': {k: {'row': i, 'frames': ANIMS[k][1]} for i, k in enumerate(ROW_ORDER)}, 'heroes': list(OUTFITS), 'monsters': {}}
-    for key, (src, flip) in MONSTERS.items():
-        meta['monsters'][key] = build_monster(key, src, flip)
-    for b in BACKGROUNDS:
-        Image.open(os.path.join(BG_DIR, f'{b}.png')).convert('RGBA').save(os.path.join(OUT, 'bg', f'{b}.png'), optimize=True)
-    meta['fx'] = {}
+    """Effects only. Heroes, monsters and backgrounds now come from the generated art pack (scripts/ingest_art.py)."""
+    os.makedirs(os.path.join(OUT, 'fx'), exist_ok=True)
+    meta = {'fx': {}}
     for e in EFFECTS:
         img = Image.open(os.path.join(MON_DIR, f'{e}.png')).convert('RGBA')
         img.save(os.path.join(OUT, 'fx', f'{e}.png'), optimize=True)
@@ -174,20 +166,7 @@ def main():
         r = next(iter(rects.values()), None)
         meta['fx'][e] = {'w': r[2] if r else img.width, 'h': r[3] if r else img.height, 'frames': r[4] if r else 1}
     json.dump(meta, open(os.path.join(os.path.dirname(__file__), '..', 'src', 'art', 'meta.json'), 'w'), indent=1)
-
-    lines = ['# Art credits', '',
-             'BetterMan uses openly licensed pixel art. Thank you to these artists.', '',
-             '## Heroes: Liberated Pixel Cup (LPC)', '',
-             'Composited from layers of the [Universal LPC Spritesheet Character Generator](https://github.com/sanderfrenken/Universal-LPC-Spritesheet-Character-Generator).',
-             'Licensed CC-BY-SA 3.0 and GPL 3.0 (some layers also OGA-BY / CC-BY). The composited hero sheets in `heroes/` are shared under the same terms.', '']
-    lines += lpc_credits(used)
-    lines += ['', '## Monsters, battle backgrounds and effects: Monster RPG 2', '',
-              'From [Main art from Monster RPG 2](https://opengameart.org/content/main-art-from-monster-rpg-2) by Nooskewl Games, submitted by troutsneeze and re-licensed CC0.',
-              'Monster sprites were cropped and mirrored. Thank you, Nooskewl.', '']
-    for key, m in meta['monsters'].items():
-        lines.append(f'- `monsters/{key}.png` from `{m["source"]}`')
-    open(os.path.join(OUT, 'CREDITS.md'), 'w').write('\n'.join(lines) + '\n')
-    print('heroes', len(OUTFITS), 'monsters', len(MONSTERS), 'bg', len(BACKGROUNDS), 'fx', len(EFFECTS))
+    print('fx', len(EFFECTS))
 
 
 main()

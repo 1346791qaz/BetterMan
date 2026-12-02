@@ -11,7 +11,7 @@ import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
 import { BattleScreen } from './BattleScreen';
 import { ZONES, outfitFor } from './data';
 import { defaultParty, finishRun, rebind, startRun, tokensLeft, type Run } from './run';
-import { HeroSprite } from './Sprites';
+import { bgUrl, HeroSprite } from './Sprites';
 
 export function AdventureScreen() {
   const s = useGame()!;
@@ -66,7 +66,7 @@ export function AdventureScreen() {
         <div className="row" style={{ justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 110 }}>
           {jobs.map((j) => (
             <div key={j.id} className="col" style={{ alignItems: 'center', gap: 4 }}>
-              <HeroSprite outfit={outfitFor(j.theme, j.group)} anim="idle" frame={0} scale={1.4} />
+              <HeroSprite hero={outfitFor(j.theme, j.group)} pose="idle" breathe />
               <span style={{ fontSize: 13, fontWeight: 600 }}>{j.name}</span>
               <span className="small" style={{ color: GROUPS[j.group].light }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>
             </div>
@@ -80,7 +80,7 @@ export function AdventureScreen() {
         return (
           <motion.div key={z.key} whileTap={z.open ? { scale: 0.98 } : undefined} className="panel col"
             style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: z.open ? 1 : 0.55 }}>
-            <div style={{ height: 70, backgroundImage: `linear-gradient(180deg, ${z.sky[0]}, ${z.sky[1]} 40%, transparent 40%), url(./art/bg/${z.bg}.png)`, backgroundSize: '100% 100%', imageRendering: 'pixelated', position: 'relative' }}>
+            <div style={{ height: 110, backgroundImage: `url(${bgUrl(z.bg)})`, backgroundSize: 'cover', backgroundPosition: 'center 65%', imageRendering: 'pixelated', position: 'relative' }}>
               {cleared && <span className="rarity-tag" style={{ position: 'absolute', top: 8, right: 8, color: '#ffe27a', borderColor: '#ffe27a', background: 'rgba(0,0,0,.4)' }}>Cleared</span>}
             </div>
             <div className="col" style={{ padding: '0 14px 14px', gap: 6 }}>
@@ -105,7 +105,7 @@ export function AdventureScreen() {
               return (
                 <button key={j.id} className={`panel row${on ? ' gold' : ''}`} style={{ textAlign: 'left', padding: 10 }}
                   onClick={() => { fx.tap(); setParty((p) => (on ? p.filter((x) => x !== j.id) : p.length < 3 ? [...p, j.id] : p)); }}>
-                  <HeroSprite outfit={outfitFor(j.theme, j.group)} anim="idle" frame={0} scale={0.9} />
+                  <HeroSprite hero={outfitFor(j.theme, j.group)} pose="idle" scale={1} />
                   <span className="grow col" style={{ gap: 2 }}>
                     <b>{j.name}</b>
                     <span className="small" style={{ color: GROUPS[j.group].light }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>

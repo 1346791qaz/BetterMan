@@ -159,6 +159,10 @@ select.input { appearance: none; }
 .ffwin { border-radius: 8px; border: 2px solid #e8eefc; box-shadow: inset 0 0 0 2px #2a3c74, 0 3px 8px rgba(0,0,0,.45);
   background: linear-gradient(180deg, #2c4cb0 0%, #1a2f7a 55%, #10215a 100%); color: #fff; }
 
+/* Idle breathing for battle sprites (GPU transform only) */
+.breathe { animation: breathe 2.4s ease-in-out infinite; will-change: transform; }
+@keyframes breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+
 /* Battle sky */
 .sky-cloud { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.75), rgba(255,255,255,0)); will-change: transform; animation: cloud 60s linear infinite; }
 @keyframes cloud { from { transform: translate3d(-30%,0,0); } to { transform: translate3d(130vw,0,0); } }
