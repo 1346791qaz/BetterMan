@@ -101,6 +101,18 @@ export function deadlineText(deadline: string, day: string, resetHour: number) {
   return `Due by ${wd} ${time} · ${left + 1} days left`;
 }
 
+/** Calendar date an every-N duty is due by: the moment its deadline game-day ends (e.g. "Fri, Dec 4"). */
+export function dueByDate(deadline: string, _resetHour: number) {
+  return parseDay(addDays(deadline, 1)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/** "Due by Fri, Dec 4 · 3 days left" */
+export function everyDueText(deadline: string, day: string, resetHour: number) {
+  const left = daysBetween(day, deadline);
+  if (left < 0) return `${-left} day${left === -1 ? '' : 's'} overdue`;
+  return `Due by ${dueByDate(deadline, resetHour)} · ${left === 0 ? 'last day' : `${left + 1} days left`}`;
+}
+
 export function msUntilReset(now: Date, resetHour: number) {
   const next = new Date(now);
   next.setHours(resetHour, 0, 0, 0);

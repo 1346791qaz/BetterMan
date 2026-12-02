@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fx } from '../fx/fx';
-import { addDays, deadlineText } from '../game/core';
+import { addDays, deadlineText, dueByDate } from '../game/core';
 import { EFFORTS, GROUPS } from '../game/data';
 import { addDuty, today } from '../game/engine';
 import type { Cadence, Effort } from '../game/types';
@@ -108,7 +108,7 @@ export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; j
         {kind === 'every' && (
           <>
             <Stepper label="Every how many days" value={everyN} min={2} max={60} onChange={setEveryN} />
-            <span className="small muted">You get a {everyN}-day window to do it. {c?.type === 'every' && c.n === everyN ? '' : `First one: ${deadlineText(addDays(day, everyN - 1), day, s.settings.dayResetHour)}. `}Do it early and it rests until the window closes, then a new one opens.</span>
+            <span className="small muted">{c?.type === 'every' && c.n === everyN ? '' : `First one: due by ${dueByDate(addDays(day, everyN - 1), s.settings.dayResetHour)}. `}Each time you complete it, the next due date moves {everyN} days past the current one, so finishing early never costs you time.</span>
           </>
         )}
         {kind === 'honeydo' && (
