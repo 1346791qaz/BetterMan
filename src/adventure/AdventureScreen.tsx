@@ -13,7 +13,7 @@ import { GatherScreen } from './GatherScreen';
 import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gather';
 import { ZONES, outfitFor } from './data';
 import { defaultParty, finishRun, rebind, startRun, tokensLeft, type Run } from './run';
-import { bgUrl, HeroSprite } from './Sprites';
+import { bgUrl, heroSize, HeroSprite } from './Sprites';
 
 export function AdventureScreen() {
   const s = useGame()!;
@@ -100,14 +100,21 @@ export function AdventureScreen() {
       {mode === 'battle' && <>
       <div className="ffwin col" style={{ padding: 12, gap: 10 }}>
         <div className="spread"><b className="serif">Your party</b><button className="chip" style={{ minHeight: 32 }} onClick={() => setPicking(true)}>Change</button></div>
-        <div className="row" style={{ justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 110 }}>
-          {jobs.map((j) => (
-            <div key={j.id} className="col" style={{ alignItems: 'center', gap: 4 }}>
-              <HeroSprite hero={outfitFor(j.theme, j.group)} pose="idle" breathe />
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{j.name}</span>
-              <span className="small" style={{ color: GROUPS[j.group].light }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>
-            </div>
-          ))}
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, jobs.length)}, minmax(0, 1fr))`, gap: 6, minHeight: 110 }}>
+          {jobs.map((j) => {
+            const hero = outfitFor(j.theme, j.group);
+            const sz = heroSize(hero);
+            return (
+              <div key={j.id} className="col" style={{ alignItems: 'center', gap: 4, minWidth: 0 }}>
+                {/* equal columns, shared baseline; wide sprites (sword out) shrink to fit their column */}
+                <div style={{ height: 132, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                  <HeroSprite hero={hero} pose="idle" breathe style={{ width: `min(${sz.w * 2}px, 100%)`, height: 'auto' }} />
+                </div>
+                <span style={{ fontSize: 13, fontWeight: 600, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.name}</span>
+                <span className="small" style={{ color: GROUPS[j.group].light, whiteSpace: 'nowrap' }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>
+              </div>
+            );
+          })}
         </div>
         <span className="small" style={{ color: '#cfe3ff' }}>Stronger jobs and better gear make a stronger party. Only real duties level your jobs.</span>
       </div>
