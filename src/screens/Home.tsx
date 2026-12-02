@@ -39,7 +39,7 @@ export function Home() {
     { label: 'Boons', icon: 'gift', badge: s.boons.length, go: () => nav.push({ name: 'boons' }) },
     { label: 'Adventure', icon: 'sword', badge: tokensLeft(s), go: () => nav.push({ name: 'adventure' }) },
     { label: 'Workbench', icon: 'hammer', badge: 0, go: () => nav.push({ name: 'workbench' }) },
-    { label: 'Journal', icon: 'book', badge: 0, go: () => nav.push({ name: 'journal' }) },
+    { label: 'Bazaar', icon: 'bag', badge: 0, go: () => nav.push({ name: 'bazaar' }) },
     { label: 'Settings', icon: 'settings', badge: 0, go: () => nav.push({ name: 'settings' }) },
   ];
 

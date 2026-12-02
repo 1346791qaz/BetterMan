@@ -140,6 +140,7 @@ export interface GameState {
   awayReport?: AwayReport;
   adventure?: { cleared: string[]; runs: number; wins: number; lastParty?: string[] };
   gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
+  bazaar?: { day: string; stall: StallItem[]; bought: string[] };
 }
 
 export interface CompletionResult {
@@ -170,4 +171,14 @@ export interface LootDrop {
   detail: string;
   icon: string;
   ref?: string;
+}
+
+export interface StallItem {
+  id: string;
+  kind: 'gear' | 'consumable' | 'material' | 'title';
+  price: number;
+  item?: Item;
+  key?: string;
+  qty?: number;
+  title?: string;
 }

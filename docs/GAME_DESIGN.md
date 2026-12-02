@@ -601,6 +601,14 @@ Crafting (Workbench):
 - Crafted gear rolls Uncommon 60 / Rare 30 / Epic 9 / Legendary 1 (Fortune can bump it).
 - Upgrade: +1 rarity, traits rerolled except one kept. Brewing: Crate Charm (Upkeep Lv 1), Lucky Draught (Lv 5), Elixir of Momentum (Lv 10). No crafted Wards.
 
+## 17c0. Bazaar (built)
+
+- Today's Stall: 6 one-off items rolled at the day's start (2 gear pieces for your jobs, Uncommon 55 / Rare 33 / Epic 11 / Legendary 1; 2 consumables at 25% off; a material bundle at 20% off; a title at 20% off).
+- Catalog: Common/Uncommon gear at a job's current tier for any unlocked slot; consumables (Crate Charm 120, Lucky Draught 300, Elixir 900); common materials of unlocked bands (5 at a time, 3x sell price); titles (400-1,200).
+- Gear prices by rarity: 80 / 200 / 600 / 1,600 / 4,500, +35% per tier above 1.
+- Sell: materials at fixed prices (4 / 12 / 40 Crowns x band by rarity). A stand-in for the adaptive Crystal Exchange.
+- Purchases of 500+ Crowns ask to confirm. Never sells Boons, tokens, Wards or EXP.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).
