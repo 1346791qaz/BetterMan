@@ -14,8 +14,9 @@ import { act, saveNow, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
+import { Visitors } from './Visitors';
 
-type Tab = 'stall' | 'catalog' | 'sell';
+type Tab = 'stall' | 'catalog' | 'sell' | 'visitors';
 
 function Price({ n, ok }: { n: number; ok: boolean }) {
   return (
@@ -25,10 +26,10 @@ function Price({ n, ok }: { n: number; ok: boolean }) {
   );
 }
 
-export function Bazaar() {
+export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
   const s = useGame()!;
   const nav = useNav();
-  const [tab, setTab] = useState<Tab>('stall');
+  const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'stall');
   const [msg, setMsg] = useState('');
   const [got, setGot] = useState<Item | null>(null);
   const [confirm, setConfirm] = useState<null | { label: string; price: number; go: () => void }>(null);
@@ -60,15 +61,18 @@ export function Bazaar() {
   const curSlot = slots.includes(slot) ? slot : slots[0];
   const gearPrice = catalogGearPrice(rarity, tier);
   const bands = unlockedBands(s);
+  const visitors = s.travellers?.present.filter((v) => !v.done).length ?? 0;
 
   return (
     <Screen title="Bazaar" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
       <div className="seg">
-        <button className={tab === 'stall' ? 'on' : ''} onClick={() => { fx.tap(); setTab('stall'); setMsg(''); }}>Today's Stall</button>
+        <button className={tab === 'visitors' ? 'on' : ''} onClick={() => { fx.tap(); setTab('visitors'); setMsg(''); }}>Visitors{visitors ? ` · ${visitors}` : ''}</button>
+        <button className={tab === 'stall' ? 'on' : ''} onClick={() => { fx.tap(); setTab('stall'); setMsg(''); }}>Stall</button>
         <button className={tab === 'catalog' ? 'on' : ''} onClick={() => { fx.tap(); setTab('catalog'); setMsg(''); }}>Catalog</button>
         <button className={tab === 'sell' ? 'on' : ''} onClick={() => { fx.tap(); setTab('sell'); setMsg(''); }}>Sell</button>
       </div>
       {msg && <span className="small" style={{ color: 'var(--gold)' }}>{msg}</span>}
+      {tab === 'visitors' && <Visitors />}
 
       {tab === 'stall' && (
         <>

@@ -5,6 +5,7 @@ import { fmt, heroLevel, jobLevel } from '../game/core';
 import { GROUPS, RELIC_MILESTONES } from '../game/data';
 import { activeRelics, jobById, totalExp, wardCap } from '../game/engine';
 import type { Group, Relic } from '../game/types';
+import { RELIC_EFFECT_TEXT } from '../game/travellers';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
@@ -12,6 +13,7 @@ import { Bar, GoldButton, GroupLabel, JobBadge, Screen, Sheet } from '../ui/kit'
 import { CONSUMABLES } from '../game/data';
 
 export function relicText(r: Relic, jobName: string) {
+  if (!r.jobId) return RELIC_EFFECT_TEXT[r.effect]?.(r.value) ?? '';
   return RELIC_MILESTONES.find((m) => m.level === r.milestone)?.text(jobName) ?? '';
 }
 
@@ -149,7 +151,7 @@ export function Hero() {
                   <span className="grow col" style={{ gap: 2 }}>
                     <b className="serif">{r.name}</b>
                     <span className="small" style={{ color: '#ffe27a' }}>{relicText(r, job?.name ?? 'Job')}</span>
-                    <span className="small muted">{job?.name} Lv {r.milestone}{inSlot >= 0 ? ` · in slot ${inSlot + 1}` : ''}</span>
+                    <span className="small muted">{r.jobId ? `${job?.name} Lv ${r.milestone}` : 'Traveller gift'}{inSlot >= 0 ? ` · in slot ${inSlot + 1}` : ''}</span>
                   </span>
                 </button>
               );

@@ -15,7 +15,7 @@ export type Route =
   | { name: 'boons' }
   | { name: 'adventure' }
   | { name: 'workbench' }
-  | { name: 'bazaar' };
+  | { name: 'bazaar'; tab?: string };
 
 export interface Nav {
   route: Route;

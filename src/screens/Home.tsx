@@ -8,6 +8,7 @@ import { act, loadRun, signOut, useGame, useProfiles } from '../store';
 import { useEffect, useState } from 'react';
 import { RELEASES_URL } from '../native';
 import { tokensLeft } from '../adventure/run';
+import { travellerDef } from '../game/travellers';
 import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
 import { Crystal, WardPips } from '../ui/kit';
@@ -27,6 +28,8 @@ export function Home() {
   const lastLine = s.journal[0];
   const report = s.awayReport;
   const update = useUpdate();
+  const visitors = s.travellers?.present.filter((v) => !v.done) ?? [];
+  const newcomer = visitors.find((v) => v.arrived === today(s));
   const [runWaiting, setRunWaiting] = useState(false);
   useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
 
@@ -39,7 +42,7 @@ export function Home() {
     { label: 'Boons', icon: 'gift', badge: s.boons.length, go: () => nav.push({ name: 'boons' }) },
     { label: 'Adventure', icon: 'sword', badge: tokensLeft(s), go: () => nav.push({ name: 'adventure' }) },
     { label: 'Workbench', icon: 'hammer', badge: 0, go: () => nav.push({ name: 'workbench' }) },
-    { label: 'Bazaar', icon: 'bag', badge: 0, go: () => nav.push({ name: 'bazaar' }) },
+    { label: 'Bazaar', icon: 'bag', badge: visitors.length, go: () => nav.push({ name: 'bazaar', tab: visitors.length ? 'visitors' : undefined }) },
     { label: 'Settings', icon: 'settings', badge: 0, go: () => nav.push({ name: 'settings' }) },
   ];
 
@@ -78,6 +81,12 @@ export function Home() {
           </div>
         </div>
 
+        {newcomer && !runWaiting && (
+          <button className="glass row" onClick={() => nav.push({ name: 'bazaar', tab: 'visitors' })} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: travellerDef(newcomer.key).color }}>
+            <Icon name={travellerDef(newcomer.key).icon} color={travellerDef(newcomer.key).color} />
+            <span className="grow" style={{ fontSize: 14 }}>{travellerDef(newcomer.key).name} has arrived in town.</span>
+          </button>
+        )}
         {runWaiting && (
           <button className="glass row" onClick={() => nav.push({ name: 'adventure' })} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
             <Icon name="sword" color="#f0d48e" />

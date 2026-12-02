@@ -397,12 +397,20 @@ Crit   = 5% + Precision/20 %
 | **Briarhollow Thicket** (1-10) | Bramblehog, Mossback Toad, Thistle Sprite, Dustmote Swarm | Burrow Rat-King | Thornmaw Matriarch |
 | **Saltglass Shore** (10-20) | Glasscrab, Brine Wisp, Tidecaller Gull, Kelp Strangler | Barnacle Golem | The Drowned Bellringer |
 | **Ashen Quarry** (20-30) | Cinderling, Rockjaw Mole, Slagback Lizard, Ash Wraith | Foreman Golem | Magmaw, the Hollow Furnace |
-| **Gloamwood** (30-40) | Gloam Moth, Hollow Stag, Lantern Eater, Mirewood Spider | The Sleepless Knight | The Night Gardener |
+| **Gloamwood** (30-40) | Gloam Moth, Hollow Stag, Wisp Lantern, Mirewood Spider | The Sleepless Knight | The Night Gardener |
 | **Shattered Spire** (40-50) | Voidglass Sentinel, Shardwing, Echo of Regret, Prism Hound | The Unmade Archivist | The Fractured Sovereign |
 
-Each creature entry in `data/bestiary.ts`: id, name, family (beast, plant, elemental, construct, spirit, void), level range, HP/attack/defense multipliers, 2-3 abilities, telegraphed move, drop table, silhouette art key.
+Built (creatures live in `src/adventure/data.ts`): each zone is 5 fights plus a boss. A zone opens when any job reaches the zone's starting level; enemies match the party's average level, clamped to the band.
 
-Art: stylized silhouettes with glow and family color at launch; images can be swapped in per creature later.
+Zone mechanics:
+- **Saltglass Shore:** Brine Wisps heal the most wounded monster every other turn (kill them first). The Bellringer's knell hits everyone and poisons.
+- **Ashen Quarry:** Burns (damage over time, like poison) from Cinderlings, Slagback Lizards and Magmaw's Furnace Breath. Ash Wraiths drain HP.
+- **Gloamwood:** Fast poisoners; Mirewood Spiders poison and drain at once; Wisp Lanterns heal. The Night Gardener's Night Bloom poisons the party.
+- **Shattered Spire:** Hard hitters. Voidglass Sentinels telegraph a single-target Prism Beam at over double power (Taunt or Guard it).
+
+Difficulty: past Lv 4 enemies gain +2% HP and +3% attack per level on top of the base curve, tuned by simulation so a party wearing about half a full gear set clears every zone on auto ~90% of the time, while an ungeared party struggles from Gloamwood on. Gear is what carries you late.
+
+Art: all 33 creatures and the 12 traveller portraits have their own sprites. A creature without its own file falls back to a recolored sprite (`art` + `tint` in its entry), so new creatures can ship before their art. Prompts are in `docs/ART_PROMPTS.md`; drop files in and rerun `scripts/ingest_art.py <folder>`.
 
 ---
 
@@ -608,6 +616,13 @@ Crafting (Workbench):
 - Gear prices by rarity: 80 / 200 / 600 / 1,600 / 4,500, +35% per tier above 1.
 - Sell: materials at fixed prices (4 / 12 / 40 Crowns x band by rarity). A stand-in for the adaptive Crystal Exchange.
 - Purchases of 500+ Crowns ask to confirm. Never sells Boons, tokens, Wards or EXP.
+
+## 17c1. Travellers (built)
+
+- A visitor arrives every 3-6 days (first one immediately), max 2 in town, each staying 2-5 days. Deterministic per hero and day.
+- Request: Favors from 1-2 of your job groups (4-10 each) plus 1-2 materials from your highest unlocked zone band. Delivered all at once.
+- Reward chosen at arrival and shown up front, from the traveller's pool: unique Relic (once each: +1 free adventure a day; +2-3% EXP for every job; +2-3% crate chance on all duties; +10% Crowns), Epic gear (15% Legendary) for a job you choose, a unique title, or a Legendary crate; plus 80 Crowns x band.
+- 12 travellers; portraits currently emblems (prompts in docs/ART_PROMPTS.md). Visitors tab in the Bazaar, Home banner on arrival, badge on the Bazaar tile. Leaving unfulfilled costs nothing.
 
 ## 17c. Bazaar and Travellers (decided)
 

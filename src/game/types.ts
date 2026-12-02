@@ -141,6 +141,7 @@ export interface GameState {
   adventure?: { cleared: string[]; runs: number; wins: number; lastParty?: string[] };
   gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
   bazaar?: { day: string; stall: StallItem[]; bought: string[] };
+  travellers?: import('./travellers').TravellerState;
 }
 
 export interface CompletionResult {

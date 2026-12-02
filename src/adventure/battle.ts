@@ -9,6 +9,7 @@ export interface Status {
   regen?: number;
   bleed?: { turns: number; dmg: number };
   poison?: { turns: number };
+  burn?: { turns: number };
 }
 
 export interface Unit {
@@ -104,15 +105,20 @@ export function makeHero(h: HeroInput, idx: number): Unit {
 /** Global difficulty knobs, tuned by simulation (see battle.test.ts). */
 export let ENEMY_HP = 0.65;
 export let ENEMY_ATK = 4.0;
-export const tune = (hp: number, atk: number) => { ENEMY_HP = hp; ENEMY_ATK = atk; };
+const GROW_FROM = 4;
+export let HP_GROW = 0.02;
+export let ATK_GROW = 0.03;
+export const tune = (hp: number, atk: number, hpGrow = HP_GROW, atkGrow = ATK_GROW) => { ENEMY_HP = hp; ENEMY_ATK = atk; HP_GROW = hpGrow; ATK_GROW = atkGrow; };
+/** Extra growth per level past Lv 4 so later zones keep pace with geared heroes (tuned by simulation). */
+const grow = (level: number, rate: number) => 1 + rate * Math.max(0, level - GROW_FROM);
 
 export function makeEnemy(key: string, level: number, idx: number, boss = false): Unit {
   const c = CREATURES[key];
   const k = 1 + 0.22 * (level - 1);
-  const hp = Math.round(c.hp * k * ENEMY_HP * (boss ? 1.15 : 1));
+  const hp = Math.round(c.hp * k * ENEMY_HP * grow(level, HP_GROW) * (boss ? 1.15 : 1));
   return {
     uid: `e${idx}`, side: 'enemy', name: c.name, sprite: key, level, maxHp: hp, hp, maxMp: 0, mp: 0,
-    atk: Math.round(c.atk * (1 + 0.16 * (level - 1)) * ENEMY_ATK), mag: 0, def: Math.round(c.def + level * 0.5), spd: c.spd,
+    atk: Math.round(c.atk * (1 + 0.16 * (level - 1)) * ENEMY_ATK * grow(level, ATK_GROW)), mag: 0, def: Math.round(c.def + level * 0.5), spd: c.spd,
     crit: 0.04, ko: false, status: {}, creature: key, cooldowns: {}, limit: 0, turns: 0,
   };
 }
@@ -204,6 +210,12 @@ function startOfTurn(b: Battle, u: Unit): BattleEvent[] {
     const res = hurt(b, u, u.maxHp * 0.06 * (60 + u.def) / 60, r, 0);
     st.poison = st.poison.turns > 1 ? { turns: st.poison.turns - 1 } : undefined;
     ev.push({ actor: u.uid, label: 'Poison', kind: 'tick', fx: 'puff', results: [res], message: `${u.name} suffers from poison.` });
+  }
+  if (st.burn) {
+    const r = R(b);
+    const res = hurt(b, u, u.maxHp * 0.06 * (60 + u.def) / 60, r, 0);
+    st.burn = st.burn.turns > 1 ? { turns: st.burn.turns - 1 } : undefined;
+    ev.push({ actor: u.uid, label: 'Burn', kind: 'tick', fx: 'fire1', results: [res], message: `${u.name} is burning.` });
   }
   if (st.bleed) {
     const r = R(b);
@@ -343,13 +355,26 @@ export function enemyAct(b: Battle, uid: string): BattleEvent {
 }
 
 function useMove(b: Battle, u: Unit, m: Move, r: Rng): BattleEvent {
+  if (m.heal) {
+    const allies = alive(b, 'enemy');
+    const t = allies.reduce((lo, x) => (x.hp / x.maxHp < lo.hp / lo.maxHp ? x : lo), allies[0]);
+    // nobody hurt: attack instead
+    if (t.hp < t.maxHp) {
+      const res = mend(t, u.atk * m.power * 2.2);
+      return { actor: u.uid, label: m.name, kind: 'heal', fx: m.fx, results: [res],
+        message: t === u ? `${u.name} mends itself.` : `${u.name} mends ${t.name}.` };
+    }
+    m = CREATURES[u.creature!].basic;
+  }
   const heroes = alive(b, 'party');
   const taunter = heroes.find((h) => h.status.taunt);
   const targets = m.target === 'all' ? heroes : [taunter ?? r.pick(heroes)];
   const results = targets.map((t) => {
     const res = hurt(b, t, u.atk * m.power, r, u.crit);
     if (m.poison && !t.ko) t.status.poison = { turns: 3 };
-    return { ...res, note: m.poison && !t.ko ? 'Poisoned' : undefined };
+    if (m.burn && !t.ko) t.status.burn = { turns: 3 };
+    if (m.drain) mend(u, res.amount * 0.5);
+    return { ...res, note: t.ko ? undefined : m.poison ? 'Poisoned' : m.burn ? 'Burning' : undefined };
   });
   checkOutcome(b);
   return {

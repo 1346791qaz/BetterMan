@@ -163,6 +163,6 @@ function renderRoute(r: Route) {
     case 'boons': return <Boons />;
     case 'adventure': return <AdventureScreen />;
     case 'workbench': return <Workbench />;
-    case 'bazaar': return <Bazaar />;
+    case 'bazaar': return <Bazaar tab={r.tab} />;
   }
 }
