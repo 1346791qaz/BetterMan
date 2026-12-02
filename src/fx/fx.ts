@@ -9,6 +9,10 @@ export function configureFx(c: Partial<typeof cfg>) {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) cfg.reducedMotion = true;
 }
 export const motionReduced = () => cfg.reducedMotion;
+/** Set by the particle layer when the device struggles; lowers effect intensity for the session. */
+let fxQuality = 1;
+export const setFxQuality = (q: number) => { fxQuality = q; };
+export const fxLite = () => fxQuality < 0.75;
 
 export function unlockAudio() {
   try {
@@ -159,6 +163,28 @@ export const fx = {
     } else if (rarity === 3) {
       vis({ type: 'flash', color: '#cdb8ff', ms: 350, strength: 0.35 });
     }
+  },
+  hit(crit: boolean) {
+    play(crit ? [0.6, 0.05, 160, 0, 0.03, 0.22, 3, 1, -4, 0, 0, 0, 0, 0.8, 0, 0.2] : [0.45, 0.05, 220, 0, 0.02, 0.12, 3, 1, -3, 0, 0, 0, 0, 0.6]);
+    if (crit) buzz(40);
+  },
+  heal() {
+    play(S.bell(NOTES.E6, 0.25));
+    later(90, () => play(S.bell(NOTES.G6, 0.22)));
+  },
+  telegraph() {
+    play([0.35, 0, 90, 0.1, 0.25, 0.3, 2, 1, 2, 0, 0, 0, 0, 0.2]);
+    buzz([20, 40, 20]);
+  },
+  enemyDown() {
+    play([0.4, 0.1, 300, 0, 0.05, 0.4, 4, 1, -8, 0, 0, 0, 0, 1]);
+  },
+  victory() {
+    [NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6, NOTES.G5, NOTES.C6].forEach((f, i) => later(i * (i < 4 ? 120 : 200), () => play(S.bell(f, 0.32))));
+    buzz([40, 30, 80]);
+  },
+  defeat() {
+    [NOTES.E5, NOTES.C5, 392, 330].forEach((f, i) => later(i * 260, () => play(S.bell(f, 0.28))));
   },
   ward() {
     play(S.glass);

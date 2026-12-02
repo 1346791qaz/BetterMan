@@ -60,15 +60,26 @@ function syncProfileMeta() {
   p.lastUsed = Date.now();
 }
 
+/** Save right away (token spends, banked rewards) instead of waiting for animations to settle. */
+export const saveNow = () => flushSave();
+
+function flushSave() {
+  window.clearTimeout(saveTimer);
+  if (state && currentId) {
+    set(saveKey(currentId), state).catch((e) => console.error('Save failed', e));
+    syncProfileMeta();
+    saveIndex();
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+}
+
 function persist() {
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    if (state && currentId) {
-      set(saveKey(currentId), state).catch((e) => console.error('Save failed', e));
-      syncProfileMeta();
-      saveIndex();
-    }
-  }, 150);
+  // Save after reward animations settle; an unload flushes immediately (below).
+  saveTimer = window.setTimeout(flushSave, 1200);
   planReminders();
 }
 
@@ -192,6 +203,7 @@ export async function createProfile(s: GameState, pin?: string) {
 export async function deleteProfile(id: string) {
   index.profiles = index.profiles.filter((p) => p.id !== id);
   await del(saveKey(id));
+  await del(`betterman-run-${id}`);
   await saveIndex();
   if (currentId === id) {
     state = null;
@@ -224,6 +236,29 @@ export function act<T>(fn: (s: GameState) => T): T {
   persist();
   emit();
   return out;
+}
+
+// ---------- Adventure in progress ----------
+// Saved after every turn so a run survives the app being closed or locked.
+const runKey = () => (currentId ? `betterman-run-${currentId}` : null);
+export async function saveRun(run: unknown | null) {
+  const k = runKey();
+  if (!k) return;
+  try {
+    if (run) await set(k, JSON.parse(JSON.stringify(run)));
+    else await del(k);
+  } catch (e) {
+    console.warn('Run save failed', e);
+  }
+}
+export async function loadRun<T>(): Promise<T | null> {
+  const k = runKey();
+  if (!k) return null;
+  try {
+    return ((await get(k)) as T | undefined) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------- Backup ----------

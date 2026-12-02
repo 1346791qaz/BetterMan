@@ -138,6 +138,8 @@ export interface GameState {
   pity: number;
   seq: number;
   awayReport?: AwayReport;
+  adventure?: { cleared: string[]; runs: number; wins: number; lastParty?: string[] };
+  gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
 }
 
 export interface CompletionResult {

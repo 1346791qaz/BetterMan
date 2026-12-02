@@ -1,0 +1,190 @@
+{
+ "heroes": {
+  "husband": {
+   "idle": {
+    "w": 67,
+    "h": 60
+   },
+   "attack": {
+    "w": 84,
+    "h": 45
+   },
+   "down": {
+    "w": 56,
+    "h": 44
+   }
+  },
+  "father": {
+   "idle": {
+    "w": 73,
+    "h": 60
+   },
+   "attack": {
+    "w": 82,
+    "h": 41
+   },
+   "down": {
+    "w": 61,
+    "h": 51
+   }
+  },
+  "janitor": {
+   "idle": {
+    "w": 41,
+    "h": 60
+   },
+   "attack": {
+    "w": 46,
+    "h": 59
+   },
+   "down": {
+    "w": 46,
+    "h": 51
+   }
+  },
+  "hygienist": {
+   "idle": {
+    "w": 44,
+    "h": 60
+   },
+   "attack": {
+    "w": 58,
+    "h": 58
+   },
+   "down": {
+    "w": 55,
+    "h": 41
+   }
+  },
+  "carpenter": {
+   "idle": {
+    "w": 57,
+    "h": 60
+   },
+   "attack": {
+    "w": 62,
+    "h": 64
+   },
+   "down": {
+    "w": 62,
+    "h": 42
+   }
+  },
+  "gardener": {
+   "idle": {
+    "w": 51,
+    "h": 60
+   },
+   "attack": {
+    "w": 59,
+    "h": 50
+   },
+   "down": {
+    "w": 48,
+    "h": 43
+   }
+  },
+  "hearth": {
+   "idle": {
+    "w": 64,
+    "h": 60
+   },
+   "attack": {
+    "w": 65,
+    "h": 53
+   },
+   "down": {
+    "w": 56,
+    "h": 44
+   }
+  },
+  "upkeep": {
+   "idle": {
+    "w": 47,
+    "h": 60
+   },
+   "attack": {
+    "w": 58,
+    "h": 60
+   },
+   "down": {
+    "w": 59,
+    "h": 42
+   }
+  },
+  "craft": {
+   "idle": {
+    "w": 55,
+    "h": 60
+   },
+   "attack": {
+    "w": 65,
+    "h": 55
+   },
+   "down": {
+    "w": 60,
+    "h": 43
+   }
+  }
+ },
+ "monsters": {
+  "mossback_toad": {
+   "w": 50,
+   "h": 46
+  },
+  "bramble_cub": {
+   "w": 48,
+   "h": 40
+  },
+  "briar_coyote": {
+   "w": 56,
+   "h": 46
+  },
+  "thistle_wasp": {
+   "w": 41,
+   "h": 40
+  },
+  "puffcap": {
+   "w": 36,
+   "h": 40
+  },
+  "thistle_sprite": {
+   "w": 37,
+   "h": 42
+  },
+  "lantern_eater": {
+   "w": 33,
+   "h": 54
+  },
+  "burrow_brute": {
+   "w": 51,
+   "h": 66
+  },
+  "thornmaw_treant": {
+   "w": 83,
+   "h": 96
+  }
+ },
+ "bg": {
+  "briarhollow": {
+   "w": 256,
+   "h": 256
+  },
+  "saltglass_shore": {
+   "w": 256,
+   "h": 256
+  },
+  "ashen_quarry": {
+   "w": 256,
+   "h": 256
+  },
+  "gloamwood": {
+   "w": 256,
+   "h": 256
+  },
+  "shattered_spire": {
+   "w": 256,
+   "h": 256
+  }
+ }
+}

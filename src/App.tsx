@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { configureFx, fx, motionReduced } from './fx/fx';
 import { FxLayer } from './fx/FxLayer';
 import type { CompletionResult } from './game/types';
-import { NavCtx, type Nav, type Route } from './nav';
+import { NavCtx, runBackGuard, type Nav, type Route } from './nav';
 import { CrateOverlay } from './screens/CrateOverlay';
 import { Crates } from './screens/Crates';
 import { DutyForm } from './screens/DutyForm';
@@ -18,6 +18,8 @@ import { Onboarding } from './screens/Onboarding';
 import { RewardOverlay } from './screens/RewardOverlay';
 import { Settings } from './screens/Settings';
 import { Boons } from './screens/Boons';
+import { AdventureScreen } from './adventure/AdventureScreen';
+import { Workbench } from './screens/Workbench';
 import { Title } from './screens/Title';
 import { replanReminders, useGame, useLoaded, useProfiles } from './store';
 import { ensureNotificationPermission, isNative } from './native';
@@ -60,6 +62,10 @@ export default function App() {
   overlayRef.current = { reward, crateId };
   useEffect(() => {
     const onPop = () => {
+      if (runBackGuard()) {
+        history.pushState({ guard: 1 }, ''); // stay where we are
+        return;
+      }
       if (overlayRef.current.crateId) { setCrateId(null); return; }
       if (overlayRef.current.reward) { setReward(null); return; }
       depth.current = Math.max(0, depth.current - 1);
@@ -117,8 +123,8 @@ export default function App() {
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={!started ? 'title' : !gatePassed ? 'gate' : !game ? (creating || !profiles.length ? 'onboard' : 'picker') : `${currentId}-${stack.length}-${route.name}`}
             style={{ position: 'absolute', inset: 0 }}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, filter: 'brightness(1.6)' }}
-            animate={{ opacity: 1, y: 0, filter: 'brightness(1)' }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -10 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}>
             {content}
@@ -154,5 +160,7 @@ function renderRoute(r: Route) {
     case 'journal': return <Journal />;
     case 'settings': return <Settings />;
     case 'boons': return <Boons />;
+    case 'adventure': return <AdventureScreen />;
+    case 'workbench': return <Workbench />;
   }
 }

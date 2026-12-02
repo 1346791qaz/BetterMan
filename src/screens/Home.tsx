@@ -4,8 +4,10 @@ import { CONSUMABLES } from '../game/data';
 import { heroLevel } from '../game/core';
 import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
 import { useNav } from '../nav';
-import { act, signOut, useGame, useProfiles } from '../store';
+import { act, loadRun, signOut, useGame, useProfiles } from '../store';
+import { useEffect, useState } from 'react';
 import { RELEASES_URL } from '../native';
+import { tokensLeft } from '../adventure/run';
 import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
 import { Crystal, WardPips } from '../ui/kit';
@@ -25,6 +27,8 @@ export function Home() {
   const lastLine = s.journal[0];
   const report = s.awayReport;
   const update = useUpdate();
+  const [runWaiting, setRunWaiting] = useState(false);
+  useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
 
   const tiles = [
     { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
@@ -33,6 +37,8 @@ export function Home() {
     { label: 'Crates', icon: 'chest', badge: s.crates.length, go: () => nav.push({ name: 'crates' }) },
     { label: 'Inventory', icon: 'gem', badge: 0, go: () => nav.push({ name: 'inventory' }) },
     { label: 'Boons', icon: 'gift', badge: s.boons.length, go: () => nav.push({ name: 'boons' }) },
+    { label: 'Adventure', icon: 'sword', badge: tokensLeft(s), go: () => nav.push({ name: 'adventure' }) },
+    { label: 'Workbench', icon: 'hammer', badge: 0, go: () => nav.push({ name: 'workbench' }) },
     { label: 'Journal', icon: 'book', badge: 0, go: () => nav.push({ name: 'journal' }) },
     { label: 'Settings', icon: 'settings', badge: 0, go: () => nav.push({ name: 'settings' }) },
   ];
@@ -57,13 +63,13 @@ export function Home() {
           </button>
         </div>
 
-        <div style={{ position: 'relative', height: 300, display: 'flex', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', height: 'clamp(230px, 37vh, 300px)', flex: 'none', display: 'flex', justifyContent: 'center' }}>
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-            style={{ position: 'absolute', top: 0, filter: 'drop-shadow(0 0 30px rgba(150,215,255,.85)) drop-shadow(0 0 70px rgba(80,160,255,.5))' }}>
+            style={{ position: 'absolute', top: 0, willChange: 'transform', filter: 'drop-shadow(0 0 30px rgba(150,215,255,.85)) drop-shadow(0 0 70px rgba(80,160,255,.5))' }}>
             <Crystal size={160} />
           </motion.div>
-          <div style={{ position: 'absolute', top: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 110, lineHeight: 1, textShadow: '0 4px 18px rgba(0,30,90,.7)' }}>
+          <div style={{ position: 'absolute', bottom: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 'clamp(80px, 13vh, 110px)', lineHeight: 1, textShadow: '0 4px 18px rgba(0,30,90,.7)' }}>
               {prog.done}<span style={{ color: 'rgba(255,255,255,.55)' }}>/</span>{prog.total}
             </span>
             <span style={{ padding: '4px 12px', borderRadius: 6, background: 'rgba(6,20,60,.7)', border: '1px solid rgba(170,210,255,.35)', fontSize: 11, fontWeight: 600, letterSpacing: '.16em', color: '#dbeaff' }}>
@@ -72,6 +78,12 @@ export function Home() {
           </div>
         </div>
 
+        {runWaiting && (
+          <button className="glass row" onClick={() => nav.push({ name: 'adventure' })} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
+            <Icon name="sword" color="#f0d48e" />
+            <span className="grow" style={{ fontSize: 14 }}>Adventure in progress. Tap to jump back in.</span>
+          </button>
+        )}
         {update.kind === 'ready' && (
           <button className="glass row" onClick={() => { fx.milestone(); applyUpdate(); }} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
             <Icon name="sparkle" color="#f0d48e" />
@@ -124,12 +136,12 @@ export function Home() {
           </button>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 14, justifyItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', rowGap: 12, justifyItems: 'center' }}>
           {tiles.map((t) => (
             <motion.button key={t.label} aria-label={t.badge ? `${t.label}, ${t.badge} waiting` : t.label} whileTap={{ scale: 0.92 }} onClick={() => t.go()}
-              style={{ border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,.6)', padding: 0 }}>
-              <span className="glass" style={{ width: 72, height: 72, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={t.icon} size={36} color="#f0d48e" fill="rgba(240,212,142,.2)" stroke={1.6} />
+              style={{ border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,.6)', padding: 0 }}>
+              <span className="glass" style={{ width: 60, height: 60, borderRadius: 14, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={t.icon} size={30} color="#f0d48e" fill="rgba(240,212,142,.2)" stroke={1.6} />
                 {t.badge > 0 && <span className="badge">{t.badge}</span>}
               </span>
               {t.label}

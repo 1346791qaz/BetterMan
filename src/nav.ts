@@ -12,7 +12,9 @@ export type Route =
   | { name: 'inventory'; tab?: string }
   | { name: 'journal' }
   | { name: 'settings' }
-  | { name: 'boons' };
+  | { name: 'boons' }
+  | { name: 'adventure' }
+  | { name: 'workbench' };
 
 export interface Nav {
   route: Route;
@@ -24,6 +26,11 @@ export interface Nav {
   /** From the reward overlay straight into a crate, reusing the overlay's history entry. */
   swapToCrate: (crateId: string) => void;
 }
+
+/** A screen can claim the Back button (e.g. to confirm leaving a battle). Return true if handled. */
+let backGuard: (() => boolean) | null = null;
+export const setBackGuard = (fn: (() => boolean) | null) => { backGuard = fn; };
+export const runBackGuard = () => (backGuard ? backGuard() : false);
 
 export const NavCtx = createContext<Nav>(null as unknown as Nav);
 export const useNav = () => useContext(NavCtx);
