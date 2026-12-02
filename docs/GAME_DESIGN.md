@@ -576,12 +576,32 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - Each hero has its own save, settings, reminders and backups. Reminders from every hero are scheduled; with more than one hero, each notification is titled with the hero's name.
 - Existing single-hero saves migrate automatically into the first profile.
 
+## 17b. Adventures: first playable slice (built)
+
+- Classic side-view battles: enemies on the left, party of up to 3 jobs on the right, blue command windows.
+- Art: heroes composited from Liberated Pixel Cup layers (one outfit per gear theme; other themes use their group's outfit). Monsters, battle backgrounds and effects from Monster RPG 2 (CC0). Pipeline: `scripts/build_art.py`; credits in `public/art/CREDITS.md`, linked from Settings.
+- Turn order by speed each round. Tap each hero's turn, or Auto, at ×1/×2/×3. Enemies telegraph specials a turn ahead.
+- Abilities per group (basic / signature / utility / limit), named per theme (Father: Dad Swing, Dad Voice, Protective Stance, Last Stand).
+- Briarhollow Thicket: 5 fights and a boss, enemies scale to the party's average level within Lv 1-10. Tuned by simulation: on full auto a balanced party clears ~83% at Lv 2, ~95% at Lv 5; most losses at the boss.
+- Between fights: +25% HP, +30% MP, fallen allies get up. Loss or retreat keeps half of Crowns and materials. Clear grants a crate (Rare the first time).
+- Tokens: 3 free a day (do not carry over) plus earned Adventure Tokens.
+- Not yet: gear-based visuals, zones 2-5, gathering, crafting with materials.
+
+## 17c. Bazaar and Travellers (decided)
+
+- Boons stay crate-only (not sold).
+- Bazaar has both a fixed catalog and a daily rotating stall of 6 items: gear for your jobs, consumables, adventure supplies, cosmetics (titles, frames, outfit dyes). Never sells tokens, Wards or EXP.
+- Reference prices: Common 150, Uncommon 400, Rare 1,000, Epic 2,500, Legendary 6,000 Crowns.
+- Travellers ship with crafting and the Bazaar, after adventures and gathering.
+
 ## 18. Decisions log
 
 - Hero name and portrait are set during onboarding.
 - Sound and haptics both on, each toggleable.
 - Honey-Do quests have due dates; rewards favor early completion (no growing bounty).
-- No cap on Boons.
+- No cap on Boons. Boons are crate-only.
+- No crafted Wards.
+- Adventures: tap turns with Auto at ×1/×2/×3; 20-30 minutes of game a day.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
 - Multiple local profiles with optional PIN (no accounts, no encryption).
 - Every-N duties: shown as "Due by <date>". Completed on time or early: next due = old due date + N. Completed late: next due = completion date + N. A missed due date costs the Chain once (Ward rules apply); the duty stays overdue until done. One completion per cycle.

@@ -207,6 +207,9 @@ export function Settings() {
       ) : (
         <GhostButton danger onClick={() => setConfirmWipe(true)}>Delete this hero</GhostButton>
       )}
+      <a className="small" style={{ textAlign: 'center', marginTop: 10 }} href="https://github.com/1346791qaz/BetterMan/blob/main/public/art/CREDITS.md" target="_blank" rel="noreferrer">
+        Art credits: Liberated Pixel Cup artists (CC-BY-SA / GPL) and Nooskewl's Monster RPG 2 (CC0)
+      </a>
       <span className="small muted" style={{ textAlign: 'center', marginTop: 10 }}>BetterMan {APP_VERSION} · Phase 1</span>
       <AnimatePresence>
         {pinFlow && (

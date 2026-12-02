@@ -6,6 +6,7 @@ import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardC
 import { useNav } from '../nav';
 import { act, signOut, useGame, useProfiles } from '../store';
 import { RELEASES_URL } from '../native';
+import { tokensLeft } from '../adventure/run';
 import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
 import { Crystal, WardPips } from '../ui/kit';
@@ -33,7 +34,7 @@ export function Home() {
     { label: 'Crates', icon: 'chest', badge: s.crates.length, go: () => nav.push({ name: 'crates' }) },
     { label: 'Inventory', icon: 'gem', badge: 0, go: () => nav.push({ name: 'inventory' }) },
     { label: 'Boons', icon: 'gift', badge: s.boons.length, go: () => nav.push({ name: 'boons' }) },
-    { label: 'Journal', icon: 'book', badge: 0, go: () => nav.push({ name: 'journal' }) },
+    { label: 'Adventure', icon: 'sword', badge: tokensLeft(s), go: () => nav.push({ name: 'adventure' }) },
     { label: 'Settings', icon: 'settings', badge: 0, go: () => nav.push({ name: 'settings' }) },
   ];
 
