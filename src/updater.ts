@@ -24,7 +24,8 @@ export type UpdateState =
   | { kind: 'downloading'; version: string; done: number; total: number }
   | { kind: 'ready'; version: string }
   | { kind: 'native'; version: string } // needs a new APK
-  | { kind: 'current' }
+  | { kind: 'current'; seen: string; at: number }
+  | { kind: 'publishing'; version: string; seen: string; at: number } // a release exists but its files aren't live yet
   | { kind: 'error'; message: string };
 
 let st: UpdateState = { kind: 'idle' };
@@ -101,6 +102,16 @@ async function getJson<T>(url: string): Promise<T> {
   }
 }
 
+/** Newest version on GitHub Releases (published by the Android build), or null if unreachable. */
+async function latestReleaseVersion(): Promise<string | null> {
+  try {
+    const r = await getJson<{ tag_name?: string }>('https://api.github.com/repos/1346791qaz/BetterMan/releases/latest');
+    return r?.tag_name ? r.tag_name.replace(/^v/, '') : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Called once the app has rendered: confirms a just-applied update so it survives restarts. */
 export async function confirmBoot() {
   if (!isNative) return;
@@ -134,10 +145,19 @@ export async function checkForUpdates(force = false) {
   if (!force && Date.now() - last < CHECK_EVERY_MS) return;
   setSt({ kind: 'checking' });
   try {
-    const m = await getJson<{ version: string; minNative: number; files: string[] }>(`${SITE}bundle.json?t=${Date.now()}`);
+    const [m, release] = await Promise.all([
+      getJson<{ version: string; minNative: number; files: string[] }>(`${SITE}bundle.json?t=${Date.now()}`),
+      latestReleaseVersion(),
+    ]);
     store.set(KEY_CHECKED, String(Date.now()));
     if (!m?.version || num(m.version) <= num(APP_VERSION) || m.version === store.get(KEY_FAILED)) {
-      setSt({ kind: 'current' });
+      const seen = m?.version ?? '?';
+      if (release && num(release) > num(APP_VERSION) && num(release) > num(seen) && release !== store.get(KEY_FAILED)) {
+        setSt({ kind: 'publishing', version: release, seen, at: Date.now() });
+        store.set(KEY_CHECKED, '0'); // look again soon
+        return;
+      }
+      setSt({ kind: 'current', seen, at: Date.now() });
       return;
     }
     if (m.minNative > (await nativeBuild())) {

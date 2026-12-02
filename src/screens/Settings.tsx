@@ -160,7 +160,8 @@ export function Settings() {
                 : upd.kind === 'downloading' ? `Downloading v${upd.version}: ${upd.done} of ${upd.total} files`
                 : upd.kind === 'ready' ? `v${upd.version} is ready.`
                 : upd.kind === 'native' ? `v${upd.version} needs a new app install.`
-                : upd.kind === 'current' ? 'You have the latest version.'
+                : upd.kind === 'current' ? `You have the latest version. Latest published: v${upd.seen} · checked ${new Date(upd.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+                : upd.kind === 'publishing' ? `v${upd.version} is still being published (update files show v${upd.seen}). Check again in a few minutes.`
                 : upd.kind === 'error' ? `Couldn't check: ${upd.message}` : ''}
             </span>
             {upd.kind === 'ready' ? (
