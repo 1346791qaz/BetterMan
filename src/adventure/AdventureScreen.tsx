@@ -21,7 +21,7 @@ export function AdventureScreen() {
   const [party, setParty] = useState<string[]>(() => defaultParty(s));
   const [picking, setPicking] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
-  const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean }>(null);
+  const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean; broke?: string[] }>(null);
   const [mode, setMode] = useState<'battle' | 'gather'>('battle');
   const runRef = useRef<Run | null>(null);
   runRef.current = run;
@@ -55,7 +55,7 @@ export function AdventureScreen() {
     const res = act((g) => finishRun(g, r, outcome));
     saveRun(null);
     setRun(null);
-    setSummary({ outcome, crowns: res.crowns, materials: res.materials, crate: !!res.crate });
+    setSummary({ outcome, crowns: res.crowns, materials: res.materials, crate: !!res.crate, broke: res.broke });
     if (outcome === 'win') fx.levelUp();
   };
 
@@ -170,6 +170,7 @@ export function AdventureScreen() {
               {summary.outcome === 'gather' && !Object.keys(summary.materials).length && <span>Nothing this time. Aim for the gold ring.</span>}
               {Object.entries(summary.materials).map(([k, n]) => <span key={k}>+{n} {materialOf(k)?.name}</span>)}
               {summary.crate && <span style={{ color: '#ffe27a' }}>A crate waits for you on the Crates screen.</span>}
+              {summary.broke?.map((n) => <span key={n} style={{ color: '#f26b6b' }}>{n} broke. Repair it at the Workbench.</span>)}
               {(summary.outcome === 'lose' || summary.outcome === 'retreat') && <span className="small muted">You kept half of what you found.</span>}
             </div>
             <div className="row">

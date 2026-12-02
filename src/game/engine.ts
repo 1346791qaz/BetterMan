@@ -10,6 +10,7 @@ import { updateTravellers } from './travellers';
 import type {
   AwayReport, BoonDef, CompletionResult, Crate, Duty, GameState, Group, Item, Job, LootDrop, Rarity, Relic, Slot,
 } from './types';
+import { isBroken, wearJob, WEAR_PER_DUTY } from './wear';
 
 // ======================= Caps and constants =======================
 export const BASE_WARD_CAP = 3;
@@ -121,7 +122,7 @@ export function setCounts(items: Item[]) {
 export function bonuses(s: GameState, jobId?: string): Bonuses {
   const b: Bonuses = { jobExp: 0, crateChance: 0, chainCap: 0, honeyFavor: 0, doubleChain: 0, crowns: 0, fortune: 0, firstDutyToken: false, wardFast: false };
   for (const job of s.jobs) {
-    const items = equippedItems(s, job.id);
+    const items = equippedItems(s, job.id).filter((it) => !isBroken(it)); // broken gear gives nothing
     const mine = job.id === jobId;
     for (const it of items) {
       b.fortune += it.stats.Fortune ?? 0;
@@ -193,6 +194,17 @@ export const canComplete = (d: Duty, day: string) => {
   return st === 'due' || st === 'open' || st === 'overdue';
 };
 
+/**
+ * Bonus completion: an Upkeep duty done again before it is next due (e.g. a Mon/Fri workout done on a
+ * Wednesday). Once per duty per day, full rewards, but it never moves the Chain or the schedule.
+ */
+export function canBonus(s: GameState, d: Duty, day: string) {
+  if (d.archived || d.cadence.type === 'honeydo' || d.lastDoneDay === day) return false;
+  if (jobById(s, d.jobId)?.group !== 'upkeep') return false;
+  const st = dutyStatus(d, day);
+  return st === 'rest' || st === 'done';
+}
+
 /** Today's scheduled count for the Home screen: daily and every-N duties due today. */
 /**
  * Home counter: only what is due today (or overdue). Dailies scheduled today, every-N duties whose due
@@ -204,7 +216,7 @@ export function todayProgress(s: GameState, day: string) {
   for (const d of s.duties) {
     if (d.archived) continue;
     const c = d.cadence;
-    const doneToday = d.lastDoneDay === day;
+    const doneToday = d.lastDoneDay === day && d.bonusDay !== day; // bonus completions never count here
     if (c.type === 'daily') {
       if (!c.weekdays.includes(weekday(day)) || (d.skippedDays?.includes(day) && !doneToday)) continue;
       total++;
@@ -299,7 +311,9 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
   processDays(s, now);
   const day = today(s, now);
   const duty = s.duties.find((d) => d.id === dutyId);
-  if (!duty || !canComplete(duty, day)) return null;
+  if (!duty) return null;
+  const bonus = !canComplete(duty, day) && canBonus(s, duty, day);
+  if (!bonus && !canComplete(duty, day)) return null;
   const job = jobById(s, duty.jobId);
   if (!job) return null;
   const r = nextRng(s);
@@ -327,9 +341,15 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
     }
   }
   lines.unshift({ label: isHoney ? 'Base (Honey-Do)' : 'Base', value: fmt(base) });
+  if (bonus) side.push('Bonus completion: Chain and schedule unchanged');
 
   // Chain
-  if (!isHoney) {
+  if (!isHoney && bonus && duty.chain > 0) {
+    // Full rewards: the current Chain bonus applies, but an off-schedule completion doesn't extend it.
+    const chainBonus = Math.min(0.1 * duty.chain, 1 + b.chainCap / 100);
+    mult *= 1 + chainBonus;
+    lines.push({ label: `Chain ×${duty.chain} bonus`, value: `+${Math.round(chainBonus * 100)}%`, tone: 'gold' });
+  } else if (!isHoney && !bonus) {
     duty.chain += 1;
     if (b.doubleChain && r.chance(b.doubleChain / 100)) {
       duty.chain += 1;
@@ -381,7 +401,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
   if (heroAfter > heroBefore) log(s, 'hero', `Hero level ${heroAfter}!`, at);
 
   // Chain milestones
-  if (!isHoney && CHAIN_MILESTONES.includes(duty.chain)) {
+  if (!isHoney && !bonus && CHAIN_MILESTONES.includes(duty.chain)) {
     const tier = clampRarity(CHAIN_MILESTONES.indexOf(duty.chain) + 1);
     crates.push({ id: uid(), tier, jobId: job.id, source: `${duty.name}: Chain ×${duty.chain}`, seed: newSeed(), at });
     side.push(`Chain milestone ×${duty.chain}!`);
@@ -429,9 +449,15 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
   }
 
   // Mark the duty
-  duty.lastDoneDay = day;
   const c = duty.cadence;
-  if (c.type === 'weekly') {
+  if (bonus) {
+    duty.prevLastDoneDay = duty.lastDoneDay;
+    duty.bonusDay = day;
+  }
+  duty.lastDoneDay = day;
+  if (bonus) {
+    // schedule untouched
+  } else if (c.type === 'weekly') {
     const wk = weekKey(day);
     duty.weekCount = duty.weekKey === wk ? (duty.weekCount ?? 0) + 1 : 1;
     duty.weekKey = wk;
@@ -467,9 +493,12 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
     log(s, 'clear', 'Every duty cleared today.', at);
   }
 
+  // Gear wear
+  for (const name of wearJob(s, job.id, WEAR_PER_DUTY)) side.push(`${name} broke! Repair it at the Workbench.`);
+
   s.buffs = s.buffs.filter((x) => x.remaining > 0);
   s.crates.push(...crates);
-  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp });
+  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, ...(bonus ? { bonus: true } : {}) });
   log(s, 'duty', `${duty.name} complete. +${fmt(exp)} ${job.name} EXP.`, at);
 
   return {
@@ -563,12 +592,19 @@ export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
   if (!comp || comp.day !== day || !duty || !job) return false;
   job.exp = Math.max(0, job.exp - comp.exp);
   s.completions.splice(idx, 1);
+  wearJob(s, job.id, -WEAR_PER_DUTY);
+  s.daily.completions = Math.max(0, s.daily.completions - 1);
+  if (comp.bonus) {
+    duty.lastDoneDay = duty.prevLastDoneDay;
+    duty.bonusDay = undefined;
+    log(s, 'undo', `Undid ${duty.name}.`);
+    return true;
+  }
   duty.lastDoneDay = undefined;
   if (duty.cadence.type !== 'honeydo') duty.chain = Math.max(0, duty.chain - 1);
   if (duty.cadence.type === 'weekly') duty.weekCount = Math.max(0, (duty.weekCount ?? 1) - 1);
   if (duty.cadence.type === 'every') duty.cadence.nextDue = duty.prevNextDue ?? addDays(duty.cadence.nextDue, -duty.cadence.n);
   if (duty.cadence.type === 'honeydo') duty.done = false;
-  s.daily.completions = Math.max(0, s.daily.completions - 1);
   log(s, 'undo', `Undid ${duty.name}.`);
   return true;
 }

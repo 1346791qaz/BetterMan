@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
 import { daysBetween, deadlineText, dueByDate, everyDueText, fmt, weekday, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
-import { bonuses, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
+import { bonuses, canBonus, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
 import type { Duty, GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
@@ -20,7 +20,9 @@ function previewExp(s: GameState, d: Duty, day: string) {
     const mod = early >= 3 ? 0.25 : early > 0 ? 0.1 : early === 0 ? 0 : Math.max(-0.5, 0.1 * early);
     return Math.round(eff.exp * 2.5 * (1 + mod) * (1 + b.jobExp / 100));
   }
-  const chain = Math.min(0.1 * (d.chain + 1), 1 + b.chainCap / 100);
+  // A bonus (off-schedule) completion keeps the current Chain instead of extending it.
+  const links = canBonus(s, d, day) ? d.chain : d.chain + 1;
+  const chain = Math.min(0.1 * links, 1 + b.chainCap / 100);
   const mom = s.buffs.some((x) => x.key === 'momentum') ? 2 : 1;
   return Math.round(eff.exp * (1 + chain) * mom * (1 + b.jobExp / 100));
 }
@@ -117,6 +119,8 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
   const job = jobById(s, duty.jobId);
   const st = dutyStatus(duty, day);
   const doable = st === 'due' || st === 'open' || st === 'overdue';
+  const bonusable = !doable && canBonus(s, duty, day);
+  const bonusToday = duty.bonusDay === day && duty.lastDoneDay === day;
   const doneToday = duty.lastDoneDay === day && st !== 'finished' || (st === 'finished' && duty.lastDoneDay === day);
   const isHoney = duty.cadence.type === 'honeydo';
   const overdue = st === 'overdue';
@@ -144,7 +148,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
 
   if (!job) return null;
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: duty.cadence.type === 'every' && (st === 'done' || st === 'rest') ? 1 : st === 'done' || st === 'finished' || st === 'rest' || st === 'skipped' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: bonusable ? 1 : duty.cadence.type === 'every' && (st === 'done' || st === 'rest') ? 1 : st === 'done' || st === 'finished' || st === 'rest' || st === 'skipped' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
       className="panel row" style={{
         padding: 12, gap: 12,
         borderColor: overdue ? 'rgba(242,163,107,.8)' : isHoney && doable ? 'rgba(240,212,142,.7)' : undefined,
@@ -156,7 +160,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         <span className="grow col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: (st === 'done' && duty.cadence.type !== 'every') || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
-            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {dueText(duty, day, st, s.settings.dayResetHour)}</>}
+            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}</>}
             {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
           </span>
         </span>
@@ -182,6 +186,17 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
           <motion.button ref={btn} whileTap={{ scale: 0.85 }} onClick={complete} aria-label={`Complete ${duty.name}`}
             style={{ width: 48, height: 48, flex: 'none', borderRadius: 10, border: '1px solid #d8b86a', background: 'linear-gradient(160deg,#2b3459,#141c33)', color: '#f3dca0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="check" size={24} stroke={2.4} />
+          </motion.button>
+        </>
+      ) : bonusable ? (
+        <>
+          <span className="col" style={{ alignItems: 'flex-end', gap: 0 }}>
+            <span className="exp" style={{ fontSize: 15 }}>+{fmt(preview)}</span>
+            <span style={{ fontSize: 10, color: 'var(--muted)' }}>BONUS</span>
+          </span>
+          <motion.button ref={btn} whileTap={{ scale: 0.85 }} onClick={complete} aria-label={`Bonus completion: ${duty.name}`}
+            style={{ width: 48, height: 48, flex: 'none', borderRadius: 10, border: '1px dashed #d8b86a', background: 'rgba(20,28,51,.6)', color: '#f3dca0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="plus" size={22} stroke={2.4} />
           </motion.button>
         </>
       ) : doneToday ? (

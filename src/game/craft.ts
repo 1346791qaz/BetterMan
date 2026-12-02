@@ -2,6 +2,7 @@ import { clampRarity, jobLevel, rng, RARITY_NAMES } from './core';
 import { CONSUMABLES, MATERIALS, TIER_LEVELS, tierForLevel, TRAITS } from './data';
 import { bonuses, fortuneUpgradeChance, generateItem, jobById } from './engine';
 import type { GameState, Group, Item, Rarity, Slot } from './types';
+import { crackChance, CRACKS_TO_SHATTER, DUR_MAX, maxDur, needsRepair } from './wear';
 
 /**
  * Crafting: each job group works a different bench.
@@ -121,4 +122,47 @@ export function brew(s: GameState, key: string): true | string {
   s.consumables[key] = (s.consumables[key] ?? 0) + 1;
   log(s, `Brewed ${CONSUMABLES[key].name}.`);
   return true;
+}
+
+// ---------- Repair ----------
+/** Anyone can repair; costs scale with the item's tier and get steeper with each repair. */
+export function repairCost(it: Item): Cost {
+  const m = bandMats(it.tier);
+  const half = Math.ceil(it.tier / 2);
+  return { materials: { [m[0]]: 1 + half, [m[3]]: 1 }, crowns: Math.round((15 + 15 * it.tier) * (1 + 0.25 * (it.repairs ?? 0))) };
+}
+
+export type RepairOutcome = { outcome: 'repaired' | 'cracked' | 'shattered'; name: string; salvage?: Record<string, number> };
+
+/** Attempt a repair. Success restores full durability; failure cracks it (max durability down a third), and the last crack shatters it. */
+export function repairItem(s: GameState, itemId: string, seed: number): RepairOutcome | string {
+  const it = s.items.find((x) => x.id === itemId);
+  if (!it) return 'Item not found.';
+  if (!needsRepair(it)) return 'Already in perfect shape.';
+  const cost = repairCost(it);
+  if (!canAfford(s, cost)) return 'Not enough materials or Crowns.';
+  pay(s, cost);
+  const r = rng(seed);
+  const failed = r.chance(crackChance(it));
+  it.repairs = (it.repairs ?? 0) + 1;
+  if (!failed) {
+    it.dur = maxDur(it);
+    log(s, `Repaired ${it.name}.`);
+    return { outcome: 'repaired', name: it.name };
+  }
+  it.cracks = (it.cracks ?? 0) + 1;
+  if (it.cracks >= CRACKS_TO_SHATTER) {
+    // Gone for good; salvage a few materials.
+    s.items = s.items.filter((x) => x.id !== it.id);
+    for (const eq of Object.values(s.equipped)) for (const [sl, id] of Object.entries(eq)) if (id === it.id) delete eq[sl as Slot];
+    const m = bandMats(it.tier);
+    const salvage = { [m[0]]: 2, [m[2]]: 1 };
+    for (const [k, n] of Object.entries(salvage)) s.materials[k] = (s.materials[k] ?? 0) + n;
+    log(s, `${it.name} shattered during repair.`);
+    return { outcome: 'shattered', name: it.name, salvage };
+  }
+  it.maxDur = Math.round(DUR_MAX * (1 - it.cracks / CRACKS_TO_SHATTER));
+  it.dur = it.maxDur;
+  log(s, `${it.name} cracked during repair (${it.cracks} of ${CRACKS_TO_SHATTER}).`);
+  return { outcome: 'cracked', name: it.name };
 }

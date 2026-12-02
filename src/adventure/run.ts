@@ -2,6 +2,7 @@ import { jobLevel, newSeed, rng, uid } from '../game/core';
 import { MATERIALS } from '../game/data';
 import { ADV_FREE, equippedItems, jobById } from '../game/engine';
 import type { Crate, GameState, Job, Rarity } from '../game/types';
+import { isBroken, runWear, wearJob } from '../game/wear';
 import { makeEnemy, makeHero, newBattle, recover, type Battle, type Unit } from './battle';
 import { ZONES, type Zone } from './data';
 
@@ -35,7 +36,10 @@ function spendToken(s: GameState) {
 
 export function heroFromJob(s: GameState, job: Job, idx: number) {
   const stats: Record<string, number> = {};
-  for (const it of equippedItems(s, job.id)) for (const [k, v] of Object.entries(it.stats)) stats[k] = (stats[k] ?? 0) + v;
+  for (const it of equippedItems(s, job.id)) {
+    if (isBroken(it)) continue; // broken gear gives nothing
+    for (const [k, v] of Object.entries(it.stats)) stats[k] = (stats[k] ?? 0) + v;
+  }
   return makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level: jobLevel(job.exp).level, stats }, idx);
 }
 
@@ -116,7 +120,7 @@ export function nextFight(run: Run) {
 }
 
 /** Bank the run's rewards. A loss or retreat keeps half the materials and Crowns. */
-export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'retreat'): { crowns: number; materials: Record<string, number>; crate?: Crate } {
+export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'retreat'): { crowns: number; materials: Record<string, number>; crate?: Crate; broke: string[] } {
   const keep = outcome === 'win' ? 1 : 0.5;
   const crowns = Math.floor(run.loot.crowns * keep);
   const materials: Record<string, number> = {};
@@ -136,9 +140,12 @@ export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'ret
     crate = { id: uid(), tier: (first ? 2 : 1) as Rarity, jobId: run.party[0].jobId!, source: `${z.name} cleared${first ? ' (first time)' : ''}`, seed: newSeed(), at: Date.now() };
     s.crates.push(crate);
   }
+  // Gear wear for everyone who fought
+  const wear = runWear(run.index + 1);
+  const broke = [...new Set(run.party.map((u) => u.jobId!))].flatMap((id) => wearJob(s, id, wear));
   const verb = outcome === 'win' ? 'Cleared' : outcome === 'lose' ? 'Fell in' : 'Retreated from';
   s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${z.name}. +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
-  return { crowns, materials, crate };
+  return { crowns, materials, crate, broke };
 }
 
 /** After loading a saved run, the party must be the same objects as the battle's units again. */

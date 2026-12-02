@@ -36,6 +36,8 @@ export interface Duty {
   lastWardDay?: string;
   skippedDays?: string[];
   prevNextDue?: string; // every-N: due date before the last completion or skip, for undo and today's count
+  bonusDay?: string; // day of the last bonus (off-schedule) completion
+  prevLastDoneDay?: string; // lastDoneDay before that bonus, for undo
   weekKey?: string;
   weekCount?: number;
 }
@@ -53,6 +55,10 @@ export interface Item {
   stats: Record<string, number>;
   traits: TraitRoll[];
   obtainedAt: number;
+  dur?: number; // durability; missing = full
+  maxDur?: number; // shrinks with each crack; missing = DUR_MAX
+  cracks?: number;
+  repairs?: number; // repair attempts so far (raises crack odds)
 }
 
 export interface Crate {
@@ -119,7 +125,7 @@ export interface GameState {
   };
   jobs: Job[];
   duties: Duty[];
-  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number }[];
+  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number; bonus?: boolean }[];
   items: Item[];
   equipped: Record<string, Partial<Record<Slot, string>>>; // jobId -> slot -> itemId
   crates: Crate[];

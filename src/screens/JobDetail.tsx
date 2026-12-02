@@ -9,6 +9,7 @@ import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Bar, GhostButton, GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
+import { DUR_MAX, durOf, isBroken, isWorn, maxDur } from '../game/wear';
 
 export function JobDetail({ id }: { id: string }) {
   const s = useGame()!;
@@ -26,7 +27,8 @@ export function JobDetail({ id }: { id: string }) {
   const duties = s.duties.filter((d) => d.jobId === job.id && !d.archived);
   const g = GROUPS[job.group];
   const totals: Record<string, number> = {};
-  for (const it of items) for (const [k, v] of Object.entries(it.stats)) totals[k] = (totals[k] ?? 0) + v;
+  for (const it of items) if (!isBroken(it)) for (const [k, v] of Object.entries(it.stats)) totals[k] = (totals[k] ?? 0) + v;
+  const needFix = items.filter((it) => isBroken(it) || isWorn(it));
   const nextTier = TIER_LEVELS.find((l) => l > lv.level);
 
   return (
@@ -45,6 +47,13 @@ export function JobDetail({ id }: { id: string }) {
         {[g.primaryA, g.primaryB, 'Haste', 'Fortune'].map((k) => <span key={k}>{k} <b>{totals[k] ?? 0}</b></span>)}
       </div>
 
+      {needFix.length > 0 && (
+        <button className="panel row" onClick={() => nav.push({ name: 'workbench' })} style={{ textAlign: 'left', borderColor: 'rgba(242,107,107,.7)', padding: 12 }}>
+          <Icon name="hammer" color="#f2a36b" />
+          <span className="grow small">{needFix.filter(isBroken).length ? `${needFix.filter(isBroken).length} broken piece${needFix.filter(isBroken).length > 1 ? 's give' : ' gives'} nothing until repaired.` : `${needFix.length} piece${needFix.length > 1 ? 's are' : ' is'} badly worn.`} Repair at the Workbench.</span>
+        </button>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
         {SLOTS.map((sd) => {
           const it = s.items.find((x) => x.id === eq[sd.slot]);
@@ -57,7 +66,7 @@ export function JobDetail({ id }: { id: string }) {
                 background: locked ? 'rgba(10,24,60,.5)' : 'linear-gradient(180deg,rgba(80,120,200,.5),rgba(20,40,96,.85))', color: locked ? '#9fb8e0' : '#e6efff' }}>
               {locked ? <Icon name="lock" size={16} /> : null}
               {sd.label}
-              <span style={{ fontSize: 9, fontWeight: 500, color: '#b9cdf0' }}>{locked ? `Lv ${sd.unlock}` : it ? `iLv ${it.ilvl}` : 'empty'}</span>
+              <span style={{ fontSize: 9, fontWeight: 500, color: it && isBroken(it) ? '#f26b6b' : it && isWorn(it) ? '#f2a36b' : '#b9cdf0' }}>{locked ? `Lv ${sd.unlock}` : it ? (isBroken(it) ? 'BROKEN' : isWorn(it) ? 'worn' : `iLv ${it.ilvl}`) : 'empty'}</span>
               {hasUpgrade && <span className="badge" style={{ minWidth: 14, height: 14, padding: 0, top: -4, right: -4, background: '#ffe27a', borderColor: '#fff' }} />}
             </button>
           );
@@ -127,6 +136,26 @@ function SlotSheet({ job, slot, onClose }: { job: Job; slot: Slot; onClose: () =
   );
 }
 
+/** Durability bar with cracks; broken gear is called out because it gives nothing. */
+export function Durability({ item }: { item: Item }) {
+  const d = durOf(item);
+  const max = maxDur(item);
+  const broken = isBroken(item);
+  const worn = isWorn(item);
+  const color = broken ? '#f26b6b' : worn ? '#f2a36b' : '#86d69c';
+  return (
+    <div className="col" style={{ gap: 3 }}>
+      <div className="spread small">
+        <span style={{ color: broken ? color : '#cfe3ff' }}>{broken ? 'Broken: no stats or bonuses until repaired' : worn ? 'Worn: repair soon' : 'Durability'}</span>
+        <span style={{ color }}>{d} / {max}{item.cracks ? ` · ${item.cracks} crack${item.cracks > 1 ? 's' : ''}` : ''}</span>
+      </div>
+      <div style={{ height: 5, borderRadius: 3, background: 'rgba(255,255,255,.1)', overflow: 'hidden', width: `${(max / DUR_MAX) * 100}%` }}>
+        <div style={{ width: `${(d / max) * 100}%`, height: '100%', background: color }} />
+      </div>
+    </div>
+  );
+}
+
 export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: Job; compare?: Item; equipped?: boolean }) {
   const c = RARITY_COLORS[item.rarity];
   const label = SLOTS.find((x) => x.slot === item.slot)!.label;
@@ -142,6 +171,7 @@ export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: J
         </div>
       </div>
       <span className="small" style={{ color: '#9be3a8' }}>{job?.name ?? ''} Lv {TIER_LEVELS[item.tier - 1]}+</span>
+      <Durability item={item} />
       {Object.entries(item.stats).map(([k, v]) => {
         const d = compare ? v - (compare.stats[k] ?? 0) : 0;
         return (

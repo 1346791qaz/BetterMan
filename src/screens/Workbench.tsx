@@ -2,7 +2,8 @@ import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { fmt, jobLevel, newSeed, RARITY_COLORS, RARITY_NAMES } from '../game/core';
-import { ARMOR_SLOTS, ARMS_SLOTS, BREWS, canAfford, craftGear, gearCost, groupTopLevel, maxCraftTier, upgradeCost, upgradeItem, brew, type Cost } from '../game/craft';
+import { ARMOR_SLOTS, ARMS_SLOTS, BREWS, canAfford, craftGear, gearCost, groupTopLevel, maxCraftTier, repairCost, repairItem, upgradeCost, upgradeItem, brew, type Cost, type RepairOutcome } from '../game/craft';
+import { crackChance, CRACKS_TO_SHATTER, durOf, isBroken, needsRepair } from '../game/wear';
 import { CONSUMABLES, GROUPS, materialOf, SLOTS, TIER_LEVELS, themeOf, traitDef } from '../game/data';
 import { jobById } from '../game/engine';
 import type { Group, Item, Rarity, Slot } from '../game/types';
@@ -12,12 +13,13 @@ import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
 
-type Bench = 'armor' | 'arms' | 'brew' | 'upgrade';
+type Bench = 'armor' | 'arms' | 'brew' | 'upgrade' | 'repair';
 const BENCH: Record<Bench, { label: string; group: Group; blurb: string }> = {
   armor: { label: 'Armor', group: 'hearth', blurb: 'Hearth jobs forge head, body, hands, legs, feet and shields.' },
   arms: { label: 'Arms', group: 'craft', blurb: 'Craft jobs make weapons and jewelry.' },
   brew: { label: 'Brew', group: 'upkeep', blurb: 'Upkeep jobs brew consumables.' },
   upgrade: { label: 'Upgrade', group: 'craft', blurb: 'Craft jobs raise gear one rarity step. Pick one bonus to keep; the rest are rerolled.' },
+  repair: { label: 'Repair', group: 'hearth', blurb: 'Gear wears with every duty and adventure. Any job can repair, but each repair risks a crack, and the third crack shatters the piece.' },
 };
 
 function CostList({ cost }: { cost: Cost }) {
@@ -49,6 +51,8 @@ export function Workbench() {
   const [msg, setMsg] = useState('');
   const [upItem, setUpItem] = useState<string | null>(null);
   const [keep, setKeep] = useState(0);
+  const [fixItem, setFixItem] = useState<string | null>(null);
+  const [fixed, setFixed] = useState<RepairOutcome | null>(null);
 
   const group = BENCH[bench].group;
   const top = groupTopLevel(s, group);
@@ -71,17 +75,34 @@ export function Workbench() {
 
   const upgradable = s.items.filter((i) => i.rarity < 4 && i.tier <= maxCraftTier(s, 'craft')).sort((a, b) => b.ilvl - a.ilvl || b.rarity - a.rarity);
   const sel = upItem ? s.items.find((i) => i.id === upItem) : undefined;
+  const equippedIds = new Set(Object.values(s.equipped).flatMap((e) => Object.values(e)));
+  const repairable = s.items.filter(needsRepair).sort((a, b) =>
+    Number(equippedIds.has(b.id)) - Number(equippedIds.has(a.id)) || durOf(a) / (a.maxDur ?? 150) - durOf(b) / (b.maxDur ?? 150));
+  const fixSel = fixItem ? s.items.find((i) => i.id === fixItem) : undefined;
+  const repairCount = s.items.filter((i) => equippedIds.has(i.id) && (isBroken(i) || durOf(i) <= (i.maxDur ?? 150) * 0.2)).length;
 
   return (
     <Screen title="Workbench" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
       <div className="seg">
-        {(Object.keys(BENCH) as Bench[]).map((b) => <button key={b} className={bench === b ? 'on' : ''} onClick={() => switchBench(b)}>{BENCH[b].label}</button>)}
+        {(Object.keys(BENCH) as Bench[]).map((b) => <button key={b} className={bench === b ? 'on' : ''} style={{ position: 'relative' }} onClick={() => switchBench(b)}>
+            {BENCH[b].label}
+            {b === 'repair' && repairCount > 0 && <span className="badge" aria-label={`${repairCount} need repair`} style={{ top: -6, right: -4, background: '#f26b6b' }}>{repairCount}</span>}
+          </button>)}
       </div>
       <span className="small" style={{ color: '#cfe3ff' }}>
-        {BENCH[bench].blurb} {top ? `Best ${GROUPS[group].name} job: Lv ${top}.` : ''}
+        {BENCH[bench].blurb} {top && bench !== 'repair' ? `Best ${GROUPS[group].name} job: Lv ${top}.` : ''}
       </span>
 
-      {!top ? (
+      {bench === 'repair' ? (
+        <>
+          {!repairable.length && <div className="empty">Everything is in perfect shape.</div>}
+          {repairable.map((it) => (
+            <button key={it.id} style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left' }} onClick={() => { fx.tap(); setFixItem(it.id); setMsg(''); }}>
+              <ItemCard item={it} job={jobById(s, it.jobId)} equipped={equippedIds.has(it.id)} />
+            </button>
+          ))}
+        </>
+      ) : !top ? (
         <div className="empty">You need a {GROUPS[group].name} job to use this bench. Add one from the Hero screen.</div>
       ) : bench === 'armor' || bench === 'arms' ? (
         <>
@@ -192,6 +213,38 @@ export function Workbench() {
               setUpItem(null);
               reveal(r);
             }}>Upgrade</GoldButton>
+          </Sheet>
+        )}
+        {fixSel && (
+          <Sheet title="Repair" onClose={() => setFixItem(null)}>
+            <ItemCard item={fixSel} job={jobById(s, fixSel.jobId)} />
+            <CostList cost={repairCost(fixSel)} />
+            <div className="panel col" style={{ gap: 4, borderColor: 'rgba(242,163,107,.6)' }}>
+              <span className="small" style={{ color: '#f2a36b' }}>{Math.round(crackChance(fixSel) * 100)}% chance to crack</span>
+              <span className="small muted">
+                {(fixSel.cracks ?? 0) + 1 >= CRACKS_TO_SHATTER
+                  ? 'This piece has two cracks already. A crack now shatters it for good (you salvage a few materials).'
+                  : `A crack still repairs it, but its max durability drops by a third (crack ${(fixSel.cracks ?? 0) + 1} of ${CRACKS_TO_SHATTER}). Odds worsen with every repair.`}
+              </span>
+            </div>
+            <GoldButton disabled={!canAfford(s, repairCost(fixSel))} onClick={() => {
+              const r = act((g) => repairItem(g, fixSel.id, newSeed()));
+              if (typeof r === 'string') { fx.error(); setMsg(r); return; }
+              saveNow();
+              if (r.outcome === 'repaired') fx.reveal(1); else fx.error();
+              setFixItem(null);
+              setFixed(r);
+            }}>Repair</GoldButton>
+          </Sheet>
+        )}
+        {fixed && (
+          <Sheet title={fixed.outcome === 'repaired' ? 'Good as new' : fixed.outcome === 'cracked' ? 'Cracked!' : 'Shattered!'} onClose={() => setFixed(null)}>
+            <span>
+              {fixed.outcome === 'repaired' ? `${fixed.name} is back to full durability.`
+                : fixed.outcome === 'cracked' ? `${fixed.name} is repaired, but cracked. Its max durability is lower now.`
+                : `${fixed.name} shattered. You salvaged ${Object.entries(fixed.salvage ?? {}).map(([k, n]) => `${n} ${materialOf(k)?.name}`).join(' and ')}.`}
+            </span>
+            <GoldButton onClick={() => setFixed(null)}>OK</GoldButton>
           </Sheet>
         )}
         {made && (
