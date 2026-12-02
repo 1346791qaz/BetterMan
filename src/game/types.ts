@@ -35,6 +35,7 @@ export interface Duty {
   lastDoneDay?: string;
   lastWardDay?: string;
   skippedDays?: string[];
+  prevNextDue?: string; // every-N: due date before the last completion or skip, for undo and today's count
   weekKey?: string;
   weekCount?: number;
 }

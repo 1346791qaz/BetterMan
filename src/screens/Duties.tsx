@@ -38,8 +38,9 @@ function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
   }
   if (c.type === 'every') {
     if (st === 'skipped') return 'Skipped, Chain held';
-    if (st === 'done') return `Done · next due by ${dueByDate(c.nextDue, reset)}`;
-    if (st === 'rest') return `Next due by ${dueByDate(c.nextDue, reset)}`;
+    if (st === 'done') return `Done ✓ · Due by ${dueByDate(c.nextDue, reset)}`;
+    if (st === 'rest') return `Due by ${dueByDate(c.nextDue, reset)} · done this cycle`;
+    if (st === 'overdue') return `${daysBetween(c.nextDue, day)} day${daysBetween(c.nextDue, day) === 1 ? '' : 's'} overdue · was due ${dueByDate(c.nextDue, reset)}`;
     return everyDueText(c.nextDue, day, reset);
   }
   if (st === 'rest') return 'Rest day';
@@ -62,9 +63,11 @@ export function Duties({ honey }: { honey?: boolean }) {
     const st = (d: Duty) => dutyStatus(d, day);
     groups.push({ label: 'Due today', items: reg.filter((d) => st(d) === 'overdue' || st(d) === 'due') });
     groups.push({ label: 'Open', items: reg.filter((d) => st(d) === 'open').sort((a, b) => (a.cadence.type === 'every' ? a.cadence.nextDue : 'z').localeCompare(b.cadence.type === 'every' ? b.cadence.nextDue : 'z')) });
-    groups.push({ label: 'Done', items: reg.filter((d) => st(d) === 'done') });
+    const upcoming = (d: Duty) => d.cadence.type === 'every' && (st(d) === 'rest' || st(d) === 'done');
+    groups.push({ label: 'Done', items: reg.filter((d) => st(d) === 'done' && !upcoming(d)) });
+    groups.push({ label: 'Upcoming', items: reg.filter(upcoming).sort((a, b) => (a.cadence as { nextDue: string }).nextDue.localeCompare((b.cadence as { nextDue: string }).nextDue)) });
     groups.push({ label: 'Skipped today', items: reg.filter((d) => st(d) === 'skipped') });
-    groups.push({ label: 'Resting today', items: reg.filter((d) => st(d) === 'rest') });
+    groups.push({ label: 'Resting today', items: reg.filter((d) => st(d) === 'rest' && !upcoming(d)) });
   } else {
     const hd = list.filter((d) => d.cadence.type === 'honeydo');
     const due = (d: Duty) => (d.cadence.type === 'honeydo' ? d.cadence.due : '');
@@ -141,7 +144,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
 
   if (!job) return null;
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: st === 'done' || st === 'finished' || st === 'rest' || st === 'skipped' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: duty.cadence.type === 'every' && (st === 'done' || st === 'rest') ? 1 : st === 'done' || st === 'finished' || st === 'rest' || st === 'skipped' ? 0.6 : 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
       className="panel row" style={{
         padding: 12, gap: 12,
         borderColor: overdue ? 'rgba(242,163,107,.8)' : isHoney && doable ? 'rgba(240,212,142,.7)' : undefined,
@@ -151,7 +154,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
       <button onClick={() => nav.push({ name: 'dutyForm', id: duty.id })} aria-label={`Edit ${duty.name}`} style={{ border: 0, background: 'transparent', padding: 0, display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }}>
         <JobBadge job={job} size={36} />
         <span className="grow col" style={{ gap: 3 }}>
-          <span style={{ fontWeight: 600, fontSize: 15, textDecoration: st === 'done' || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
+          <span style={{ fontWeight: 600, fontSize: 15, textDecoration: (st === 'done' && duty.cadence.type !== 'every') || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
             {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {dueText(duty, day, st, s.settings.dayResetHour)}</>}
             {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
@@ -183,7 +186,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         </>
       ) : doneToday ? (
         <button className="icon-btn" onClick={undo} aria-label={`Undo ${duty.name}`}><Icon name="undo" color="#9fb8e0" /></button>
-      ) : st === 'done' || st === 'finished' ? (
+      ) : st === 'done' || st === 'finished' || (st === 'rest' && duty.cadence.type === 'every') ? (
         <Icon name="check" color="#86d69c" stroke={2.4} />
       ) : null}
     </motion.div>

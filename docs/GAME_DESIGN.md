@@ -573,7 +573,6 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - A "Who's playing?" picker lists every hero on the phone (max 8), with portrait, name, level and a lock if PIN-protected.
 - Optional 4 to 6 digit PIN per hero, hashed with PBKDF2. It is a gate, not encryption: saves stay readable on the device.
 - A PIN-protected hero locks again after 5 minutes in the background.
-- With a single hero and no PIN, the picker is skipped.
 - Each hero has its own save, settings, reminders and backups. Reminders from every hero are scheduled; with more than one hero, each notification is titled with the hero's name.
 - Existing single-hero saves migrate automatically into the first profile.
 
@@ -585,5 +584,8 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - No cap on Boons.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
 - Multiple local profiles with optional PIN (no accounts, no encryption).
-- Every-N duties use N-day windows; all duties show their exact deadline (day reset time).
+- Every-N duties: shown as "Due by <date>". Completed on time or early: next due = old due date + N. Completed late: next due = completion date + N. A missed due date costs the Chain once (Ward rules apply); the duty stays overdue until done. One completion per cycle.
+- Home counter counts only what is due today or overdue (dailies scheduled today, every-N and Honey-Dos due today or past). Weekly duties and early completions don't count.
+- The app always opens at the hero picker.
+- Android over-the-air updates: web code is published to GitHub Pages with bundle.json; the app downloads newer versions into private storage and switches its WebView to them. A version is made permanent only after it boots; a version that fails to boot is dropped and never retried. Before anyone signs in, the app checks for updates and installs them (offline: lets you in). Changes to the Android shell (android/ or capacitor.config.json) raise the minimum native build and require a new APK, which the app links to.
 - Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Delivered by the native Android app (Capacitor + local notifications): the next 7 days of reminders are re-planned after every change, each listing what will still be due at its moment.

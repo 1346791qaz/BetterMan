@@ -176,9 +176,9 @@ describe('skipping', () => {
   it('every-N skip moves the next due date', async () => {
     const { skipDuty } = await import('./engine');
     const s = game();
-    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-01' }, effort: 'standard' }, at('2026-12-01'));
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-03' }, effort: 'standard' }, at('2026-12-01'));
     skipDuty(s, d.id, at('2026-12-01'));
-    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-04');
+    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-06');
     processDays(s, at('2026-12-03'));
     expect(s.awayReport).toBeUndefined();
   });
@@ -208,15 +208,16 @@ describe('every-N windows', () => {
     expect(completeDuty(s, d.id, at('2026-12-06'))!.chain).toBe(2);
   });
 
-  it('a missed window breaks the chain once and opens a new window', () => {
+  it('a missed due date breaks the chain once and stays overdue until done', () => {
     const s = game();
     const d = mk(s);
     s.duties[0].chain = 5;
     s.hero.wards = 0;
-    processDays(s, at('2026-12-05'));
+    processDays(s, at('2026-12-08'));
     expect(s.duties[0].chain).toBe(0);
-    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-06');
-    expect(dutyStatus(s.duties[0], '2026-12-05')).toBe('open');
+    expect(s.awayReport?.broken).toEqual(['Sheets']);
+    expect(dutyStatus(s.duties[0], '2026-12-08')).toBe('overdue');
+    expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-03');
     expect(d.id).toBeTruthy();
   });
 });
@@ -250,5 +251,60 @@ describe('every-N wording', () => {
     expect(dueByDate(c().nextDue, 4)).toBe('Sat, Jan 30');
     expect(canComplete(s.duties[0], '2026-12-15')).toBe(false); // one completion per cycle
     expect(canComplete(s.duties[0], '2026-12-31')).toBe(true);
+  });
+});
+
+describe("user's 30-day example", () => {
+  const mk30 = (s: ReturnType<typeof game>) =>
+    addDuty(s, { jobId: s.jobs[1].id, name: 'Ellie Date', cadence: { type: 'every', n: 30, nextDue: addDays('2026-12-01', 29) }, effort: 'heavy' }, at('2026-12-01'));
+  const due = (s: ReturnType<typeof game>) => (s.duties[0].cadence as { nextDue: string }).nextDue;
+
+  it('repairs a duty created by the old version (first due = creation day)', async () => {
+    const { dueByDate } = await import('./core');
+    const s = game();
+    addDuty(s, { jobId: s.jobs[1].id, name: 'Ellie Date', cadence: { type: 'every', n: 30, nextDue: '2026-12-01' }, effort: 'heavy' }, at('2026-12-01'));
+    s.lastProcessedDay = '2026-11-30';
+    processDays(s, at('2026-12-01'));
+    expect(dueByDate(due(s), 4)).toBe('Thu, Dec 31');
+  });
+
+  it('on time: next due = old due date + 30', async () => {
+    const { dueByDate } = await import('./core');
+    const s = game();
+    const d = mk30(s);
+    completeDuty(s, d.id, at('2026-12-02'));
+    expect(dueByDate(due(s), 4)).toBe('Sat, Jan 30');
+  });
+
+  it('late: next due = completion date + 30', async () => {
+    const { dueByDate } = await import('./core');
+    const s = game();
+    const d = mk30(s);
+    completeDuty(s, d.id, at('2027-01-05'));
+    expect(dueByDate(due(s), 4)).toBe('Thu, Feb 4');
+  });
+
+  it('undo restores the previous due date', () => {
+    const s = game();
+    const d = mk30(s);
+    completeDuty(s, d.id, at('2027-01-05'));
+    undoCompletion(s, d.id, at('2027-01-05'));
+    expect(due(s)).toBe('2026-12-30');
+  });
+});
+
+describe('home counter', () => {
+  it('counts only what is due today or overdue', () => {
+    const s = game();
+    const daily = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    addDuty(s, { jobId: s.jobs[0].id, name: 'Mow', cadence: { type: 'weekly', perWeek: 1 }, effort: 'heavy' }, at('2026-12-01'));
+    const early = addDuty(s, { jobId: s.jobs[0].id, name: 'Filters', cadence: { type: 'every', n: 30, nextDue: '2026-12-30' }, effort: 'standard' }, at('2026-12-01'));
+    addDuty(s, { jobId: s.jobs[0].id, name: 'Bins', cadence: { type: 'every', n: 3, nextDue: '2026-12-01' }, effort: 'standard' }, at('2026-11-29'));
+    addDuty(s, { jobId: s.jobs[4].id, name: 'Door', cadence: { type: 'honeydo', due: '2026-12-01' }, effort: 'standard' }, at('2026-12-01'));
+    addDuty(s, { jobId: s.jobs[4].id, name: 'Shelf', cadence: { type: 'honeydo', due: '2026-12-09' }, effort: 'standard' }, at('2026-12-01'));
+    expect(todayProgress(s, '2026-12-01')).toEqual({ total: 3, done: 0 }); // Floss, Bins, Door
+    completeDuty(s, daily.id, at('2026-12-01'));
+    completeDuty(s, early.id, at('2026-12-01')); // early: not counted
+    expect(todayProgress(s, '2026-12-01')).toEqual({ total: 3, done: 1 });
   });
 });

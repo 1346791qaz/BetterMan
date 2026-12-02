@@ -22,11 +22,13 @@ import { Title } from './screens/Title';
 import { replanReminders, useGame, useLoaded, useProfiles } from './store';
 import { ensureNotificationPermission, isNative } from './native';
 import { ProfilePicker } from './screens/ProfilePicker';
+import { UpdateGate } from './screens/UpdateGate';
 
 export default function App() {
   const game = useGame();
   const [started, setStarted] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [gatePassed, setGatePassed] = useState(!isNative);
   const { profiles, currentId } = useProfiles();
   const loaded = useLoaded();
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
@@ -101,6 +103,7 @@ export default function App() {
 
   let content;
   if (!started) content = <Title onStart={() => setStarted(true)} />;
+  else if (!gatePassed) content = <UpdateGate onPass={() => setGatePassed(true)} />;
   else if (!game && loaded && (profiles.length === 0 || creating))
     content = <Onboarding onCancel={profiles.length ? () => setCreating(false) : undefined} />;
   else if (!game) content = <ProfilePicker onNew={() => setCreating(true)} />;
@@ -112,7 +115,7 @@ export default function App() {
       <div id="app-shell">
         <div className="stars" />
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={!started ? 'title' : !game ? (creating || !profiles.length ? 'onboard' : 'picker') : `${currentId}-${stack.length}-${route.name}`}
+          <motion.div key={!started ? 'title' : !gatePassed ? 'gate' : !game ? (creating || !profiles.length ? 'onboard' : 'picker') : `${currentId}-${stack.length}-${route.name}`}
             style={{ position: 'absolute', inset: 0 }}
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, filter: 'brightness(1.6)' }}
             animate={{ opacity: 1, y: 0, filter: 'brightness(1)' }}

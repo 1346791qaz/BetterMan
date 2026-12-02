@@ -15,10 +15,11 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      VERSION: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/version-env.sh
 
       - name: Check signing key
         id: key
@@ -40,8 +41,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-        env:
-          VITE_APP_VERSION: v${{ env.VERSION }}
       - run: npx cap sync android
 
       - uses: actions/setup-java@v4
@@ -53,7 +52,7 @@ jobs:
       - name: Build signed APK
         working-directory: android
         env:
-          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_CODE: ${{ env.BUILD }}
           APP_VERSION_NAME: ${{ env.VERSION }}
           ANDROID_KEYSTORE_PATH: ${{ steps.key.outputs.has_key == 'true' && format('{0}/betterman.keystore', runner.temp) || '' }}
           ANDROID_KEYSTORE_PASSWORD: betterman-store
@@ -68,6 +67,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "BetterMan-v$VERSION.apk" --clobber
+            exit 0
+          fi
           gh release create "v$VERSION" "BetterMan-v$VERSION.apk" \
             --title "BetterMan v$VERSION" \
             --notes "$(git log -1 --pretty=%s)
