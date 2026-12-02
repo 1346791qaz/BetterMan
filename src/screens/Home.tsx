@@ -4,7 +4,8 @@ import { CONSUMABLES } from '../game/data';
 import { heroLevel } from '../game/core';
 import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
 import { useNav } from '../nav';
-import { act, signOut, useGame, useProfiles } from '../store';
+import { act, loadRun, signOut, useGame, useProfiles } from '../store';
+import { useEffect, useState } from 'react';
 import { RELEASES_URL } from '../native';
 import { tokensLeft } from '../adventure/run';
 import { applyUpdate, useUpdate } from '../updater';
@@ -26,6 +27,8 @@ export function Home() {
   const lastLine = s.journal[0];
   const report = s.awayReport;
   const update = useUpdate();
+  const [runWaiting, setRunWaiting] = useState(false);
+  useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
 
   const tiles = [
     { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
@@ -73,6 +76,12 @@ export function Home() {
           </div>
         </div>
 
+        {runWaiting && (
+          <button className="glass row" onClick={() => nav.push({ name: 'adventure' })} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
+            <Icon name="sword" color="#f0d48e" />
+            <span className="grow" style={{ fontSize: 14 }}>Adventure in progress. Tap to jump back in.</span>
+          </button>
+        )}
         {update.kind === 'ready' && (
           <button className="glass row" onClick={() => { fx.milestone(); applyUpdate(); }} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
             <Icon name="sparkle" color="#f0d48e" />

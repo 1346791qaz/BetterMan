@@ -6,6 +6,7 @@ import { materialOf } from '../game/data';
 import { autoChoice, enemyAct, heroAct, nextTurn, unit, usable, type BattleEvent, type Unit } from './battle';
 import { CREATURES } from './data';
 import { fightLoot, isBossFight, nextFight, zoneOf, type Loot, type Run } from './run';
+import { saveRun } from '../store';
 import { EffectSprite, fxFrames, HeroSprite, MonsterSprite, heroFrames, type HeroAnim } from './Sprites';
 
 type Phase = 'intro' | 'busy' | 'input' | 'target' | 'won' | 'lost' | 'cleared';
@@ -40,14 +41,17 @@ function BattleSky({ zone }: { zone: ReturnType<typeof zoneOf> }) {
 export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (outcome: 'win' | 'lose' | 'retreat') => void; backSignal: number }) {
   const [, setTick] = useState(0);
   const rerender = () => setTick((t) => t + 1);
-  const [phase, setPhase] = useState<Phase>('intro');
-  const [active, setActive] = useState<string | null>(null);
+  // Resuming a saved run: restore where it stood.
+  const [phase, setPhase] = useState<Phase>(() =>
+    run.battle.outcome === 'win' ? (isBossFight(run) ? 'cleared' : 'won') : run.battle.outcome === 'lose' ? 'lost' : run.pendingActor ? 'input' : 'intro');
+  const [active, setActive] = useState<string | null>(run.pendingActor ?? null);
   const [pending, setPending] = useState<string | null>(null); // ability waiting for a target
   const [banner, setBanner] = useState<string>('');
   const [anim, setAnim] = useState<Record<string, { a: HeroAnim; f: number; dx: number; flash?: boolean; dim?: boolean }>>({});
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [shows, setShows] = useState<FxShow[]>([]);
-  const [lastLoot, setLastLoot] = useState<Loot | null>(null);
+  const [lastLoot, setLastLoot] = useState<Loot | null>(run.battle.outcome === 'win' ? run.lastLoot ?? null : null);
+  const persist = () => saveRun(run);
   const [confirmRetreat, setConfirmRetreat] = useState(false);
   const speedRef = useRef(1);
   const [speed, setSpeedState] = useState(1);
@@ -162,6 +166,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
         setActive(null);
         await T(180);
         await play(enemyAct(b, uid));
+        persist();
         continue;
       }
       setActive(uid);
@@ -169,8 +174,11 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
         await T(150);
         const c = autoChoice(b, uid);
         await play(heroAct(b, uid, c.abilityId, c.target));
+        persist();
         continue;
       }
+      run.pendingActor = uid;
+      persist();
       setPhase('input');
       return; // wait for the player
     }
@@ -179,6 +187,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
     rerender();
     if (b.outcome === 'win') {
       const got = fightLoot(run);
+      persist();
       setLastLoot(got);
       fx.victory();
       setPhase(isBossFight(run) ? 'cleared' : 'won');
@@ -196,6 +205,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
     setLastLoot(null);
     setAnim({});
     if (nextFight(run)) {
+      persist();
       setPhase('intro');
       rerender();
     } else onEnd('win');
@@ -204,7 +214,8 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
   // Each fight opens with a short intro, then the loop starts.
   useEffect(() => {
     if (phase !== 'intro') return;
-    setBanner(isBossFight(run) ? `${zone.name}: the boss appears!` : `Encounter ${run.index + 1} of ${zone.encounters.length}`);
+    const fresh = b.round === 0;
+    setBanner(!fresh ? 'Back in the fight!' : isBossFight(run) ? `${zone.name}: the boss appears!` : `Encounter ${run.index + 1} of ${zone.encounters.length}`);
     const t = setTimeout(() => { setBanner(''); loop(); }, 1100);
     return () => clearTimeout(t);
   }, [phase, run.index]);
@@ -221,7 +232,9 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       return;
     }
     setPhase('busy');
+    run.pendingActor = undefined;
     await play(heroAct(b, active, abilityId));
+    persist();
     loop();
   };
 
@@ -230,7 +243,9 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
     const id = pending;
     setPending(null);
     setPhase('busy');
+    run.pendingActor = undefined;
     await play(heroAct(b, active, id, uid));
+    persist();
     loop();
   };
 
@@ -240,8 +255,10 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       setPending(null);
       (async () => {
         setPhase('busy');
+        run.pendingActor = undefined;
         const c = autoChoice(b, active);
         await play(heroAct(b, active, c.abilityId, c.target));
+        persist();
         loop();
       })();
     }

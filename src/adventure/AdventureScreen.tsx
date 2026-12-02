@@ -5,12 +5,12 @@ import { fmt, jobLevel } from '../game/core';
 import { GROUPS, materialOf } from '../game/data';
 import { ADV_FREE } from '../game/engine';
 import { setBackGuard, useNav } from '../nav';
-import { act, useGame } from '../store';
+import { act, loadRun, saveRun, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
 import { BattleScreen } from './BattleScreen';
 import { ZONES, outfitFor } from './data';
-import { defaultParty, finishRun, startRun, tokensLeft, type Run } from './run';
+import { defaultParty, finishRun, rebind, startRun, tokensLeft, type Run } from './run';
 import { HeroSprite } from './Sprites';
 
 export function AdventureScreen() {
@@ -30,10 +30,9 @@ export function AdventureScreen() {
   const tokens = tokensLeft(s);
   const free = s.daily.freeAdv ?? ADV_FREE;
 
-  // Leaving mid-run (back button) counts as a retreat.
-  useEffect(() => () => {
-    const r = runRef.current;
-    if (r) act((g) => finishRun(g, r, 'retreat'));
+  // A run in progress (app closed, locked, or switched away) picks up where it left off.
+  useEffect(() => {
+    loadRun<Run>().then((saved) => { if (saved && !runRef.current) setRun(rebind(saved)); });
   }, []);
 
   const begin = (zoneKey: string) => {
@@ -41,6 +40,7 @@ export function AdventureScreen() {
     const r = act((g) => startRun(g, zoneKey, party));
     if (!r) { fx.error(); return; }
     fx.milestone();
+    saveRun(r);
     setRun(r);
   };
 
@@ -49,6 +49,7 @@ export function AdventureScreen() {
     if (!r) return;
     runRef.current = null;
     const res = act((g) => finishRun(g, r, outcome));
+    saveRun(null);
     setRun(null);
     setSummary({ outcome, crowns: res.crowns, materials: res.materials, crate: !!res.crate });
     if (outcome === 'win') fx.levelUp();

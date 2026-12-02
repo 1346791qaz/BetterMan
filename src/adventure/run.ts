@@ -14,6 +14,9 @@ export interface Run {
   level: number; // enemy level
   loot: Loot;
   seed: number;
+  pendingActor?: string; // a hero whose turn is waiting for the player (kept across app restarts)
+  lootIndex?: number; // fight whose loot was already rolled
+  lastLoot?: Loot;
 }
 
 export const zoneOf = (key: string) => ZONES.find((z) => z.key === key)!;
@@ -78,6 +81,7 @@ export const isBossFight = (run: Run) => run.index === zoneOf(run.zone).encounte
 
 /** After a won fight: roll loot for it. Returns what dropped, for the victory banner. */
 export function fightLoot(run: Run): Loot {
+  if (run.lootIndex === run.index && run.lastLoot) return run.lastLoot; // already rolled (e.g. resumed)
   const z = zoneOf(run.zone);
   const r = rng((run.seed ^ (run.index * 104729)) >>> 0);
   const got: Loot = { crowns: 0, materials: {} };
@@ -96,6 +100,8 @@ export function fightLoot(run: Run): Loot {
   }
   run.loot.crowns += got.crowns;
   for (const [k, n] of Object.entries(got.materials)) run.loot.materials[k] = (run.loot.materials[k] ?? 0) + n;
+  run.lootIndex = run.index;
+  run.lastLoot = got;
   return got;
 }
 
@@ -133,4 +139,10 @@ export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'ret
   const verb = outcome === 'win' ? 'Cleared' : outcome === 'lose' ? 'Fell in' : 'Retreated from';
   s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${z.name}. +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
   return { crowns, materials, crate };
+}
+
+/** After loading a saved run, the party must be the same objects as the battle's units again. */
+export function rebind(run: Run): Run {
+  run.party = run.party.map((p) => run.battle.units.find((u) => u.uid === p.uid) ?? p);
+  return run;
 }
