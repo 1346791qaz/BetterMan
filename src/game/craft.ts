@@ -1,0 +1,124 @@
+import { clampRarity, jobLevel, rng, RARITY_NAMES } from './core';
+import { CONSUMABLES, MATERIALS, TIER_LEVELS, tierForLevel, TRAITS } from './data';
+import { bonuses, fortuneUpgradeChance, generateItem, jobById } from './engine';
+import type { GameState, Group, Item, Rarity, Slot } from './types';
+
+/**
+ * Crafting: each job group works a different bench.
+ *  - Hearth: armor (head, body, hands, legs, feet, off-hand)
+ *  - Craft:  weapons and jewelry (main, ears, neck, wrist, rings), plus upgrading gear
+ *  - Upkeep: brewing consumables
+ * Recipe tiers are gated by the group's best job level. Crafting never grants job EXP.
+ */
+export const ARMOR_SLOTS: Slot[] = ['head', 'body', 'hands', 'legs', 'feet', 'off'];
+export const ARMS_SLOTS: Slot[] = ['main', 'ears', 'neck', 'wrist', 'ring1'];
+export const benchGroup = (slot: Slot): Group => (ARMOR_SLOTS.includes(slot) ? 'hearth' : 'craft');
+
+export interface Cost { materials: Record<string, number>; crowns: number }
+
+export function groupTopLevel(s: GameState, g: Group) {
+  const lv = s.jobs.filter((j) => j.group === g).map((j) => jobLevel(j.exp).level);
+  return lv.length ? Math.max(...lv) : 0;
+}
+
+/** Highest gear tier a group can craft (0 = no job in that group). */
+export const maxCraftTier = (s: GameState, g: Group) => {
+  const lv = groupTopLevel(s, g);
+  return lv ? tierForLevel(lv) : 0;
+};
+
+/** Materials for a tier come from the matching zone: tiers 1-2 Briarhollow, 3-4 Saltglass, and so on. */
+const bandMats = (tier: number) => {
+  const band = Math.min(5, Math.ceil(tier / 2));
+  return MATERIALS.filter((m) => m.band === band).map((m) => m.key);
+};
+
+export function gearCost(slot: Slot, tier: number): Cost {
+  const m = bandMats(tier);
+  const half = Math.ceil(tier / 2);
+  if (benchGroup(slot) === 'hearth') {
+    return { materials: { [m[0]]: 2 + half, [m[3]]: 2, [m[2]]: tier >= 3 ? 2 : 1 }, crowns: 25 + 25 * tier };
+  }
+  return { materials: { [m[1]]: 2 + half, [m[4]]: 1, [m[2]]: 1 }, crowns: 30 + 30 * tier };
+}
+
+export function upgradeCost(it: Item): Cost {
+  const m = bandMats(it.tier);
+  return { materials: { [m[5]]: it.rarity >= 2 ? 2 : 1, [m[2]]: 2 }, crowns: 100 * (it.rarity + 1) * Math.ceil(it.tier / 2) };
+}
+
+export const BREWS: { key: string; level: number; cost: Cost }[] = [
+  { key: 'crateCharm', level: 1, cost: { materials: { dewcap: 3, briar: 2 }, crowns: 25 } },
+  { key: 'luckyDraught', level: 5, cost: { materials: { honeyamber: 2, bristle: 3 }, crowns: 60 } },
+  { key: 'momentum', level: 10, cost: { materials: { heartseed: 1, honeyamber: 2, thornhide: 2 }, crowns: 120 } },
+];
+
+export const canAfford = (s: GameState, c: Cost) =>
+  s.hero.crowns >= c.crowns && Object.entries(c.materials).every(([k, n]) => (s.materials[k] ?? 0) >= n);
+
+function pay(s: GameState, c: Cost) {
+  s.hero.crowns -= c.crowns;
+  for (const [k, n] of Object.entries(c.materials)) {
+    s.materials[k] = (s.materials[k] ?? 0) - n;
+    if (s.materials[k] <= 0) delete s.materials[k];
+  }
+}
+
+const log = (s: GameState, text: string) => s.journal.unshift({ at: Date.now(), kind: 'craft', text });
+
+/** Craft a piece of gear for a job. Crafted gear is always Uncommon or better. */
+export function craftGear(s: GameState, jobId: string, slot: Slot, tier: number, seed: number): Item | string {
+  const job = jobById(s, jobId);
+  if (!job) return 'Unknown job.';
+  const g = benchGroup(slot);
+  if (tier < 1 || tier > maxCraftTier(s, g)) return 'Your workshop cannot craft that tier yet.';
+  const cost = gearCost(slot, tier);
+  if (!canAfford(s, cost)) return 'Not enough materials or Crowns.';
+  pay(s, cost);
+  const r = rng(seed);
+  let rarity = r.weighted<Rarity>([[1, 60], [2, 30], [3, 9], [4, 1]]);
+  if (rarity < 4 && r.chance(fortuneUpgradeChance(bonuses(s).fortune))) rarity = clampRarity(rarity + 1);
+  const it = generateItem(r, job, TIER_LEVELS[tier - 1], rarity, slot, tier);
+  s.items.push(it);
+  log(s, `Crafted ${it.name} (${RARITY_NAMES[it.rarity]}) for ${job.name}.`);
+  return it;
+}
+
+/** Raise an item one rarity step. Traits are rerolled, except the one you keep. */
+export function upgradeItem(s: GameState, itemId: string, keepTrait: number, seed: number): Item | string {
+  const it = s.items.find((x) => x.id === itemId);
+  if (!it) return 'Item not found.';
+  if (it.rarity >= 4) return 'Already Legendary.';
+  if (maxCraftTier(s, 'craft') < it.tier) return 'A Craft job needs a higher level to upgrade this.';
+  const job = jobById(s, it.jobId);
+  if (!job) return 'Unknown job.';
+  const cost = upgradeCost(it);
+  if (!canAfford(s, cost)) return 'Not enough materials or Crowns.';
+  pay(s, cost);
+  const r = rng(seed);
+  const fresh = generateItem(r, job, TIER_LEVELS[it.tier - 1], clampRarity(it.rarity + 1), it.slot, it.tier);
+  const kept = it.traits[keepTrait];
+  if (kept) {
+    const same = fresh.traits.findIndex((t) => t.key === kept.key);
+    if (same >= 0) fresh.traits[same] = kept;
+    else {
+      const normal = fresh.traits.map((t, i) => ({ t, i })).filter(({ t }) => !TRAITS.find((d) => d.key === t.key)?.legendary);
+      if (normal.length) fresh.traits[normal[r.int(0, normal.length - 1)].i] = kept;
+    }
+  }
+  Object.assign(it, { rarity: fresh.rarity, ilvl: fresh.ilvl, stats: fresh.stats, traits: fresh.traits });
+  log(s, `Upgraded ${it.name} to ${RARITY_NAMES[it.rarity]}.`);
+  return it;
+}
+
+/** Brew a consumable at the Upkeep bench. */
+export function brew(s: GameState, key: string): true | string {
+  const b = BREWS.find((x) => x.key === key);
+  if (!b) return 'Unknown recipe.';
+  if (groupTopLevel(s, 'upkeep') < b.level) return `An Upkeep job must reach Lv ${b.level}.`;
+  if (!canAfford(s, b.cost)) return 'Not enough materials or Crowns.';
+  pay(s, b.cost);
+  s.consumables[key] = (s.consumables[key] ?? 0) + 1;
+  log(s, `Brewed ${CONSUMABLES[key].name}.`);
+  return true;
+}

@@ -13,7 +13,8 @@ export type Route =
   | { name: 'journal' }
   | { name: 'settings' }
   | { name: 'boons' }
-  | { name: 'adventure' };
+  | { name: 'adventure' }
+  | { name: 'workbench' };
 
 export interface Nav {
   route: Route;

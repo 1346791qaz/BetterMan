@@ -38,6 +38,8 @@ export function Home() {
     { label: 'Inventory', icon: 'gem', badge: 0, go: () => nav.push({ name: 'inventory' }) },
     { label: 'Boons', icon: 'gift', badge: s.boons.length, go: () => nav.push({ name: 'boons' }) },
     { label: 'Adventure', icon: 'sword', badge: tokensLeft(s), go: () => nav.push({ name: 'adventure' }) },
+    { label: 'Workbench', icon: 'hammer', badge: 0, go: () => nav.push({ name: 'workbench' }) },
+    { label: 'Journal', icon: 'book', badge: 0, go: () => nav.push({ name: 'journal' }) },
     { label: 'Settings', icon: 'settings', badge: 0, go: () => nav.push({ name: 'settings' }) },
   ];
 
@@ -134,12 +136,12 @@ export function Home() {
           </button>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 14, justifyItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', rowGap: 12, justifyItems: 'center' }}>
           {tiles.map((t) => (
             <motion.button key={t.label} aria-label={t.badge ? `${t.label}, ${t.badge} waiting` : t.label} whileTap={{ scale: 0.92 }} onClick={() => t.go()}
-              style={{ border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,.6)', padding: 0 }}>
-              <span className="glass" style={{ width: 72, height: 72, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={t.icon} size={36} color="#f0d48e" fill="rgba(240,212,142,.2)" stroke={1.6} />
+              style={{ border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,.6)', padding: 0 }}>
+              <span className="glass" style={{ width: 60, height: 60, borderRadius: 14, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={t.icon} size={30} color="#f0d48e" fill="rgba(240,212,142,.2)" stroke={1.6} />
                 {t.badge > 0 && <span className="badge">{t.badge}</span>}
               </span>
               {t.label}

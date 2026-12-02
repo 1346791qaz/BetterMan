@@ -1,0 +1,210 @@
+import { AnimatePresence } from 'motion/react';
+import { useState } from 'react';
+import { fx } from '../fx/fx';
+import { fmt, jobLevel, newSeed, RARITY_COLORS, RARITY_NAMES } from '../game/core';
+import { ARMOR_SLOTS, ARMS_SLOTS, BREWS, canAfford, craftGear, gearCost, groupTopLevel, maxCraftTier, upgradeCost, upgradeItem, brew, type Cost } from '../game/craft';
+import { CONSUMABLES, GROUPS, materialOf, SLOTS, TIER_LEVELS, themeOf, traitDef } from '../game/data';
+import { jobById } from '../game/engine';
+import type { Group, Item, Rarity, Slot } from '../game/types';
+import { useNav } from '../nav';
+import { act, saveNow, useGame } from '../store';
+import { Icon } from '../ui/Icon';
+import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
+import { ItemCard } from './JobDetail';
+
+type Bench = 'armor' | 'arms' | 'brew' | 'upgrade';
+const BENCH: Record<Bench, { label: string; group: Group; blurb: string }> = {
+  armor: { label: 'Armor', group: 'hearth', blurb: 'Hearth jobs forge head, body, hands, legs, feet and shields.' },
+  arms: { label: 'Arms', group: 'craft', blurb: 'Craft jobs make weapons and jewelry.' },
+  brew: { label: 'Brew', group: 'upkeep', blurb: 'Upkeep jobs brew consumables.' },
+  upgrade: { label: 'Upgrade', group: 'craft', blurb: 'Craft jobs raise gear one rarity step. Pick one bonus to keep; the rest are rerolled.' },
+};
+
+function CostList({ cost }: { cost: Cost }) {
+  const s = useGame()!;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      {Object.entries(cost.materials).map(([k, n]) => {
+        const have = s.materials[k] ?? 0;
+        return (
+          <div key={k} className="spread small">
+            <span className="row" style={{ gap: 8 }}><span style={{ width: 12, height: 12, transform: 'rotate(45deg)', borderRadius: 2, background: materialOf(k)?.color, display: 'inline-block' }} />{materialOf(k)?.name}</span>
+            <b style={{ color: have >= n ? '#86d69c' : '#f2a36b' }}>{have} / {n}</b>
+          </div>
+        );
+      })}
+      <div className="spread small"><span>Crowns</span><b style={{ color: s.hero.crowns >= cost.crowns ? '#86d69c' : '#f2a36b' }}>{fmt(s.hero.crowns)} / {fmt(cost.crowns)}</b></div>
+    </div>
+  );
+}
+
+export function Workbench() {
+  const s = useGame()!;
+  const nav = useNav();
+  const [bench, setBench] = useState<Bench>('armor');
+  const [jobId, setJobId] = useState(s.jobs[0]?.id ?? '');
+  const [slot, setSlot] = useState<Slot>('body');
+  const [tier, setTier] = useState(1);
+  const [made, setMade] = useState<Item | null>(null);
+  const [msg, setMsg] = useState('');
+  const [upItem, setUpItem] = useState<string | null>(null);
+  const [keep, setKeep] = useState(0);
+
+  const group = BENCH[bench].group;
+  const top = groupTopLevel(s, group);
+  const maxTier = maxCraftTier(s, group);
+  const job = jobById(s, jobId);
+  const slots = bench === 'armor' ? ARMOR_SLOTS : ARMS_SLOTS;
+  const curSlot = slots.includes(slot) ? slot : slots[0];
+  const curTier = Math.min(Math.max(1, tier), Math.max(1, maxTier));
+  const cost = gearCost(curSlot, curTier);
+
+  const switchBench = (b: Bench) => { fx.tap(); setBench(b); setMsg(''); setUpItem(null); };
+  const reveal = (it: Item) => { fx.reveal(it.rarity); setMade(it); saveNow(); };
+
+  const doCraft = () => {
+    const res = act((g) => craftGear(g, jobId, curSlot, curTier, newSeed()));
+    if (typeof res === 'string') { fx.error(); setMsg(res); return; }
+    setMsg('');
+    reveal(res);
+  };
+
+  const upgradable = s.items.filter((i) => i.rarity < 4 && i.tier <= maxCraftTier(s, 'craft')).sort((a, b) => b.ilvl - a.ilvl || b.rarity - a.rarity);
+  const sel = upItem ? s.items.find((i) => i.id === upItem) : undefined;
+
+  return (
+    <Screen title="Workbench" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
+      <div className="seg">
+        {(Object.keys(BENCH) as Bench[]).map((b) => <button key={b} className={bench === b ? 'on' : ''} onClick={() => switchBench(b)}>{BENCH[b].label}</button>)}
+      </div>
+      <span className="small" style={{ color: '#cfe3ff' }}>
+        {BENCH[bench].blurb} {top ? `Best ${GROUPS[group].name} job: Lv ${top}.` : ''}
+      </span>
+
+      {!top ? (
+        <div className="empty">You need a {GROUPS[group].name} job to use this bench. Add one from the Hero screen.</div>
+      ) : bench === 'armor' || bench === 'arms' ? (
+        <>
+          <div className="field">
+            <span className="label">For</span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {s.jobs.map((j) => (
+                <button key={j.id} className={`chip${jobId === j.id ? ' on' : ''}`} style={{ paddingLeft: 6 }} onClick={() => { fx.tap(); setJobId(j.id); }}>
+                  <JobBadge job={j} size={26} />{j.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span className="label">Piece</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
+              {slots.map((sl) => {
+                const sd = SLOTS.find((x) => x.slot === sl)!;
+                const noun = job ? themeOf(job.theme).nouns[sd.base] : sd.label;
+                return (
+                  <button key={sl} className={`chip${curSlot === sl ? ' on' : ''}`} style={{ flexDirection: 'column', gap: 0, padding: '8px 4px', justifyContent: 'center' }} onClick={() => { fx.tap(); setSlot(sl); }}>
+                    <b style={{ fontSize: 13 }}>{sd.label}</b>
+                    <span style={{ fontSize: 10, opacity: 0.8, textAlign: 'center' }}>{noun}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="field">
+            <span className="label">Tier</span>
+            <div className="row wrap" style={{ gap: 6 }}>
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((t) => (
+                <button key={t} disabled={t > maxTier} className={`chip${curTier === t ? ' on' : ''}`} style={{ minWidth: 44, justifyContent: 'center', opacity: t > maxTier ? 0.35 : 1 }} onClick={() => { fx.tap(); setTier(t); }}>
+                  {t > maxTier ? <Icon name="lock" size={14} /> : t}
+                </button>
+              ))}
+            </div>
+            {job && (
+              <span className="small muted">
+                {themeOf(job.theme).sets[curTier - 1]} set · equips at {job.name} Lv {TIER_LEVELS[curTier - 1]}
+                {jobLevel(job.exp).level < TIER_LEVELS[curTier - 1] ? ' (not yet)' : ''} · next tier at {GROUPS[group].name} Lv {TIER_LEVELS[maxTier] ?? 'max'}
+              </span>
+            )}
+          </div>
+          <div className="panel col" style={{ gap: 10 }}>
+            <span className="label">Needs</span>
+            <CostList cost={cost} />
+            <span className="small muted">Always Uncommon or better. Fortune on your gear can raise it.</span>
+            <GoldButton disabled={!canAfford(s, cost)} onClick={doCraft}>Craft</GoldButton>
+          </div>
+        </>
+      ) : bench === 'brew' ? (
+        BREWS.map((b) => {
+          const c = CONSUMABLES[b.key];
+          const locked = top < b.level;
+          return (
+            <div key={b.key} className="panel col" style={{ gap: 8, opacity: locked ? 0.55 : 1, borderColor: RARITY_COLORS[c.rarity] }}>
+              <div className="row">
+                <Icon name={c.icon} color={RARITY_COLORS[c.rarity]} size={26} />
+                <div className="grow col" style={{ gap: 2 }}>
+                  <b className="serif">{c.name} <span className="muted small">· you have {s.consumables[b.key] ?? 0}</span></b>
+                  <span className="small" style={{ color: '#c3cadb' }}>{c.text}</span>
+                </div>
+              </div>
+              {locked ? <span className="small muted"><Icon name="lock" size={14} /> An Upkeep job must reach Lv {b.level}</span> : (
+                <>
+                  <CostList cost={b.cost} />
+                  <GoldButton disabled={!canAfford(s, b.cost)} onClick={() => {
+                    const r = act((g) => brew(g, b.key));
+                    if (r === true) { fx.reveal(c.rarity as Rarity); saveNow(); setMsg(`Brewed ${c.name}.`); } else { fx.error(); setMsg(r); }
+                  }}>Brew</GoldButton>
+                </>
+              )}
+            </div>
+          );
+        })
+      ) : (
+        <>
+          {!upgradable.length && <div className="empty">No gear to upgrade yet. Items must be below Legendary and within your Craft level's tier.</div>}
+          {upgradable.map((it) => (
+            <button key={it.id} style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left' }} onClick={() => { fx.tap(); setUpItem(it.id); setKeep(0); }}>
+              <ItemCard item={it} job={jobById(s, it.jobId)} />
+            </button>
+          ))}
+        </>
+      )}
+
+      {msg && <span className="small" style={{ color: 'var(--gold)' }}>{msg}</span>}
+
+      <AnimatePresence>
+        {sel && (
+          <Sheet title={`Upgrade to ${RARITY_NAMES[Math.min(4, sel.rarity + 1)]}`} onClose={() => setUpItem(null)}>
+            <ItemCard item={sel} job={jobById(s, sel.jobId)} />
+            {sel.traits.length > 0 && (
+              <div className="field">
+                <span className="label">Keep this bonus</span>
+                {sel.traits.map((t, i) => (
+                  <button key={i} className={`chip${keep === i ? ' on' : ''}`} style={{ justifyContent: 'flex-start' }} onClick={() => { fx.tap(); setKeep(i); }}>
+                    {traitDef(t.key).text(t.value, jobById(s, sel.jobId)?.name ?? 'Job')}
+                  </button>
+                ))}
+              </div>
+            )}
+            <CostList cost={upgradeCost(sel)} />
+            <GoldButton disabled={!canAfford(s, upgradeCost(sel))} onClick={() => {
+              const r = act((g) => upgradeItem(g, sel.id, keep, newSeed()));
+              if (typeof r === 'string') { fx.error(); setMsg(r); return; }
+              setUpItem(null);
+              reveal(r);
+            }}>Upgrade</GoldButton>
+          </Sheet>
+        )}
+        {made && (
+          <Sheet title="Crafted!" onClose={() => setMade(null)}>
+            <span className="serif" style={{ color: RARITY_COLORS[made.rarity], fontSize: 15 }}>{RARITY_NAMES[made.rarity]}</span>
+            <ItemCard item={made} job={jobById(s, made.jobId)} />
+            <div className="row">
+              <button className="btn-ghost" style={{ flex: 1 }} onClick={() => setMade(null)}>Keep crafting</button>
+              <GoldButton style={{ flex: 1 }} onClick={() => { const id = made.jobId; setMade(null); nav.push({ name: 'job', id }); }}>Equip it</GoldButton>
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
+    </Screen>
+  );
+}

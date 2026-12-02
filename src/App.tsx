@@ -19,6 +19,7 @@ import { RewardOverlay } from './screens/RewardOverlay';
 import { Settings } from './screens/Settings';
 import { Boons } from './screens/Boons';
 import { AdventureScreen } from './adventure/AdventureScreen';
+import { Workbench } from './screens/Workbench';
 import { Title } from './screens/Title';
 import { replanReminders, useGame, useLoaded, useProfiles } from './store';
 import { ensureNotificationPermission, isNative } from './native';
@@ -160,5 +161,6 @@ function renderRoute(r: Route) {
     case 'settings': return <Settings />;
     case 'boons': return <Boons />;
     case 'adventure': return <AdventureScreen />;
+    case 'workbench': return <Workbench />;
   }
 }

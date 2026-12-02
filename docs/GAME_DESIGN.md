@@ -587,6 +587,20 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 - Tokens: 3 free a day (do not carry over) plus earned Adventure Tokens.
 - Not yet: gear-based visuals, zones 2-5, gathering, crafting with materials.
 
+## 17b2. Gathering and crafting (built)
+
+Gathering (Adventure screen, Gather tab):
+- 1 Gathering Token = 3 swings at a zone's node. Tap when the shrinking ring meets the gold ring.
+- Perfect (within ~10% of the ring size): 2 commons, 30% uncommon, 4% rare. Good (~25%): 1 common, 12% uncommon, 1% rare. Miss: 50% one common. Gear Fortune adds to the uncommon/rare odds.
+- Zones open for gathering when the best job reaches the zone's starting level. Materials bank per swing; a session resumes after a restart.
+
+Crafting (Workbench):
+- Hearth bench: armor (head, body, hands, legs, feet, off-hand). Craft bench: weapons and jewelry (main, ears, neck, wrist, rings) and upgrades. Upkeep bench: brewing.
+- Max tier = tier of the group's best job level. Gear can be made for any job; it equips at the tier's level.
+- Materials by tier: tiers 1-2 Briarhollow, 3-4 Saltglass, 5-6 Ashen, 7-8 Gloamwood, 9-10 Spire. Recipes mix gathered materials and creature drops.
+- Crafted gear rolls Uncommon 60 / Rare 30 / Epic 9 / Legendary 1 (Fortune can bump it).
+- Upgrade: +1 rarity, traits rerolled except one kept. Brewing: Crate Charm (Upkeep Lv 1), Lucky Draught (Lv 5), Elixir of Momentum (Lv 10). No crafted Wards.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).
