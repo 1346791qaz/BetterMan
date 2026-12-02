@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { configureFx, fx, motionReduced } from './fx/fx';
 import { FxLayer } from './fx/FxLayer';
 import type { CompletionResult } from './game/types';
-import { NavCtx, type Nav, type Route } from './nav';
+import { NavCtx, runBackGuard, type Nav, type Route } from './nav';
 import { CrateOverlay } from './screens/CrateOverlay';
 import { Crates } from './screens/Crates';
 import { DutyForm } from './screens/DutyForm';
@@ -61,6 +61,10 @@ export default function App() {
   overlayRef.current = { reward, crateId };
   useEffect(() => {
     const onPop = () => {
+      if (runBackGuard()) {
+        history.pushState({ guard: 1 }, ''); // stay where we are
+        return;
+      }
       if (overlayRef.current.crateId) { setCrateId(null); return; }
       if (overlayRef.current.reward) { setReward(null); return; }
       depth.current = Math.max(0, depth.current - 1);

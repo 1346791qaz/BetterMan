@@ -9,7 +9,7 @@ import { fightLoot, isBossFight, nextFight, zoneOf, type Loot, type Run } from '
 import { EffectSprite, fxFrames, HeroSprite, MonsterSprite, heroFrames, type HeroAnim } from './Sprites';
 
 type Phase = 'intro' | 'busy' | 'input' | 'target' | 'won' | 'lost' | 'cleared';
-interface Floater { id: number; uid: string; text: string; color: string }
+interface Floater { id: number; uid: string; text: string; color: string; high?: boolean }
 interface FxShow { id: number; uid: string; fx: string; frame: number }
 
 // Positions in % of the battlefield (anchor: bottom center of the sprite)
@@ -19,7 +19,25 @@ const HERO_SPOTS = [[68, 58], [77, 75], [86, 92]];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' | 'lose' | 'retreat') => void }) {
+/** Sky with drifting clouds and layered hills that blend into the zone's ground art. */
+function BattleSky({ zone }: { zone: ReturnType<typeof zoneOf> }) {
+  return (
+    <>
+      <div style={{ position: 'absolute', left: '72%', top: '4%', width: 70, height: 70, borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(255,250,220,.95), rgba(255,240,190,.35) 60%, rgba(255,240,190,0))' }} />
+      {[[3, 160, 46, 0], [12, 120, 34, -22], [19, 200, 52, -41]].map(([top, w, h, delay], i) => (
+        <div key={i} className="sky-cloud" style={{ top: `${top}%`, left: 0, width: w, height: h, animationDelay: `${delay}s`, animationDuration: `${70 + i * 25}s`, opacity: 0.85 - i * 0.15 }} />
+      ))}
+      <svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: '15%', width: '100%', height: '17%' }}>
+        <path d="M0 60 L0 34 Q30 18 60 30 T130 22 T200 30 T270 16 T340 28 T400 20 L400 60 Z" fill={zone.hills[0]} opacity="0.75" />
+        <path d="M0 60 L0 44 Q40 30 90 40 T180 36 T260 44 T330 32 T400 40 L400 60 Z" fill={zone.hills[1]} />
+      </svg>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: '28%', bottom: 0, backgroundImage: `url(./art/bg/${zone.bg}.png)`, backgroundSize: '100% 100%', imageRendering: 'pixelated' }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: '26%', height: '8%', background: `linear-gradient(180deg, ${zone.sky[1]}00, ${zone.sky[1]}55 45%, ${zone.sky[1]}00)` }} />
+    </>
+  );
+}
+
+export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (outcome: 'win' | 'lose' | 'retreat') => void; backSignal: number }) {
   const [, setTick] = useState(0);
   const rerender = () => setTick((t) => t + 1);
   const [phase, setPhase] = useState<Phase>('intro');
@@ -41,6 +59,8 @@ export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' 
   const b = run.battle;
 
   useEffect(() => () => { alive.current = false; }, []);
+  // Android Back during a run asks before leaving.
+  useEffect(() => { if (backSignal) setConfirmRetreat(true); }, [backSignal]);
   const setSpeed = (n: number) => { speedRef.current = n; setSpeedState(n); fx.tap(); };
   const setAuto = (v: boolean) => { autoRef.current = v; setAutoState(v); fx.tap(); };
   const T = (ms: number) => wait(ms / speedRef.current);
@@ -55,7 +75,8 @@ export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' 
 
   const float = (uid: string, text: string, color: string) => {
     const id = ++idRef.current;
-    setFloaters((f) => [...f, { id, uid, text, color }]);
+    const high = !/^[+\d]/.test(text); // words (Poisoned, Taunt) float above numbers
+    setFloaters((f) => [...f, { id, uid, text, color, high }]);
     setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 1100 / speedRef.current + 300);
   };
 
@@ -240,20 +261,23 @@ export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' 
     <div className="screen" style={{ background: '#050f2c', zIndex: 40 }}>
       {/* Top bar */}
       <div className="row" style={{ padding: 'calc(8px + var(--safe-top)) 10px 6px', gap: 6 }}>
-        <div className="grow col" style={{ gap: 0 }}>
-          <span className="serif" style={{ fontWeight: 600, fontSize: 15 }}>{zone.name}</span>
+        <div className="grow col" style={{ gap: 0, minWidth: 0 }}>
+          <span className="serif" style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zone.name}</span>
           <span className="small muted">{boss ? 'Boss' : `Fight ${run.index + 1} of ${zone.encounters.length}`} · Lv {run.level}</span>
         </div>
         {[1, 2, 3].map((n) => (
           <button key={n} onClick={() => setSpeed(n)} aria-pressed={speed === n} className="chip" style={{ minHeight: 34, padding: '0 10px', ...(speed === n ? { borderColor: 'var(--gold)', color: 'var(--gold-hi)', background: 'rgba(70,54,20,.65)' } : {}) }}>×{n}</button>
         ))}
+        <button onClick={() => { fx.tap(); setConfirmRetreat(true); }} aria-label="Retreat" className="chip" style={{ minHeight: 34, padding: '0 8px' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+        </button>
         <button onClick={() => setAuto(!auto)} aria-pressed={auto} className="chip" style={{ minHeight: 34, padding: '0 10px', ...(auto ? { borderColor: 'var(--gold)', color: 'var(--gold-hi)', background: 'rgba(70,54,20,.65)' } : {}) }}>Auto</button>
       </div>
 
       {/* Battlefield */}
       <div style={{ position: 'relative', height: '52vh', minHeight: 300, overflow: 'hidden', borderTop: '2px solid #2a3c74', borderBottom: '2px solid #2a3c74',
-        background: `linear-gradient(180deg, ${zone.sky[0]} 0%, ${zone.sky[1]} 34%, transparent 34%)` }}>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: '30%', bottom: 0, backgroundImage: `url(./art/bg/${zone.bg}.png)`, backgroundSize: '100% 100%', imageRendering: 'pixelated' }} />
+        background: `linear-gradient(180deg, ${zone.sky[0]} 0%, ${zone.sky[1]} 30%)` }}>
+        <BattleSky zone={zone} />
         {[...enemies, ...heroes].map((u) => {
           const [x, y] = spotOf(u);
           const st = anim[u.uid];
@@ -288,7 +312,7 @@ export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' 
                 <AnimatePresence>
                   {floaters.filter((f) => f.uid === u.uid).map((f) => (
                     <motion.span key={f.id} initial={{ y: 0, opacity: 0, scale: 0.6 }} animate={{ y: -34, opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 / speed }}
-                      style={{ position: 'absolute', left: '50%', top: 0, marginLeft: -30, width: 60, textAlign: 'center', fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 22, color: f.color, textShadow: '0 2px 0 #000, 0 0 6px #000', pointerEvents: 'none' }}>
+                      style={{ position: 'absolute', left: '50%', top: f.high ? -22 : 0, marginLeft: -40, width: 80, textAlign: 'center', fontFamily: 'var(--cond)', fontWeight: 600, fontSize: f.high ? 16 : 22, color: f.color, textShadow: '0 2px 0 #000, 0 0 6px #000', pointerEvents: 'none' }}>
                       {f.text}
                     </motion.span>
                   ))}
@@ -307,7 +331,7 @@ export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' 
       </div>
 
       {/* Lower windows */}
-      <div className="grow col" style={{ padding: '8px 8px calc(8px + var(--safe-bottom))', gap: 8, minHeight: 0 }}>
+      <div className="grow col" style={{ padding: '8px 8px calc(16px + var(--safe-bottom))', gap: 8, minHeight: 0 }}>
         <div className="ffwin col" style={{ gap: 4, padding: '8px 10px' }}>
           {heroes.map((h) => (
             <div key={h.uid} className="row" style={{ gap: 8, opacity: h.ko ? 0.5 : 1, background: active === h.uid ? 'rgba(255,226,122,.12)' : undefined, borderRadius: 4, padding: '2px 4px' }}>
@@ -358,16 +382,19 @@ export function BattleScreen({ run, onEnd }: { run: Run; onEnd: (outcome: 'win' 
           <div className="ffwin" style={{ padding: 12, textAlign: 'center', color: '#9fb8e0', fontSize: 13 }}>{auto ? 'Auto-battle' : '...'}</div>
         )}
 
-        <div style={{ marginTop: 'auto' }}>
-          {confirmRetreat ? (
-            <div className="row">
-              <button className="btn-ghost" style={{ flex: 1, height: 40 }} onClick={() => setConfirmRetreat(false)}>Keep fighting</button>
-              <button className="btn-ghost danger" style={{ flex: 1, height: 40 }} onClick={() => onEnd('retreat')}>Retreat (keep half)</button>
-            </div>
-          ) : (
-            (phase === 'input' || phase === 'busy' || phase === 'target') && <button className="btn-ghost" style={{ width: '100%', height: 36, fontSize: 13 }} onClick={() => setConfirmRetreat(true)}>Retreat</button>
+        <AnimatePresence>
+          {confirmRetreat && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              style={{ position: 'absolute', inset: 0, zIndex: 300, background: 'rgba(2,6,20,.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+              <div className="ffwin col" style={{ padding: 16, gap: 12, width: '100%', maxWidth: 360 }}>
+                <b className="serif" style={{ fontSize: 18 }}>Leave this adventure?</b>
+                <span className="small" style={{ color: '#cfe3ff' }}>You'll keep half the Crowns and materials found so far. The token is already spent.</span>
+                <button className="btn-gold" onClick={() => { fx.tap(); setConfirmRetreat(false); }}>Keep fighting</button>
+                <button className="btn-ghost danger" onClick={() => onEnd('retreat')}>Leave (keep half)</button>
+              </div>
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
       </div>
     </div>
   );

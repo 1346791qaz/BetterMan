@@ -4,7 +4,7 @@ import { fx } from '../fx/fx';
 import { fmt, jobLevel } from '../game/core';
 import { GROUPS, materialOf } from '../game/data';
 import { ADV_FREE } from '../game/engine';
-import { useNav } from '../nav';
+import { setBackGuard, useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
@@ -22,6 +22,11 @@ export function AdventureScreen() {
   const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean }>(null);
   const runRef = useRef<Run | null>(null);
   runRef.current = run;
+  const [backSignal, setBackSignal] = useState(0);
+  useEffect(() => {
+    setBackGuard(run ? () => { setBackSignal((n) => n + 1); return true; } : null);
+    return () => setBackGuard(null);
+  }, [!!run]);
   const tokens = tokensLeft(s);
   const free = s.daily.freeAdv ?? ADV_FREE;
 
@@ -49,7 +54,7 @@ export function AdventureScreen() {
     if (outcome === 'win') fx.levelUp();
   };
 
-  if (run) return <BattleScreen run={run} onEnd={end} />;
+  if (run) return <BattleScreen run={run} onEnd={end} backSignal={backSignal} />;
 
   const jobs = party.map((id) => s.jobs.find((j) => j.id === id)).filter(Boolean) as typeof s.jobs;
 
