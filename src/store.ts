@@ -1,7 +1,8 @@
 import { del, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
-import { heroLevel } from './game/core';
+import { dayKey, heroLevel } from './game/core';
 import { processDays, totalExp } from './game/engine';
+import { updateTravellers } from './game/travellers';
 import type { GameState } from './game/types';
 import { isNative, scheduleAllReminders, shareBackup } from './native';
 
@@ -134,6 +135,7 @@ async function openProfile(id: string) {
   currentId = id;
   state = s;
   processDays(state);
+  if (!state.travellers) updateTravellers(state, dayKey(new Date(), state.settings.dayResetHour));
   persist();
   emit();
   return true;

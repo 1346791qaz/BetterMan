@@ -71,3 +71,26 @@ Square battle background for a retro 16-bit console RPG with side-view battles. 
 ```
 
 Later zones use the same template with: a glittering beach with dunes, tidepools and crystal formations (Saltglass Shore); a volcanic quarry with lava cracks and slag heaps (Ashen Quarry); a dark night forest with glowing fungi and old lanterns (Gloamwood); floating crystal shards over a starry void around a broken crystal tower (Shattered Spire).
+
+## Traveller portraits (12)
+
+Attach the approved style reference. One image per message, then this block:
+
+```
+STYLE: match the attached reference image exactly. Crisp 16-bit console RPG pixel art, limited palette of about 24 colors, clean dark 1-pixel outline, cel shading lit from the upper left. Head-and-shoulders portrait, facing slightly to the right, centered, friendly readable face. Fully transparent background, no frame, no text. Square image.
+```
+
+| File | Portrait |
+|---|---|
+| `traveller_odile.png` | PORTRAIT: Odile the Cartographer, a sharp-eyed woman in her forties with a feathered travel hat, ink-stained fingers, a rolled map tucked under her arm, warm amber coat. |
+| `traveller_fennick.png` | PORTRAIT: Brother Fennick, a gentle bald monk with a short gray beard, lavender robes and wooden prayer beads, serene smile. |
+| `traveller_mags.png` | PORTRAIT: Mags Tallow the candlemaker, a round-cheeked older woman with a soot-smudged apron and a lit candle in hand, orange glow on her face. |
+| `traveller_knight.png` | PORTRAIT: the Quiet Knight, a figure in a closed pale-steel helm with a narrow visor slit and a weathered blue cloak, mysterious. |
+| `traveller_pimpell.png` | PORTRAIT: Pim and Pell, cheeky twin peddlers side by side, green caps, freckles, one grinning and one winking, a big pack behind them. |
+| `traveller_auren.png` | PORTRAIT: Sister Auren the crystal pilgrim, a calm young woman in white and pale-blue robes, a small glowing crystal pendant, silver hair. |
+| `traveller_haskel.png` | PORTRAIT: Haskel Brine the fisherman, weathered old sailor with a thick white beard, knit cap, rope over the shoulder, sea-blue coat. |
+| `traveller_wynn.png` | PORTRAIT: Old Wynn the storyteller, a twinkle-eyed elderly man with a long cream beard, a battered book, patched brown cloak. |
+| `traveller_corvin.png` | PORTRAIT: Corvin the collector, a thin elegant man with a monocle, slicked black hair, violet waistcoat, holding a small gem. |
+| `traveller_isolde.png` | PORTRAIT: Lady Isolde Vane, a poised noblewoman with pale pink gown, pearl circlet and a cool appraising look. |
+| `traveller_tamsin.png` | PORTRAIT: Tamsin Reed the bard, a cheerful young woman with a rose-colored feathered cap, a lute neck over her shoulder. |
+| `traveller_gorm.png` | PORTRAIT: Gorm the wandering smith, a broad bearded dwarf-like man with a leather apron, soot, and a heavy hammer on his shoulder. |

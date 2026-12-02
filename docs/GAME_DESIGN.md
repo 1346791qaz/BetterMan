@@ -609,6 +609,13 @@ Crafting (Workbench):
 - Sell: materials at fixed prices (4 / 12 / 40 Crowns x band by rarity). A stand-in for the adaptive Crystal Exchange.
 - Purchases of 500+ Crowns ask to confirm. Never sells Boons, tokens, Wards or EXP.
 
+## 17c1. Travellers (built)
+
+- A visitor arrives every 3-6 days (first one immediately), max 2 in town, each staying 2-5 days. Deterministic per hero and day.
+- Request: Favors from 1-2 of your job groups (4-10 each) plus 1-2 materials from your highest unlocked zone band. Delivered all at once.
+- Reward chosen at arrival and shown up front, from the traveller's pool: unique Relic (once each: +1 free adventure a day; +2-3% EXP for every job; +2-3% crate chance on all duties; +10% Crowns), Epic gear (15% Legendary) for a job you choose, a unique title, or a Legendary crate; plus 80 Crowns x band.
+- 12 travellers; portraits currently emblems (prompts in docs/ART_PROMPTS.md). Visitors tab in the Bazaar, Home banner on arrival, badge on the Bazaar tile. Leaving unfulfilled costs nothing.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).

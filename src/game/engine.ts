@@ -6,6 +6,7 @@ import {
   CONSUMABLES, EFFORTS, GROUPS, MATERIALS, RELIC_MILESTONES, SLOTS, TIER_LEVELS, TITLES, TRAITS,
   themeOf, tierForLevel,
 } from './data';
+import { updateTravellers } from './travellers';
 import type {
   AwayReport, BoonDef, CompletionResult, Crate, Duty, GameState, Group, Item, Job, LootDrop, Rarity, Relic, Slot,
 } from './types';
@@ -78,6 +79,7 @@ export function newGame(opts: {
     s.equipped[j.id] = { main: it.id };
   }
   if (jobs[0]) s.crates.push({ id: uid(), tier: 1, jobId: jobs[0].id, source: 'Welcome gift', seed: newSeed(), at: opts.now.getTime() });
+  updateTravellers(s, today); // the first visitor is waiting in town
   return s;
 }
 
@@ -143,6 +145,8 @@ export function bonuses(s: GameState, jobId?: string): Bonuses {
   }
   for (const r of activeRelics(s)) {
     if (r.effect === 'crowns') b.crowns += r.value;
+    if (r.effect === 'allExp') b.jobExp += r.value; // traveller relics apply to every job
+    if (r.effect === 'crateAll') b.crateChance += r.value;
     if (r.jobId === jobId && r.effect === 'jobExp') b.jobExp += r.value;
     if (r.jobId === jobId && r.effect === 'crateChance') b.crateChance += r.value;
   }
@@ -275,6 +279,8 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
   }
   s.lastProcessedDay = t;
   s.daily = freshDaily(t);
+  s.daily.freeAdv += activeRelics(s).filter((r) => r.effect === 'freeAdv').reduce((a, r) => a + r.value, 0);
+  updateTravellers(s, t);
   const anything = report.saved.length || report.broken.length;
   if (anything) s.awayReport = report;
   return anything ? report : null;
