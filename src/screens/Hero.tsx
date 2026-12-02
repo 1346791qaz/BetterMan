@@ -11,6 +11,7 @@ import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Bar, GoldButton, GroupLabel, JobBadge, Screen, Sheet } from '../ui/kit';
 import { CONSUMABLES } from '../game/data';
+import { Tip } from '../ui/Tutorial';
 
 export function relicText(r: Relic, jobName: string) {
   if (!r.jobId) return RELIC_EFFECT_TEXT[r.effect]?.(r.value) ?? '';
@@ -33,6 +34,7 @@ export function Hero() {
         <button className="icon-btn" aria-label="Journal" onClick={() => nav.push({ name: 'journal' })}><Icon name="book" /></button>
         <button className="icon-btn" aria-label="Settings" onClick={() => nav.push({ name: 'settings' })}><Icon name="settings" /></button>
       </>}>
+      <Tip id="hero" />
       <div className="row" style={{ gap: 14 }}>
         <div style={{ width: 64, height: 64, borderRadius: 32, border: '1.5px solid rgba(220,235,255,.7)', background: 'radial-gradient(circle at 50% 30%,#7cc4ff,#1b4aa8 70%)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
           <span className="serif" style={{ fontWeight: 700, fontSize: 24 }}>{hl.level}</span>

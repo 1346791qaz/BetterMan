@@ -12,6 +12,8 @@ import { travellerDef } from '../game/travellers';
 import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
 import { Crystal, WardPips } from '../ui/kit';
+import { FirstStepsCard } from '../ui/Tutorial';
+import { currentStep } from '../game/tutorial';
 
 export function Home() {
   const s = useGame()!;
@@ -31,6 +33,7 @@ export function Home() {
   const visitors = s.travellers?.present.filter((v) => !v.done) ?? [];
   const newcomer = visitors.find((v) => v.arrived === today(s));
   const [runWaiting, setRunWaiting] = useState(false);
+  const showSteps = !!currentStep(s) || (!!s.tutorial?.finished && !s.tutorial.finishSeen);
   useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
 
   const tiles = [
@@ -115,6 +118,8 @@ export function Home() {
             </div>
             <button className="icon-btn" aria-label="Dismiss" onClick={() => { fx.tap(); act((g) => { g.awayReport = undefined; }); }}><Icon name="close" /></button>
           </div>
+        ) : showSteps ? (
+          <FirstStepsCard />
         ) : (
           <button className="glass row" style={{ padding: '12px 16px', borderRadius: 16, marginBottom: 14, textAlign: 'left', minHeight: 68 }}
             onClick={() => (next ? nav.push({ name: 'duties', honey: next.cadence.type === 'honeydo' }) : nav.push({ name: 'dutyForm' }))}>

@@ -3,6 +3,7 @@ import { MATERIALS } from '../game/data';
 import { ADV_FREE, equippedItems, jobById } from '../game/engine';
 import type { Crate, GameState, Job, Rarity } from '../game/types';
 import { isBroken, runWear, wearJob } from '../game/wear';
+import { markStep } from '../game/tutorial';
 import { makeEnemy, makeHero, newBattle, recover, type Battle, type Unit } from './battle';
 import { ZONES, type Zone } from './data';
 
@@ -143,6 +144,7 @@ export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'ret
   // Gear wear for everyone who fought
   const wear = runWear(run.index + 1);
   const broke = [...new Set(run.party.map((u) => u.jobId!))].flatMap((id) => wearJob(s, id, wear));
+  markStep(s, 'battle');
   const verb = outcome === 'win' ? 'Cleared' : outcome === 'lose' ? 'Fell in' : 'Retreated from';
   s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${z.name}. +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
   return { crowns, materials, crate, broke };

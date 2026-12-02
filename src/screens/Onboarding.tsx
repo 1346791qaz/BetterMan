@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { STARTER_BOONS, STARTER_JOBS, themeOf } from '../game/data';
-import { newGame } from '../game/engine';
+import { addDuty, newGame, today } from '../game/engine';
+import { cadenceLabel, mergeTemplates, realCadence, TEMPLATES, type TemplateDuty } from '../game/templates';
 import { createProfile, importAsNewProfile } from '../store';
 import { PinPad } from '../ui/PinPad';
 import { Icon } from '../ui/Icon';
@@ -16,19 +17,35 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
   const [pinSheet, setPinSheet] = useState(false);
   const [name, setName] = useState('');
   const [portrait, setPortrait] = useState<string | undefined>();
-  const [jobs, setJobs] = useState(STARTER_JOBS.map((j) => ({ ...j, on: true })));
+  const [picked, setPicked] = useState<string[]>([]);
+  type PlanJob = { name: string; group: (typeof STARTER_JOBS)[number]['group']; icon: string; theme: string; on: boolean; duties: (TemplateDuty & { on: boolean })[] };
+  const [jobs, setJobs] = useState<PlanJob[]>([]);
+  const buildPlan = () => {
+    const merged: PlanJob[] = mergeTemplates(picked).map((j) => ({ ...j, on: true, duties: j.duties.map((d) => ({ ...d, on: true })) }));
+    // The classic starter jobs are offered too (off unless a template brought them, or nothing was picked).
+    for (const j of STARTER_JOBS) if (!merged.some((m) => m.name === j.name)) merged.push({ ...j, on: picked.length === 0, duties: [] });
+    setJobs(merged);
+  };
   const [restoreError, setRestoreError] = useState('');
   const [boons, setBoons] = useState(STARTER_BOONS.map((b) => ({ ...b, on: true })));
 
   const next = () => { fx.nav(); setStep((s) => s + 1); };
   const finish = () => {
+    const now = new Date();
+    const chosen = jobs.filter((j) => j.on);
     const s = newGame({
       name: name.trim() || 'Hero of the House',
       portrait,
-      jobs: jobs.filter((j) => j.on).map(({ on: _on, ...j }) => j),
+      jobs: chosen.map(({ name: n, group, icon, theme }) => ({ name: n, group, icon, theme })),
       boons: boons.filter((b) => b.on && b.name.trim()).map(({ on: _on, ...b }) => b),
-      now: new Date(),
+      now,
     });
+    const day = today(s, now);
+    for (const j of chosen) {
+      const job = s.jobs.find((x) => x.name === j.name);
+      if (!job) continue;
+      for (const d of j.duties.filter((x) => x.on)) addDuty(s, { jobId: job.id, name: d.name, effort: d.effort, cadence: realCadence(d.cadence, day) }, now);
+    }
     fx.levelUp();
     createProfile(s, pin);
   };
@@ -37,7 +54,7 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
     <div className="screen">
       <div className="screen-body" style={{ paddingTop: 28 }}>
         <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
-          {[0, 1, 2].map((i) => (
+          {[0, 1, 2, 3].map((i) => (
             <span key={i} style={{ width: 8, height: 8, borderRadius: 4, background: i <= step ? '#ffe27a' : 'rgba(255,255,255,.3)' }} />
           ))}
         </div>
@@ -52,7 +69,7 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
                 </div>
                 <div className="field">
                   <label htmlFor="hero-name">Hero name</label>
-                  <input id="hero-name" className="input" value={name} placeholder="Hero of the House" maxLength={28} onChange={(e) => setName(e.target.value)} />
+                  <input id="hero-name" className="input" value={name} placeholder="Your name or a hero name" maxLength={28} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div className="field">
                   <span className="label">Portrait (optional)</span>
@@ -99,26 +116,63 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
             {step === 1 && (
               <>
                 <div className="col" style={{ gap: 4 }}>
-                  <h1 style={{ fontSize: 22 }}>Choose your jobs</h1>
-                  <p className="muted" style={{ margin: 0 }}>Each job levels up on its own. You can rename these, add your own and change them any time.</p>
+                  <h1 style={{ fontSize: 22 }}>What's on your plate?</h1>
+                  <p className="muted" style={{ margin: 0 }}>Pick everything that fits. Each one sets up jobs and a few real duties to start with. You can change all of it later.</p>
                 </div>
                 <div className="col">
-                  {jobs.map((j, i) => (
-                    <button key={j.name} className={`panel row`} style={{ textAlign: 'left', borderColor: j.on ? 'var(--gold)' : undefined, opacity: j.on ? 1 : 0.55 }}
-                      onClick={() => { fx.tap(); setJobs((js) => js.map((x, k) => (k === i ? { ...x, on: !x.on } : x))); }}>
-                      <JobBadge job={j} size={42} />
-                      <span className="grow col" style={{ gap: 2 }}>
-                        <b style={{ fontSize: 16 }}>{j.name}</b>
-                        <span className="small"><GroupLabel group={j.group} /> <span className="muted">· {themeOf(j.theme).name} gear</span></span>
-                      </span>
-                      <Icon name={j.on ? 'check' : 'plus'} color={j.on ? '#86d69c' : '#9fb8e0'} stroke={2.4} />
-                    </button>
-                  ))}
+                  {TEMPLATES.map((t) => {
+                    const on = picked.includes(t.key);
+                    return (
+                      <button key={t.key} className="panel row" aria-pressed={on} style={{ textAlign: 'left', borderColor: on ? 'var(--gold)' : undefined }}
+                        onClick={() => { fx.tap(); setPicked((p) => (on ? p.filter((x) => x !== t.key) : [...p, t.key])); }}>
+                        <span className="glass" style={{ width: 46, height: 46, flex: 'none', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name={t.icon} color="#f0d48e" size={24} /></span>
+                        <span className="grow col" style={{ gap: 2 }}>
+                          <b style={{ fontSize: 16 }}>{t.name}</b>
+                          <span className="small muted">{t.blurb}</span>
+                          <span className="small" style={{ color: '#9be3a8' }}>{t.jobs.map((j) => j.name).join(' · ')}</span>
+                        </span>
+                        <Icon name={on ? 'check' : 'plus'} color={on ? '#86d69c' : '#9fb8e0'} stroke={2.4} />
+                      </button>
+                    );
+                  })}
                 </div>
-                <GoldButton onClick={next} disabled={!jobs.some((j) => j.on)}>Continue</GoldButton>
+                <GoldButton onClick={() => { buildPlan(); next(); }}>{picked.length ? 'Continue' : 'Skip, I will set up my own'}</GoldButton>
               </>
             )}
             {step === 2 && (
+              <>
+                <div className="col" style={{ gap: 4 }}>
+                  <h1 style={{ fontSize: 22 }}>Your jobs</h1>
+                  <p className="muted" style={{ margin: 0 }}>Each job levels up on its own and fights in your adventure party. Untick anything that doesn't fit; add your own jobs and duties any time.</p>
+                </div>
+                <div className="col">
+                  {jobs.map((j, i) => (
+                    <div key={j.name} className="panel col" style={{ gap: 8, borderColor: j.on ? 'var(--gold)' : undefined, opacity: j.on ? 1 : 0.6 }}>
+                      <button className="row" style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left', color: 'inherit' }} aria-pressed={j.on}
+                        onClick={() => { fx.tap(); setJobs((js) => js.map((x, k) => (k === i ? { ...x, on: !x.on } : x))); }}>
+                        <JobBadge job={j} size={42} />
+                        <span className="grow col" style={{ gap: 2 }}>
+                          <b style={{ fontSize: 16 }}>{j.name}</b>
+                          <span className="small"><GroupLabel group={j.group} /> <span className="muted">· {themeOf(j.theme).name} gear</span></span>
+                        </span>
+                        <Icon name={j.on ? 'check' : 'plus'} color={j.on ? '#86d69c' : '#9fb8e0'} stroke={2.4} />
+                      </button>
+                      {j.on && j.duties.map((d, k) => (
+                        <button key={d.name} className="row small" aria-pressed={d.on} style={{ border: 0, background: 'transparent', padding: '2px 0 2px 54px', textAlign: 'left', color: 'inherit', opacity: d.on ? 1 : 0.5 }}
+                          onClick={() => { fx.tap(); setJobs((js) => js.map((x, n) => (n === i ? { ...x, duties: x.duties.map((y, m) => (m === k ? { ...y, on: !y.on } : y)) } : x))); }}>
+                          <Icon name={d.on ? 'check' : 'plus'} size={16} color={d.on ? '#86d69c' : '#9fb8e0'} stroke={2.4} />
+                          <span className="grow">{d.name}</span>
+                          <span className="muted">{cadenceLabel(d.cadence)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <GoldButton onClick={next} disabled={!jobs.some((j) => j.on)}>Continue</GoldButton>
+                <GhostButton onClick={() => setStep(1)}>Back</GhostButton>
+              </>
+            )}
+            {step === 3 && (
               <>
                 <div className="col" style={{ gap: 4 }}>
                   <h1 style={{ fontSize: 22 }}>Your Boons</h1>
@@ -137,7 +191,7 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
                   ))}
                 </div>
                 <GoldButton onClick={finish}>Begin your story</GoldButton>
-                <GhostButton onClick={() => setStep(1)}>Back</GhostButton>
+                <GhostButton onClick={() => setStep(2)}>Back</GhostButton>
               </>
             )}
           </motion.div>

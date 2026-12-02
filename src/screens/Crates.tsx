@@ -4,6 +4,7 @@ import { useNav } from '../nav';
 import { useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Screen } from '../ui/kit';
+import { Tip } from '../ui/Tutorial';
 
 export function Crates() {
   const s = useGame()!;
@@ -11,6 +12,7 @@ export function Crates() {
   const crates = [...s.crates].sort((a, b) => b.tier - a.tier || a.at - b.at);
   return (
     <Screen title="Crates" sub={`${crates.length} waiting`} onBack={nav.back}>
+      <Tip id="crates" />
       {crates.length === 0 && <div className="empty">No crates waiting. Complete duties for a chance at one. Honey-Do quests always drop one.</div>}
       {crates.map((c, i) => (
         <motion.button key={c.id} className="panel row" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}

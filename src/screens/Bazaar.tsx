@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
 import { Visitors } from './Visitors';
+import { Tip, useStepOnOpen } from '../ui/Tutorial';
 
 type Tab = 'stall' | 'catalog' | 'sell' | 'visitors';
 
@@ -29,6 +30,7 @@ function Price({ n, ok }: { n: number; ok: boolean }) {
 export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
   const s = useGame()!;
   const nav = useNav();
+  useStepOnOpen('bazaar');
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'stall');
   const [msg, setMsg] = useState('');
   const [got, setGot] = useState<Item | null>(null);
@@ -65,6 +67,7 @@ export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
 
   return (
     <Screen title="Bazaar" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
+      <Tip id="bazaar" />
       <div className="seg">
         <button className={tab === 'visitors' ? 'on' : ''} onClick={() => { fx.tap(); setTab('visitors'); setMsg(''); }}>Visitors{visitors ? ` · ${visitors}` : ''}</button>
         <button className={tab === 'stall' ? 'on' : ''} onClick={() => { fx.tap(); setTab('stall'); setMsg(''); }}>Stall</button>

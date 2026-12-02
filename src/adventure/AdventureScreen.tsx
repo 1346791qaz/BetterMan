@@ -14,6 +14,7 @@ import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gath
 import { ZONES, outfitFor } from './data';
 import { defaultParty, finishRun, rebind, startRun, tokensLeft, type Run } from './run';
 import { bgUrl, heroSize, HeroSprite } from './Sprites';
+import { Tip } from '../ui/Tutorial';
 
 export function AdventureScreen() {
   const s = useGame()!;
@@ -66,6 +67,7 @@ export function AdventureScreen() {
 
   return (
     <Screen title="Adventure" sub={`${tokens} token${tokens === 1 ? '' : 's'} · ${free} free today`} onBack={nav.back}>
+      <Tip id={mode === 'gather' ? 'gather' : 'adventure'} />
       <div className="seg">
         <button className={mode === 'battle' ? 'on' : ''} onClick={() => { fx.tap(); setMode('battle'); }}>Battle · {tokens}</button>
         <button className={mode === 'gather' ? 'on' : ''} onClick={() => { fx.tap(); setMode('gather'); }}>Gather · {s.hero.tokens.gather}</button>

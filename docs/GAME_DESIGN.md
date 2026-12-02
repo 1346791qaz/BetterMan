@@ -638,6 +638,18 @@ Bonus completions (Upkeep jobs only):
 - Full rewards: base EXP plus the current Chain bonus, crates, favors, tokens, ward progress.
 - It never extends the Chain, never moves due dates or weekly counts, and doesn't count in the Home "due today" total. Undo restores everything.
 
+## 17c3. Onboarding templates and tutorial (built)
+
+Positioning: **BetterMan, the habit RPG for dads and dudes.**
+
+Onboarding: name and optional PIN, then "What's on your plate?" with six life templates (Family Man, New Dad, Homeowner, Iron Body, Own Place, Sharp Mind). Each brings jobs plus 2 to 5 ready-made duties; picking several merges them. A review screen lets you untick any job or duty and add the classic starter jobs. Then Boons. Skipping templates gives the classic six jobs with no duties.
+
+Tutorial:
+- **First Steps** card on Home, one step at a time: finish a real duty, open the welcome crate, check a job's gear, go on an adventure, visit the Workbench, meet a traveller. +50 Crowns per step; all six give a Rare crate and the title "Squire of the House".
+- **Screen tips:** a one-time explainer card the first time each major screen opens (Duty Board, Honey-Do, Crates, Hero, Job, Boons, Inventory, Adventure, Gathering, Workbench, Bazaar).
+- **Glossary** in Settings, plus "Show screen tips again".
+- Saves from before this existed skip it all (treated as finished).
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).

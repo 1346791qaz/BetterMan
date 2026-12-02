@@ -8,6 +8,7 @@ import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Divider, GhostButton, GoldButton, RarityTag, Screen, Sheet } from '../ui/kit';
+import { Tip } from '../ui/Tutorial';
 
 export function Boons() {
   const s = useGame()!;
@@ -17,6 +18,7 @@ export function Boons() {
 
   return (
     <Screen title="Boons" sub="Real-world rewards you have earned" onBack={nav.back}>
+      <Tip id="boons" />
       <Divider label={`Earned (${s.boons.length})`} />
       {s.boons.length === 0 && <div className="empty">No Boons waiting. They drop from crates. Rarer crates drop bigger treats.</div>}
       <AnimatePresence initial={false}>

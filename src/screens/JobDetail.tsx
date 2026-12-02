@@ -10,10 +10,12 @@ import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Bar, GhostButton, GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { DUR_MAX, durOf, isBroken, isWorn, maxDur } from '../game/wear';
+import { Tip, useStepOnOpen } from '../ui/Tutorial';
 
 export function JobDetail({ id }: { id: string }) {
   const s = useGame()!;
   const nav = useNav();
+  useStepOnOpen('gear');
   const [slot, setSlot] = useState<Slot | null>(null);
   const job = s.jobs.find((j) => j.id === id);
   if (!job) return <Screen title="Job" onBack={nav.back}><div className="empty">This job no longer exists.</div></Screen>;
@@ -34,6 +36,7 @@ export function JobDetail({ id }: { id: string }) {
   return (
     <Screen onBack={nav.back} title={job.name} sub={`${g.name} · ${g.role} · ${theme.name} gear`}
       right={<button className="icon-btn" aria-label="Edit job" onClick={() => nav.push({ name: 'jobForm', id: job.id })}><Icon name="edit" /></button>}>
+      <Tip id="job" />
       <div className="row" style={{ gap: 14 }}>
         <JobBadge job={job} size={56} />
         <div className="grow col" style={{ gap: 5 }}>

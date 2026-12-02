@@ -14,10 +14,13 @@ import { applyUpdate, checkForUpdates, useUpdate } from '../updater';
 import { resizeImage } from '../ui/image';
 import { Icon } from '../ui/Icon';
 import { Divider, GhostButton, GoldButton, Screen, Toggle } from '../ui/kit';
+import { GLOSSARY, resetTips } from '../game/tutorial';
 
 export function Settings() {
   const s = useGame()!;
   const nav = useNav();
+  const [glossary, setGlossary] = useState(false);
+  const [tipsReset, setTipsReset] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const [confirmWipe, setConfirmWipe] = useState(false);
@@ -174,6 +177,23 @@ export function Settings() {
           </div>
         </>
       )}
+
+      <Divider label="How it works" />
+      <button className="panel spread" style={{ textAlign: 'left' }} onClick={() => { fx.tap(); setGlossary((g) => !g); }} aria-expanded={glossary}>
+        <span className="row" style={{ gap: 10 }}><Icon name="book" color="#f0d48e" /><b>Glossary</b></span>
+        <Icon name={glossary ? 'close' : 'plus'} size={18} color="#9fb8e0" />
+      </button>
+      {glossary && (
+        <div className="panel col" style={{ gap: 10 }}>
+          {GLOSSARY.map((g) => (
+            <div key={g.term} className="col" style={{ gap: 2 }}>
+              <b style={{ fontSize: 14, color: 'var(--gold)' }}>{g.term}</b>
+              <span className="small" style={{ color: '#dbeaff', lineHeight: 1.4 }}>{g.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <GhostButton onClick={() => { fx.tap(); act((g) => resetTips(g)); setTipsReset(true); }}>{tipsReset ? 'Tips will show again' : 'Show screen tips again'}</GhostButton>
 
       <Divider label="Backup" />
       <span className="small muted">Your save lives only on this phone. Export a backup now and then, especially before clearing browser data or switching phones.</span>

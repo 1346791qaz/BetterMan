@@ -12,6 +12,7 @@ import { act, saveNow, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
+import { Tip, useStepOnOpen } from '../ui/Tutorial';
 
 type Bench = 'armor' | 'arms' | 'brew' | 'upgrade' | 'repair';
 const BENCH: Record<Bench, { label: string; group: Group; blurb: string }> = {
@@ -43,6 +44,7 @@ function CostList({ cost }: { cost: Cost }) {
 export function Workbench() {
   const s = useGame()!;
   const nav = useNav();
+  useStepOnOpen('workbench');
   const [bench, setBench] = useState<Bench>('armor');
   const [jobId, setJobId] = useState(s.jobs[0]?.id ?? '');
   const [slot, setSlot] = useState<Slot>('body');
@@ -83,6 +85,7 @@ export function Workbench() {
 
   return (
     <Screen title="Workbench" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
+      <Tip id="workbench" />
       <div className="seg">
         {(Object.keys(BENCH) as Bench[]).map((b) => <button key={b} className={bench === b ? 'on' : ''} style={{ position: 'relative' }} onClick={() => switchBench(b)}>
             {BENCH[b].label}

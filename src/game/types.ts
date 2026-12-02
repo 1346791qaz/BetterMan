@@ -148,6 +148,7 @@ export interface GameState {
   gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
   bazaar?: { day: string; stall: StallItem[]; bought: string[] };
   travellers?: import('./travellers').TravellerState;
+  tutorial?: { steps: string[]; tips: string[]; finished?: boolean; finishSeen?: boolean };
 }
 
 export interface CompletionResult {

@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon';
 import { GhostButton, GoldButton, Screen } from '../ui/kit';
 import { ItemCard } from './JobDetail';
 import type { Rarity } from '../game/types';
+import { Tip } from '../ui/Tutorial';
 
 export function Inventory({ tab: initial }: { tab?: string }) {
   const s = useGame()!;
@@ -20,6 +21,7 @@ export function Inventory({ tab: initial }: { tab?: string }) {
 
   return (
     <Screen title="Inventory" sub={`${s.hero.crowns.toLocaleString()} Crowns`} onBack={nav.back}>
+      <Tip id="inventory" />
       <div className="seg">
         {[['items', 'Items'], ['gear', `Gear (${bagGear.length})`], ['materials', 'Materials']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => { fx.tap(); setTab(k); }}>{l}</button>

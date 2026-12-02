@@ -11,6 +11,7 @@ import type {
   AwayReport, BoonDef, CompletionResult, Crate, Duty, GameState, Group, Item, Job, LootDrop, Rarity, Relic, Slot,
 } from './types';
 import { isBroken, wearJob, WEAR_PER_DUTY } from './wear';
+import { markStep } from './tutorial';
 
 // ======================= Caps and constants =======================
 export const BASE_WARD_CAP = 3;
@@ -71,6 +72,7 @@ export function newGame(opts: {
     daily: freshDaily(today),
     pity: 0,
     seq: newSeed(),
+    tutorial: { steps: [], tips: [] },
   };
   // Starter kit: one item for each job's main hand and a welcome crate.
   const r = rng(s.seq);
@@ -493,6 +495,8 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
     log(s, 'clear', 'Every duty cleared today.', at);
   }
 
+  markStep(s, 'duty');
+
   // Gear wear
   for (const name of wearJob(s, job.id, WEAR_PER_DUTY)) side.push(`${name} broke! Repair it at the Workbench.`);
 
@@ -712,6 +716,7 @@ export function openCrate(s: GameState, crateId: string, now = new Date()): Loot
   const crate = s.crates.find((c) => c.id === crateId);
   if (!crate) return [];
   s.crates = s.crates.filter((c) => c.id !== crateId);
+  markStep(s, 'crate');
   const r = rng(crate.seed);
   const job = jobById(s, crate.jobId) ?? s.jobs[0];
   const lv = job ? jobLevel(job.exp).level : 1;
