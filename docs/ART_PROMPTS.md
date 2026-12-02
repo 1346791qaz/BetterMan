@@ -125,3 +125,147 @@ STYLE: match the attached reference image exactly. Crisp 16-bit console RPG pixe
 | `traveller_isolde.png` | PORTRAIT: Lady Isolde Vane, a poised noblewoman with pale pink gown, pearl circlet and a cool appraising look. |
 | `traveller_tamsin.png` | PORTRAIT: Tamsin Reed the bard, a cheerful young woman with a rose-colored feathered cap, a lute neck over her shoulder. |
 | `traveller_gorm.png` | PORTRAIT: Gorm the wandering smith, a broad bearded dwarf-like man with a leather apron, soot, and a heavy hammer on his shoulder. |
+
+---
+
+# Polish pack (round 3)
+
+Same workflow as before: a new ChatGPT chat, attach one of your existing hero or monster images as the style reference, then send each batch prompt. Ask for **individual PNGs with transparent backgrounds, zipped, using exactly these file names** (the line at the end of each batch does this). Do the batches in order; each one is usable on its own.
+
+## Icon style block (end batches B, C and D with this)
+
+```
+STYLE: match the attached reference image. Crisp 16-bit console RPG pixel art ICON, limited palette of about 16 colors, clean dark 1-pixel outline, cel shading lit from the upper left. The object is centered, seen at a slight three-quarter angle, filling about 80 percent of the square. Fully transparent background, no frame, no border, no text, no shadow. Each icon a separate square image.
+
+Export every icon as its own PNG with a transparent background, using exactly the file names listed, and give me all of them in one zip file. Do not combine them into one sheet.
+```
+
+## Batch A: identity (4 images, no style block)
+
+`app_icon.png`:
+```
+App icon for a retro 16-bit fantasy RPG habit tracker called BetterMan, "the habit RPG for dads and dudes". A glowing pale-blue crystal floating above a sturdy steel shield with a small golden hammer and sword crossed behind it. Deep royal-blue background with a soft radial glow. Crisp pixel art like the attached reference, bold readable silhouette that still reads at 48 pixels. Square, edge to edge, no text, no rounded corners, no border.
+```
+
+`logo.png`:
+```
+Logo wordmark "BETTERMAN" for a retro 16-bit fantasy RPG, in the style of classic 1990s console RPG title logos: chunky beveled gold metal letters with a dark outline, a small pale-blue crystal set between "BETTER" and "MAN", a short sword underlining the word. Pixel art like the attached reference. Fully transparent background, wide horizontal image, no other text.
+```
+
+`title_art.png`:
+```
+Tall portrait title-screen illustration for a retro 16-bit fantasy RPG. Seen from behind, a regular modern dad in a hoodie and jeans stands on a hill at dusk, a small toolbox in one hand, looking toward a cozy house with warm lit windows. Above the house a huge glowing pale-blue crystal floats in a starry royal-blue sky. Crisp pixel art like the attached reference, limited palette, no blur. Leave the top 25 percent mostly sky so a logo can sit there. No text, no border. Portrait 2:3.
+```
+
+`crate_open_burst.png`:
+```
+A burst of golden light and sparkles radiating outward from the center, used behind treasure opening in a retro 16-bit RPG. Crisp pixel art, transparent background, square, no objects, no text.
+```
+
+## Batch B: crates (10 icons, then the icon style block)
+
+One message: "Make these 10 icons:" then the list, then the icon style block.
+
+| File | Icon |
+|---|---|
+| `crate_common_closed.png` | a plain wooden treasure crate with iron bands, closed |
+| `crate_common_open.png` | the same plain wooden crate, lid open, a soft white glow inside |
+| `crate_uncommon_closed.png` | a sturdy green-painted chest with brass corners, closed |
+| `crate_uncommon_open.png` | the same green chest open, green glow inside |
+| `crate_rare_closed.png` | a blue lacquered chest with silver trim and a crystal clasp, closed |
+| `crate_rare_open.png` | the same blue chest open, blue glow inside |
+| `crate_epic_closed.png` | a purple ornate chest with gold filigree and a glowing gem lock, closed |
+| `crate_epic_open.png` | the same purple chest open, violet light pouring out |
+| `crate_legendary_closed.png` | a gleaming golden chest with engraved crystal inlays, faint radiance, closed |
+| `crate_legendary_open.png` | the same golden chest open, brilliant gold light and sparkles pouring out |
+
+## Batch C: gear icons (25 icons, then the icon style block)
+
+Send in two messages (10 armor, 15 weapons). The game tints the frame by rarity, so draw each item in plain good-quality steel, leather and cloth.
+
+Armor and accessories:
+
+| File | Icon |
+|---|---|
+| `gear_head.png` | a steel helmet with a short nasal guard |
+| `gear_body.png` | a steel breastplate over a blue tunic |
+| `gear_hands.png` | a pair of leather-and-steel gauntlets |
+| `gear_legs.png` | steel-plated leg greaves |
+| `gear_feet.png` | a pair of sturdy leather boots with steel toe caps |
+| `gear_off.png` | a round kite shield with a pale-blue crystal emblem |
+| `gear_ears.png` | a pair of small silver earrings with blue gems |
+| `gear_neck.png` | a silver pendant necklace with a pale-blue crystal |
+| `gear_wrist.png` | a leather bracer with a silver plate |
+| `gear_ring.png` | a gold ring with a blue gem |
+
+Main-hand weapons (one per gear theme):
+
+| File | Icon |
+|---|---|
+| `weapon_vowkeeper.png` | a slim elegant sword with a rose-shaped guard |
+| `weapon_guardian.png` | a heavy flanged mace with a small house crest on the head |
+| `weapon_shepherd.png` | a wooden shepherd's crook with a little brass bell |
+| `weapon_scholar.png` | a staff topped with a large feather quill |
+| `weapon_purifier.png` | a long broom with a glowing blue crystal bound to the handle |
+| `weapon_wellspring.png` | a slender rod topped with a floating water-blue crystal |
+| `weapon_woodwright.png` | a big iron framing hammer with a wooden handle |
+| `weapon_verdant.png` | a curved steel pruning sickle with a green-wrapped grip |
+| `weapon_tinker.png` | an oversized steel wrench with brass fittings |
+| `weapon_ember.png` | a broad chef's knife with a faint orange heat glow on the edge |
+| `weapon_tidewarden.png` | a three-pronged sea trident with a coral-wrapped shaft |
+| `weapon_steward.png` | a large gilded fountain pen used like a sword |
+| `weapon_bard.png` | a lute with a carved neck and a small gold star |
+| `weapon_pilgrim.png` | a knotted wooden walking staff with a leather strap |
+| `weapon_sage.png` | a tall prayer staff with a ring of hanging beads at the top |
+
+## Batch D: job emblems (15 icons, then the icon style block)
+
+Small heraldic badges shown on every job. Each one: a rounded shield-shaped badge with a dark outline, colored background, and a simple white-and-gold symbol in the middle.
+
+| File | Badge |
+|---|---|
+| `emblem_vowkeeper.png` | rose-red badge, two interlocked gold rings |
+| `emblem_guardian.png` | royal-blue badge, a shield sheltering a small figure |
+| `emblem_shepherd.png` | warm brown badge, a paw print |
+| `emblem_scholar.png` | indigo badge, an open book |
+| `emblem_purifier.png` | teal badge, a broom with sparkles |
+| `emblem_wellspring.png` | sky-blue badge, a water droplet |
+| `emblem_woodwright.png` | oak-brown badge, a hammer and a saw crossed |
+| `emblem_verdant.png` | leaf-green badge, a sprouting seedling |
+| `emblem_tinker.png` | steel-gray badge, a gear and a wrench |
+| `emblem_ember.png` | orange badge, a frying pan with a flame |
+| `emblem_tidewarden.png` | sea-blue badge, a wave |
+| `emblem_steward.png` | gold badge, a coin stack and a key |
+| `emblem_bard.png` | violet badge, a music note |
+| `emblem_pilgrim.png` | forest-green badge, a boot print and a compass star |
+| `emblem_sage.png` | lavender badge, a crescent moon over a candle |
+
+## Batch E: materials (30 icons, then the icon style block, optional)
+
+Small, simple, readable at 32 pixels. Two messages of 15.
+
+| File | Icon | File | Icon |
+|---|---|---|---|
+| `mat_dewcap.png` | a green herb sprig with dew drops | `mat_briar.png` | a thorny brown twig |
+| `mat_honeyamber.png` | a golden amber chunk | `mat_bristle.png` | a tuft of coarse brown fur |
+| `mat_thornhide.png` | a scrap of leathery hide with thorns | `mat_heartseed.png` | a glowing red heart-shaped seed |
+| `mat_seasalt.png` | a pile of white salt crystals | `mat_driftwood.png` | a bleached driftwood piece |
+| `mat_pearl.png` | a shimmering pearl | `mat_crabshell.png` | a teal glassy crab shell fragment |
+| `mat_brine.png` | a small vial of blue sea water | `mat_bellmetal.png` | a cracked bronze bell shard |
+| `mat_glimmer.png` | a rough ore chunk with gold flecks | `mat_quarrystone.png` | a gray cut stone block |
+| `mat_emberstone.png` | an orange glowing stone | `mat_cinder.png` | a pile of black ash with embers |
+| `mat_slagscale.png` | a black scale with lava cracks | `mat_furnacecore.png` | a glowing molten orb in an iron cage |
+| `mat_gloamcap.png` | a purple glowing mushroom | `mat_ironwood.png` | a dark heavy log |
+| `mat_moonsilk.png` | a spool of pale shimmering thread | `mat_mothdust.png` | a small pouch of glittering violet dust |
+| `mat_antler.png` | a mossy antler tine | `mat_lanternheart.png` | a blue flame in a tiny iron cage |
+| `mat_skyglass.png` | a pale-blue crystal shard | `mat_prismsand.png` | a small pile of rainbow sand |
+| `mat_voidglass.png` | a dark violet glass shard | `mat_starcrystal.png` | a bright star-shaped crystal |
+| `mat_echo.png` | a ghostly translucent ribbon fragment | `mat_sovtear.png` | a glowing violet teardrop gem |
+
+## Batch F: victory poses (9 images, hero style block from the top of this file, optional)
+
+Same descriptions as the heroes table, with: `POSE: victory, facing left, weapon raised high in triumph, big grin.` Files: `hero_husband_victory.png`, `hero_father_victory.png`, `hero_janitor_victory.png`, `hero_hygienist_victory.png`, `hero_carpenter_victory.png`, `hero_gardener_victory.png`, `hero_hearth_victory.png`, `hero_upkeep_victory.png`, `hero_craft_victory.png`.
+
+## Music
+
+No need to generate. I'll source free-licensed (CC0) chiptune tracks for the title, Home and battle unless you'd rather pick your own.
