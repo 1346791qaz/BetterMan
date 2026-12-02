@@ -114,19 +114,20 @@ export function AdventureScreen() {
 
       {ZONES.map((z) => {
         const cleared = s.adventure?.cleared.includes(z.key);
+        const zOpen = zoneOpenForGathering(s, z.key);
         return (
-          <motion.div key={z.key} whileTap={z.open ? { scale: 0.98 } : undefined} className="panel col"
-            style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: z.open ? 1 : 0.55 }}>
+          <motion.div key={z.key} whileTap={zOpen ? { scale: 0.98 } : undefined} className="panel col"
+            style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: zOpen ? 1 : 0.55 }}>
             <div style={{ height: 110, backgroundImage: `url(${bgUrl(z.bg)})`, backgroundSize: 'cover', backgroundPosition: 'center 65%', imageRendering: 'pixelated', position: 'relative' }}>
               {cleared && <span className="rarity-tag" style={{ position: 'absolute', top: 8, right: 8, color: '#ffe27a', borderColor: '#ffe27a', background: 'rgba(0,0,0,.4)' }}>Cleared</span>}
             </div>
             <div className="col" style={{ padding: '0 14px 14px', gap: 6 }}>
               <div className="spread"><b className="serif" style={{ fontSize: 17 }}>{z.name}</b><span className="small muted">Lv {z.band[0]}-{z.band[1]}</span></div>
               <span className="small" style={{ color: '#c3cadb' }}>{z.blurb}</span>
-              {z.open ? (
+              {zOpen ? (
                 <GoldButton disabled={!tokens || !party.length} onClick={() => begin(z.key)}>{tokens ? `Enter · 1 token` : 'No tokens left'}</GoldButton>
               ) : (
-                <span className="small muted"><Icon name="lock" size={14} /> Coming in a later update</span>
+                <span className="small muted"><Icon name="lock" size={14} /> Opens when a job reaches Lv {z.band[0]}</span>
               )}
             </div>
           </motion.div>

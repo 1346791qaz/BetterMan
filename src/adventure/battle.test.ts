@@ -75,4 +75,35 @@ describe('battle engine', () => {
     }
     expect(wins).toBeGreaterThanOrEqual(12); // winnable but not trivial
   });
+
+  it('every zone is clearable on auto by a reasonably geared party, and gear matters late', () => {
+    const gear = (L: number, f: number, a: string, b: string) => { const bud = 13.2 * (4 + 1.2 * L) * f; return { [a]: bud * 0.6, [b]: bud * 0.3 }; };
+    const geared = (L: number, f: number) => [
+      makeHero({ jobId: 'a', name: 'Father', group: 'hearth', theme: 'guardian', level: L, stats: gear(L, f, 'Vitality', 'Resolve') }, 0),
+      makeHero({ jobId: 'b', name: 'Hygienist', group: 'upkeep', theme: 'wellspring', level: L, stats: gear(L, f, 'Mind', 'Spirit') }, 1),
+      makeHero({ jobId: 'c', name: 'Gardener', group: 'craft', theme: 'verdant', level: L, stats: gear(L, f, 'Might', 'Precision') }, 2),
+    ];
+    const rate = (zi: number, L: number, f: number) => {
+      const z = ZONES[zi];
+      let wins = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const p = geared(L, f);
+        let ok = true;
+        z.encounters.forEach((enc, i) => {
+          if (!ok) return;
+          const b = newBattle(p, enc.map((k, j) => makeEnemy(k, L, j, i === z.encounters.length - 1)), seed * 100 + i);
+          autoplay(b);
+          if (b.outcome !== 'win') ok = false;
+          p.forEach(recover);
+        });
+        if (ok) wins++;
+      }
+      return wins / 20;
+    };
+    for (let zi = 1; zi < ZONES.length; zi++) {
+      expect(ZONES[zi].encounters.length).toBe(6);
+      expect(rate(zi, ZONES[zi].band[0], 0.5)).toBeGreaterThanOrEqual(0.75);
+    }
+    expect(rate(4, 40, 0)).toBeLessThan(0.5); // the Spire needs gear
+  });
 });
