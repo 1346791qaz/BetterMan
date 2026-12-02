@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { STARTER_BOONS, STARTER_JOBS, themeOf } from '../game/data';
 import { newGame } from '../game/engine';
-import { importSave, startGame } from '../store';
+import { createProfile, importAsNewProfile } from '../store';
+import { PinPad } from '../ui/PinPad';
 import { Icon } from '../ui/Icon';
-import { Crystal, GhostButton, GoldButton, GroupLabel, JobBadge, RarityTag } from '../ui/kit';
+import { Crystal, GhostButton, GoldButton, GroupLabel, JobBadge, RarityTag, Sheet } from '../ui/kit';
 import type { Rarity } from '../game/types';
 import { resizeImage } from '../ui/image';
 
-export function Onboarding() {
+export function Onboarding({ onCancel }: { onCancel?: () => void }) {
   const [step, setStep] = useState(0);
+  const [pin, setPin] = useState<string | undefined>();
+  const [pinSheet, setPinSheet] = useState(false);
   const [name, setName] = useState('');
   const [portrait, setPortrait] = useState<string | undefined>();
   const [jobs, setJobs] = useState(STARTER_JOBS.map((j) => ({ ...j, on: true })));
@@ -27,7 +30,7 @@ export function Onboarding() {
       now: new Date(),
     });
     fx.levelUp();
-    startGame(s);
+    createProfile(s, pin);
   };
 
   return (
@@ -67,6 +70,14 @@ export function Onboarding() {
                     <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setPortrait(await resizeImage(f, 480)); }} />
                   </label>
                 </div>
+                <button className="panel row" style={{ textAlign: 'left' }} onClick={() => { fx.tap(); if (pin) setPin(undefined); else setPinSheet(true); }}>
+                  <Icon name="lock" size={22} color={pin ? '#f0d48e' : '#9fb8e0'} />
+                  <span className="grow col" style={{ gap: 2 }}>
+                    <b>{pin ? 'PIN set' : 'Add a PIN (optional)'}</b>
+                    <span className="small muted">{pin ? 'Tap to remove it.' : 'Keeps others on this phone out of your hero.'}</span>
+                  </span>
+                  {pin && <Icon name="check" color="#86d69c" stroke={2.4} />}
+                </button>
                 <GoldButton onClick={next}>Continue</GoldButton>
                 <label className="btn-ghost" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
                   <Icon name="upload" size={16} /> Restore from a backup
@@ -74,7 +85,7 @@ export function Onboarding() {
                     const f = e.target.files?.[0];
                     if (!f) return;
                     try {
-                      await importSave(f);
+                      await importAsNewProfile(f);
                       fx.levelUp();
                     } catch (err) {
                       fx.error();
@@ -131,7 +142,17 @@ export function Onboarding() {
             )}
           </motion.div>
         </AnimatePresence>
+        {onCancel && step === 0 && <GhostButton onClick={onCancel}>Back to heroes</GhostButton>}
       </div>
+      <AnimatePresence>
+        {pinSheet && (
+          <Sheet onClose={() => setPinSheet(false)}>
+            <div style={{ paddingTop: 18 }}>
+              <PinPad mode="create" title="Choose a PIN" onCancel={() => setPinSheet(false)} onSubmit={(p) => { setPin(p); setPinSheet(false); fx.ward(); return true; }} />
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

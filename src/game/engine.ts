@@ -1,5 +1,5 @@
 import {
-  addDays, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, newSeed, rng, uid, weekKey, weekday,
+  addDays, dueByDate, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, newSeed, rng, uid, weekKey, weekday,
   RARITY_NAMES, type Rng,
 } from './core';
 import {
@@ -468,7 +468,7 @@ export function dueSummary(s: GameState, at = new Date()) {
     if (c.type === 'daily') items.push({ name: d.name, note: 'tonight', sort: day });
     else if (c.type === 'every') {
       const left = daysBetween(day, c.nextDue);
-      items.push({ name: d.name, note: left <= 0 ? 'tonight' : `${left + 1}d left`, sort: c.nextDue });
+      items.push({ name: d.name, note: left <= 0 ? 'last day' : `due ${dueByDate(c.nextDue, s.settings.dayResetHour).replace(/^\w+, /, '')}`, sort: c.nextDue });
     } else if (c.type === 'weekly') {
       const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
       items.push({ name: d.name, note: `${count}/${c.perWeek} this wk`, sort: addDays(weekKey(day), 6) });

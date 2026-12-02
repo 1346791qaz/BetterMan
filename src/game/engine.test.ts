@@ -232,8 +232,23 @@ describe('reminders', () => {
     addDuty(s, { jobId: s.jobs[2].id, name: 'Sheets', cadence: { type: 'every', n: 3, nextDue: '2026-12-03' }, effort: 'standard' }, at('2026-12-01'));
     const sum = dueSummary(s, at('2026-12-01', 7));
     expect(sum.title).toBe('BetterMan · 3 due');
-    expect(sum.body).toBe('Floss (tonight) · Sheets (3d left) · Fix door (due Sat)');
+    expect(sum.body).toBe('Floss (tonight) · Sheets (due Dec 4) · Fix door (due Sat)');
     completeDuty(s, floss.id, at('2026-12-01', 9));
     expect(dueSummary(s, at('2026-12-01', 12)).count).toBe(2);
+  });
+});
+
+describe('every-N wording', () => {
+  it('shows the calendar due date and moves it N past the current one on completion', async () => {
+    const { everyDueText, dueByDate } = await import('./core');
+    const s = game();
+    // 30-day duty created Dec 1: due by Dec 31 (end of Dec 30 game day)
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Filters', cadence: { type: 'every', n: 30, nextDue: addDays('2026-12-01', 29) }, effort: 'standard' }, at('2026-12-01'));
+    const c = () => s.duties[0].cadence as { nextDue: string };
+    expect(everyDueText(c().nextDue, '2026-12-01', 4)).toBe('Due by Thu, Dec 31 · 30 days left');
+    completeDuty(s, d.id, at('2026-12-02'));
+    expect(dueByDate(c().nextDue, 4)).toBe('Sat, Jan 30');
+    expect(canComplete(s.duties[0], '2026-12-15')).toBe(false); // one completion per cycle
+    expect(canComplete(s.duties[0], '2026-12-31')).toBe(true);
   });
 });

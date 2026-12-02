@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
-import { addDays, daysBetween, deadlineText, fmt, weekKey } from '../game/core';
+import { daysBetween, deadlineText, dueByDate, everyDueText, fmt, weekday, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
 import { bonuses, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
 import type { Duty, GameState } from '../game/types';
@@ -25,13 +25,6 @@ function previewExp(s: GameState, d: Duty, day: string) {
   return Math.round(eff.exp * (1 + chain) * mom * (1 + b.jobExp / 100));
 }
 
-function dayName(target: string, day: string) {
-  const n = daysBetween(day, target);
-  if (n <= 0) return 'today';
-  if (n === 1) return 'tomorrow';
-  return new Date(`${target}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
-}
-
 function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
   const c = d.cadence;
   if (c.type === 'honeydo') {
@@ -45,9 +38,9 @@ function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
   }
   if (c.type === 'every') {
     if (st === 'skipped') return 'Skipped, Chain held';
-    if (st === 'done') return `Done · next window opens ${dayName(addDays(c.nextDue, -(c.n - 1)), day)}`;
-    if (st === 'rest') return `Next window opens ${dayName(addDays(c.nextDue, -(c.n - 1)), day)}`;
-    return deadlineText(c.nextDue, day, reset);
+    if (st === 'done') return `Done · next due by ${dueByDate(c.nextDue, reset)}`;
+    if (st === 'rest') return `Next due by ${dueByDate(c.nextDue, reset)}`;
+    return everyDueText(c.nextDue, day, reset);
   }
   if (st === 'rest') return 'Rest day';
   if (st === 'skipped') return 'Skipped, Chain held';
@@ -81,7 +74,7 @@ export function Duties({ honey }: { honey?: boolean }) {
   const empty = groups.every((g) => g.items.length === 0);
 
   return (
-    <Screen title={mode === 'honey' ? 'Honey-Do Quests' : 'Duty Board'} sub={WEEKDAYS[(new Date().getDay() + 6) % 7]} onBack={nav.back}
+    <Screen title={mode === 'honey' ? 'Honey-Do Quests' : 'Duty Board'} sub={WEEKDAYS[weekday(day)]} onBack={nav.back}
       right={<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button>}>
       <div className="seg">
         <button className={mode === 'duties' ? 'on' : ''} onClick={() => { fx.tap(); setMode('duties'); }}>Duties</button>

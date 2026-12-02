@@ -1,41 +1,116 @@
-import { get, set, del } from 'idb-keyval';
+import { del, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
-import { processDays } from './game/engine';
+import { heroLevel } from './game/core';
+import { processDays, totalExp } from './game/engine';
 import type { GameState } from './game/types';
-import { isNative, scheduleReminders, shareBackup } from './native';
+import { isNative, scheduleAllReminders, shareBackup } from './native';
 
-const KEY = 'betterman-save-v1';
+// ---------- Storage layout ----------
+// betterman-profiles-v1 : ProfileIndex (names, portraits, PIN hashes)
+// betterman-save-<id>   : one GameState per profile
+// betterman-save-v1     : legacy single save, migrated into the first profile
+const INDEX_KEY = 'betterman-profiles-v1';
+const LEGACY_KEY = 'betterman-save-v1';
+const saveKey = (id: string) => `betterman-save-${id}`;
+export const MAX_PROFILES = 8;
+
+export interface Profile {
+  id: string;
+  name: string;
+  portrait?: string;
+  level: number;
+  pinHash?: string;
+  pinSalt?: string;
+  createdAt: number;
+  lastUsed: number;
+}
+interface ProfileIndex { profiles: Profile[] }
+
+let index: ProfileIndex = { profiles: [] };
+let currentId: string | null = null;
 let state: GameState | null = null;
 let loaded = false;
 const subs = new Set<() => void>();
 let saveTimer: number | undefined;
+let remindTimer: number | undefined;
+let version = 0;
 
-const emit = () => subs.forEach((f) => f());
+const emit = () => {
+  version++;
+  subs.forEach((f) => f());
+};
+const subscribe = (f: () => void) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+function saveIndex() {
+  return set(INDEX_KEY, index).catch((e) => console.error('Profile index save failed', e));
+}
+
+function syncProfileMeta() {
+  if (!state || !currentId) return;
+  const p = index.profiles.find((x) => x.id === currentId);
+  if (!p) return;
+  p.name = state.hero.name;
+  p.portrait = state.hero.portrait;
+  p.level = heroLevel(totalExp(state)).level;
+  p.lastUsed = Date.now();
+}
 
 function persist() {
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
-    if (state) set(KEY, state).catch((e) => console.error('Save failed', e));
+    if (state && currentId) {
+      set(saveKey(currentId), state).catch((e) => console.error('Save failed', e));
+      syncProfileMeta();
+      saveIndex();
+    }
   }, 150);
+  planReminders();
+}
+
+/** Reminders for every profile on this phone, re-planned after any change. */
+export const replanReminders = () => planReminders();
+function planReminders() {
   window.clearTimeout(remindTimer);
-  remindTimer = window.setTimeout(() => {
-    if (state) scheduleReminders(state).catch((e) => console.warn('Reminder scheduling failed', e));
+  remindTimer = window.setTimeout(async () => {
+    try {
+      const all = await Promise.all(
+        index.profiles.map(async (p, slot) => ({
+          slot,
+          name: p.name,
+          state: p.id === currentId && state ? state : ((await get(saveKey(p.id))) as GameState | undefined) ?? null,
+        })),
+      );
+      await scheduleAllReminders(all.filter((x) => x.state) as { slot: number; name: string; state: GameState }[]);
+    } catch (e) {
+      console.warn('Reminder scheduling failed', e);
+    }
   }, 1500);
 }
-let remindTimer: number | undefined;
 
+// ---------- Loading ----------
 export async function loadGame() {
   try {
-    state = ((await get(KEY)) as GameState | undefined) ?? null;
+    index = ((await get(INDEX_KEY)) as ProfileIndex | undefined) ?? { profiles: [] };
+    const legacy = (await get(LEGACY_KEY)) as GameState | undefined;
+    if (legacy && index.profiles.length === 0) {
+      const id = newId();
+      await set(saveKey(id), legacy);
+      index.profiles.push({ id, name: legacy.hero.name, portrait: legacy.hero.portrait, level: heroLevel(totalExp(legacy)).level, createdAt: legacy.createdAt, lastUsed: Date.now() });
+      await saveIndex();
+      await del(LEGACY_KEY);
+    }
   } catch (e) {
     console.error('Load failed', e);
-    state = null;
   }
+  // One hero with no PIN: go straight in, no picker.
+  const only = index.profiles.length === 1 ? index.profiles[0] : null;
+  if (only && !only.pinHash) await openProfile(only.id);
   loaded = true;
-  if (state) {
-    processDays(state);
-    persist();
-  }
   try {
     await navigator.storage?.persist?.();
   } catch {
@@ -44,27 +119,103 @@ export async function loadGame() {
   emit();
 }
 
-export function useGame() {
-  return useSyncExternalStore(
-    (f) => {
-      subs.add(f);
-      return () => subs.delete(f);
-    },
-    () => state,
-  );
+async function openProfile(id: string) {
+  const s = (await get(saveKey(id))) as GameState | undefined;
+  if (!s) return false;
+  currentId = id;
+  state = s;
+  processDays(state);
+  persist();
+  emit();
+  return true;
 }
 
-export const isLoaded = () => loaded;
+// ---------- PIN ----------
+async function hashPin(pin: string, salt: string) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 120_000, hash: 'SHA-256' }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+
+export async function checkPin(id: string, pin: string) {
+  const p = index.profiles.find((x) => x.id === id);
+  if (!p) return false;
+  if (!p.pinHash || !p.pinSalt) return true;
+  return (await hashPin(pin, p.pinSalt)) === p.pinHash;
+}
+
+/** Open a profile, checking its PIN if it has one. */
+export async function signIn(id: string, pin = '') {
+  if (!(await checkPin(id, pin))) return false;
+  return openProfile(id);
+}
+
+export async function setPin(id: string, pin: string | null) {
+  const p = index.profiles.find((x) => x.id === id);
+  if (!p) return;
+  if (pin) {
+    p.pinSalt = newId() + newId();
+    p.pinHash = await hashPin(pin, p.pinSalt);
+  } else {
+    delete p.pinHash;
+    delete p.pinSalt;
+  }
+  await saveIndex();
+  emit();
+}
+
+export const hasPin = (id: string | null) => !!index.profiles.find((x) => x.id === id)?.pinHash;
+
+// ---------- Profiles ----------
+export function signOut() {
+  window.clearTimeout(saveTimer);
+  if (state && currentId) {
+    set(saveKey(currentId), state);
+    syncProfileMeta();
+    saveIndex();
+  }
+  state = null;
+  currentId = null;
+  emit();
+}
+
+export async function createProfile(s: GameState, pin?: string) {
+  const id = newId();
+  index.profiles.push({ id, name: s.hero.name, portrait: s.hero.portrait, level: 1, createdAt: Date.now(), lastUsed: Date.now() });
+  await set(saveKey(id), s);
+  await saveIndex();
+  if (pin) await setPin(id, pin);
+  currentId = id;
+  state = s;
+  persist();
+  emit();
+}
+
+export async function deleteProfile(id: string) {
+  index.profiles = index.profiles.filter((p) => p.id !== id);
+  await del(saveKey(id));
+  await saveIndex();
+  if (currentId === id) {
+    state = null;
+    currentId = null;
+  }
+  planReminders();
+  emit();
+}
+
+// ---------- Hooks ----------
+export function useGame() {
+  return useSyncExternalStore(subscribe, () => state);
+}
 export function useLoaded() {
-  return useSyncExternalStore(
-    (f) => {
-      subs.add(f);
-      return () => subs.delete(f);
-    },
-    () => loaded,
-  );
+  return useSyncExternalStore(subscribe, () => loaded);
+}
+export function useProfiles() {
+  useSyncExternalStore(subscribe, () => version);
+  return { profiles: index.profiles, currentId };
 }
 export const getGame = () => state;
+export const getCurrentId = () => currentId;
 
 /** Run a mutation on a copy of the state, commit it and save. */
 export function act<T>(fn: (s: GameState) => T): T {
@@ -77,50 +228,63 @@ export function act<T>(fn: (s: GameState) => T): T {
   return out;
 }
 
-export function startGame(s: GameState) {
-  state = s;
-  persist();
-  emit();
-}
-
-export async function wipeGame() {
-  state = null;
-  await del(KEY);
-  emit();
-}
-
+// ---------- Backup ----------
 export async function exportSave() {
   if (!state) return;
-  const d0 = new Date();
-  const name0 = `betterman-backup-${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}.json`;
+  const d = new Date();
+  const slug = state.hero.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '') || 'hero';
+  const name = `betterman-${slug}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const json = JSON.stringify(state);
   if (isNative) {
-    await shareBackup(JSON.stringify(state), name0);
+    await shareBackup(json, name);
     return;
   }
-  const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  const d = new Date();
-  a.download = `betterman-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export async function importSave(file: File) {
-  const text = await file.text();
-  const data = JSON.parse(text) as GameState;
+async function readBackup(file: File) {
+  const data = JSON.parse(await file.text()) as GameState;
   if (data?.version !== 1 || !Array.isArray(data.jobs) || !data.hero) throw new Error('This file is not a BetterMan save.');
+  processDays(data);
+  return data;
+}
+
+/** Replace the signed-in hero with a backup. */
+export async function importSave(file: File) {
+  const data = await readBackup(file);
+  if (!currentId) {
+    await createProfile(data);
+    return;
+  }
   state = data;
-  processDays(state);
   persist();
   emit();
 }
 
-// Re-check the calendar when the app comes back to the foreground.
+/** Restore a backup as a brand-new hero (used on the setup screen). */
+export async function importAsNewProfile(file: File) {
+  await createProfile(await readBackup(file));
+}
+
+// ---------- Lifecycle ----------
+// Re-check the calendar on return; lock PIN-protected heroes after 5 minutes away.
+let hiddenAt = 0;
+const LOCK_AFTER_MS = 5 * 60_000;
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state) {
-      act((s) => processDays(s));
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      return;
     }
+    if (!state) return;
+    if (hasPin(currentId) && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) {
+      signOut();
+      return;
+    }
+    act((s) => processDays(s));
   });
 }

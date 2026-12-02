@@ -10,18 +10,19 @@ export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? 'dev';
 export const RELEASES_URL = 'https://github.com/1346791qaz/BetterMan/releases/latest';
 
 const ID_BASE = 1000;
+const ID_SLOT = 400; // ids per profile: 7 days x 50
 const DAYS_AHEAD = 7;
 
 /**
- * Re-plan every reminder for the next week. Each notification's text is computed for its own moment,
- * so it lists what will still be due then, given everything logged so far. Called after every change.
+ * Re-plan every reminder for every hero on this phone for the next week. Each notification's text is
+ * computed for its own moment, so it lists what will still be due then. Called after every change.
  */
-export async function scheduleReminders(s: GameState) {
+export async function scheduleAllReminders(heroes: { slot: number; name: string; state: GameState }[]) {
   if (!isNative) return { scheduled: 0, exact: false };
   const perm = await LocalNotifications.checkPermissions();
   if (perm.display !== 'granted') return { scheduled: 0, exact: false, blocked: true };
   const pending = await LocalNotifications.getPending();
-  const mine = pending.notifications.filter((n) => n.id >= ID_BASE && n.id < ID_BASE + 1000);
+  const mine = pending.notifications.filter((n) => n.id >= ID_BASE && n.id < ID_BASE + ID_SLOT * 10);
   if (mine.length) await LocalNotifications.cancel({ notifications: mine.map((n) => ({ id: n.id })) });
 
   let exact = false;
@@ -32,25 +33,30 @@ export async function scheduleReminders(s: GameState) {
   }
 
   const now = new Date();
-  const list = reminders(s).filter((r) => r.on);
+  const many = heroes.length > 1;
   const out = [];
-  for (let d = 0; d < DAYS_AHEAD; d++) {
-    for (let i = 0; i < list.length; i++) {
-      const [h, m] = list[i].time.split(':').map(Number);
-      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m, 0, 0);
-      if (at <= now) continue;
-      const sum = dueSummary(s, at);
-      if (s.settings.remindersQuiet && sum.count === 0) continue;
-      out.push({
-        id: ID_BASE + d * 50 + i,
-        title: sum.title,
-        body: sum.body,
-        largeBody: sum.body.split(' · ').join('\n'),
-        smallIcon: 'ic_stat_crystal',
-        iconColor: '#8fdcff',
-        schedule: { at, allowWhileIdle: true },
-        isExactNotification: exact,
-      });
+  for (const h of heroes) {
+    const s = h.state;
+    const list = reminders(s).filter((r) => r.on);
+    for (let d = 0; d < DAYS_AHEAD; d++) {
+      for (let i = 0; i < list.length && i < 50; i++) {
+        const [hh, mm] = list[i].time.split(':').map(Number);
+        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, hh, mm, 0, 0);
+        if (at <= now) continue;
+        const sum = dueSummary(s, at);
+        if (s.settings.remindersQuiet && sum.count === 0) continue;
+        const title = many ? sum.title.replace('BetterMan', h.name) : sum.title;
+        out.push({
+          id: ID_BASE + h.slot * ID_SLOT + d * 50 + i,
+          title,
+          body: sum.body,
+          largeBody: sum.body.split(' · ').join('\n'),
+          smallIcon: 'ic_stat_crystal',
+          iconColor: '#8fdcff',
+          schedule: { at, allowWhileIdle: true },
+          isExactNotification: exact,
+        });
+      }
     }
   }
   if (out.length) await LocalNotifications.schedule({ notifications: out });
