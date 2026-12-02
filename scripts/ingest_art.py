@@ -27,9 +27,10 @@ MONSTERS = {  # key -> pixel height at 1x
     # Later zones (optional: until a file exists the game borrows a tinted sprite)
     'glasscrab': 40, 'brine_wisp': 40, 'tidecaller_gull': 42, 'kelp_strangler': 50, 'barnacle_golem': 68, 'drowned_bellringer': 96,
     'cinderling': 38, 'rockjaw_mole': 44, 'slagback_lizard': 44, 'ash_wraith': 50, 'foreman_golem': 70, 'magmaw': 96,
-    'gloam_moth': 42, 'hollow_stag': 56, 'mirewood_spider': 42, 'wisp_lantern': 44, 'sleepless_knight': 70, 'night_gardener': 98,
+    'gloam_moth': 42, 'hollow_stag': 68, 'mirewood_spider': 42, 'wisp_lantern': 44, 'sleepless_knight': 70, 'night_gardener': 98,
     'voidglass_sentinel': 54, 'shardwing': 42, 'echo_of_regret': 50, 'prism_hound': 46, 'unmade_archivist': 70, 'fractured_sovereign': 100,
 }
+FLIP = {'hollow_stag'}  # drawn facing left; monsters must face right
 BACKGROUNDS = ['briarhollow', 'saltglass_shore', 'ashen_quarry', 'gloamwood', 'shattered_spire']
 
 
@@ -101,7 +102,7 @@ def save(img, *parts):
 
 
 def main():
-    meta = {'heroes': {}, 'monsters': {}, 'bg': {}}
+    meta = {'heroes': {}, 'monsters': {}, 'bg': {}, 'travellers': {}}
     for key in HEROES:
         idle = clean(Image.open(os.path.join(SRC, f'hero_{key}_idle.png')))
         ib = idle.getchannel('A').getbbox()
@@ -122,12 +123,22 @@ def main():
         if not os.path.exists(os.path.join(SRC, f'monster_{key}.png')):
             continue
         img = clean(Image.open(os.path.join(SRC, f'monster_{key}.png')), strict=True)
+        if key in FLIP:
+            img = img.transpose(Image.FLIP_LEFT_RIGHT)
         b = img.getchannel('A').getbbox()
         meta['monsters'][key] = save(fit(img, target / (b[3] - b[1])), 'monsters', f'{key}.png')
     for key in BACKGROUNDS:
         img = Image.open(os.path.join(SRC, f'bg_{key}.png')).convert('RGB').resize((256, 256), Image.BOX)
         img = img.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
         meta['bg'][key] = save(img, 'bg', f'{key}.png')
+    for f in sorted(os.listdir(SRC)):
+        if not (f.startswith('traveller_') and f.endswith('.png')):
+            continue
+        # Portraits come framed: crop to content and shave the frame line on the edges.
+        img = Image.open(os.path.join(SRC, f)).convert('RGBA')
+        x0, y0, x1, y1 = img.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox()
+        img = img.crop((x0 + 1, y0, x1 - 2, y1))
+        meta['travellers'][f[len('traveller_'):-4]] = save(img, 'travellers', f[len('traveller_'):])
     json.dump(meta, open(os.path.join(ROOT, 'src', 'art', 'v2.json'), 'w'), indent=1)
     print(json.dumps({k: len(v) for k, v in meta.items()}))
 

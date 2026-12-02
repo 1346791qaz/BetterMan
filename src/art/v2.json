@@ -163,6 +163,102 @@
   "thornmaw_treant": {
    "w": 83,
    "h": 96
+  },
+  "glasscrab": {
+   "w": 74,
+   "h": 40
+  },
+  "brine_wisp": {
+   "w": 41,
+   "h": 40
+  },
+  "tidecaller_gull": {
+   "w": 66,
+   "h": 42
+  },
+  "kelp_strangler": {
+   "w": 73,
+   "h": 50
+  },
+  "barnacle_golem": {
+   "w": 96,
+   "h": 68
+  },
+  "drowned_bellringer": {
+   "w": 146,
+   "h": 96
+  },
+  "cinderling": {
+   "w": 36,
+   "h": 38
+  },
+  "rockjaw_mole": {
+   "w": 87,
+   "h": 44
+  },
+  "slagback_lizard": {
+   "w": 91,
+   "h": 44
+  },
+  "ash_wraith": {
+   "w": 61,
+   "h": 50
+  },
+  "foreman_golem": {
+   "w": 106,
+   "h": 70
+  },
+  "magmaw": {
+   "w": 174,
+   "h": 96
+  },
+  "gloam_moth": {
+   "w": 66,
+   "h": 42
+  },
+  "hollow_stag": {
+   "w": 82,
+   "h": 68
+  },
+  "mirewood_spider": {
+   "w": 66,
+   "h": 42
+  },
+  "wisp_lantern": {
+   "w": 37,
+   "h": 44
+  },
+  "sleepless_knight": {
+   "w": 89,
+   "h": 70
+  },
+  "night_gardener": {
+   "w": 159,
+   "h": 98
+  },
+  "voidglass_sentinel": {
+   "w": 48,
+   "h": 54
+  },
+  "shardwing": {
+   "w": 53,
+   "h": 42
+  },
+  "echo_of_regret": {
+   "w": 57,
+   "h": 50
+  },
+  "prism_hound": {
+   "w": 67,
+   "h": 46
+  },
+  "unmade_archivist": {
+   "w": 79,
+   "h": 70
+  },
+  "fractured_sovereign": {
+   "w": 160,
+   "h": 100
   }
  },
  "bg": {
@@ -185,6 +281,56 @@
   "shattered_spire": {
    "w": 256,
    "h": 256
+  }
+ },
+ "travellers": {
+  "auren": {
+   "w": 89,
+   "h": 88
+  },
+  "corvin": {
+   "w": 89,
+   "h": 88
+  },
+  "fennick": {
+   "w": 90,
+   "h": 88
+  },
+  "gorm": {
+   "w": 91,
+   "h": 88
+  },
+  "haskel": {
+   "w": 89,
+   "h": 88
+  },
+  "isolde": {
+   "w": 89,
+   "h": 88
+  },
+  "knight": {
+   "w": 90,
+   "h": 88
+  },
+  "mags": {
+   "w": 90,
+   "h": 88
+  },
+  "odile": {
+   "w": 90,
+   "h": 88
+  },
+  "pimpell": {
+   "w": 90,
+   "h": 88
+  },
+  "tamsin": {
+   "w": 89,
+   "h": 88
+  },
+  "wynn": {
+   "w": 89,
+   "h": 88
   }
  }
 }

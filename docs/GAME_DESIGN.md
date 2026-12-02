@@ -410,7 +410,7 @@ Zone mechanics:
 
 Difficulty: past Lv 4 enemies gain +2% HP and +3% attack per level on top of the base curve, tuned by simulation so a party wearing about half a full gear set clears every zone on auto ~90% of the time, while an ungeared party struggles from Gloamwood on. Gear is what carries you late.
 
-Art: until a creature's own sprite exists, it borrows a recolored Briarhollow sprite (`art` + `tint` in its entry). Prompts for the real art are in `docs/ART_PROMPTS.md`; drop the files in and rerun `scripts/ingest_art.py`.
+Art: all 33 creatures and the 12 traveller portraits have their own sprites. A creature without its own file falls back to a recolored sprite (`art` + `tint` in its entry), so new creatures can ship before their art. Prompts are in `docs/ART_PROMPTS.md`; drop files in and rerun `scripts/ingest_art.py <folder>`.
 
 ---
 

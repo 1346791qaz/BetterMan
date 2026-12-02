@@ -11,13 +11,19 @@ import { act, saveNow, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
+import art from '../art/v2.json';
+
+const PORTRAITS = (art as { travellers?: Record<string, unknown> }).travellers ?? {};
 
 export function TravellerPortrait({ k, size = 64 }: { k: string; size?: number }) {
   const d = travellerDef(k);
   return (
     <span style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: `2px solid ${d.color}`, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: `radial-gradient(circle at 50% 35%, ${d.color}55, #0d1a40 72%)`, boxShadow: `0 0 16px ${d.color}55` }}>
-      <Icon name={d.icon} size={size * 0.48} color={d.color} />
+      background: `radial-gradient(circle at 50% 35%, ${d.color}55, #0d1a40 72%)`, overflow: 'hidden', boxShadow: `0 0 16px ${d.color}55` }}>
+      {PORTRAITS[k] ? (
+        <img src={`./art/v2/travellers/${k}.png`} alt="" draggable={false}
+          style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 20%' }} />
+      ) : <Icon name={d.icon} size={size * 0.48} color={d.color} />}
     </span>
   );
 }
