@@ -40,13 +40,29 @@ function spendToken(s: GameState) {
   return true;
 }
 
-export function heroFromJob(s: GameState, job: Job, idx: number) {
+/** Level sync (like FF14 dungeons): an area allows heroes up to its top level + SYNC_OVER. */
+export const SYNC_OVER = 2;
+export const syncCap = (zoneKey: string, subIdx: number) => zoneOf(zoneKey).subs[subIdx].hi + SYNC_OVER;
+/** Item level a synced hero's gear is capped at: about an Epic of the level's gear tier. */
+export const syncIlvl = (level: number) => level + 4;
+const ilvlBudget = (ilvl: number) => 4 + 1.2 * ilvl;
+
+/** The level a job fights at under a sync cap. */
+export const syncedLevel = (job: Job, cap?: number) => Math.min(jobLevel(job.exp).level, cap ?? Infinity);
+
+export function heroFromJob(s: GameState, job: Job, idx: number, cap?: number) {
+  const real = jobLevel(job.exp).level;
+  const level = syncedLevel(job, cap);
   const stats: Record<string, number> = {};
   for (const it of equippedItems(s, job.id)) {
     if (isBroken(it)) continue; // broken gear gives nothing
-    for (const [k, v] of Object.entries(it.stats)) stats[k] = (stats[k] ?? 0) + v;
+    // Synced heroes keep their gear, but gear above the cap is scaled down to it.
+    const k = level < real && it.ilvl > syncIlvl(level) ? ilvlBudget(syncIlvl(level)) / ilvlBudget(it.ilvl) : 1;
+    for (const [key, v] of Object.entries(it.stats)) stats[key] = (stats[key] ?? 0) + Math.max(v > 0 ? 1 : 0, Math.round(v * k));
   }
-  return makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level: jobLevel(job.exp).level, stats, skills: job.skills }, idx);
+  const hero = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level, stats, skills: job.skills }, idx);
+  if (level < real) hero.synced = real;
+  return hero;
 }
 
 /** Default party: the strongest job of each group, topped up by level. */
@@ -113,7 +129,8 @@ export const subCleared = (s: GameState, key: string) => !!s.adventure?.subClear
 export function startRun(s: GameState, zoneKey: string, jobIds: string[], subIdx = 0): Run | null {
   if (!spendToken(s)) return null;
   const z = zoneOf(zoneKey);
-  const party = jobIds.map((id, i) => heroFromJob(s, jobById(s, id)!, i));
+  const cap = syncCap(zoneKey, subIdx);
+  const party = jobIds.map((id, i) => heroFromJob(s, jobById(s, id)!, i, cap));
   s.adventure = { ...s.adventure, cleared: s.adventure?.cleared ?? [], runs: (s.adventure?.runs ?? 0) + 1, wins: s.adventure?.wins ?? 0, lastParty: jobIds };
   const seed = newSeed();
   const fights = planRun(z, subIdx, seed);

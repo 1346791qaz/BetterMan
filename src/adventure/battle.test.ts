@@ -121,3 +121,28 @@ describe('skills', () => {
     expect(h.status.barrier ?? 0).toBeLessThan(before);
   });
 });
+
+describe('level sync', () => {
+  it('caps a high-level job at the area top level + 2, with gear and skills to match', async () => {
+    const { newGame, generateItem } = await import('../game/engine');
+    const { STARTER_JOBS, STARTER_BOONS } = await import('../game/data');
+    const { heroFromJob, syncCap } = await import('./run');
+    const { rng } = await import('../game/core');
+    const s = newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: new Date('2026-12-01T12:00:00') });
+    const job = s.jobs.find((j) => j.group === 'upkeep')!;
+    job.exp = 1e7; // max level
+    const it = generateItem(rng(1), job, 40, 4);
+    s.items.push(it); s.equipped[job.id] = { ...(s.equipped[job.id] ?? {}), [it.slot]: it.id };
+    const cap = syncCap('briarhollow', 0);
+    expect(cap).toBe(4);
+    const full = heroFromJob(s, job, 0);
+    const synced = heroFromJob(s, job, 0, cap);
+    expect(synced.level).toBe(4);
+    expect(synced.synced).toBe(full.level);
+    expect(synced.maxHp).toBeLessThan(full.maxHp / 3);
+    expect(synced.abilities!.length).toBeLessThan(full.abilities!.length);
+    // the Lv 40 item is scaled down: weaker than a Lv 4 hero wearing it unscaled
+    const raw = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level: 4, stats: it.stats }, 0);
+    expect(synced.mag + synced.maxMp).toBeLessThan(raw.mag + raw.maxMp);
+  });
+});

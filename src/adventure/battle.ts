@@ -51,6 +51,7 @@ export interface Unit {
   // enemy
   creature?: string;
   elite?: boolean;
+  synced?: number; // real level when level-synced down
   turns: number;
   telegraphed?: boolean;
 }

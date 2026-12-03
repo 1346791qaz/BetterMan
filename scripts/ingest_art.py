@@ -108,7 +108,7 @@ MONSTERS = {  # key -> pixel height at 1x, by size class (optional: until a file
     'last_herald': 72,
     'fractured_sovereign': 98,
 }
-FLIP = {'hollow_stag'}
+FLIP = set()  # round 4 art all faces right
 # Victory poses were drawn at slightly different sizes; nudge them to match the idle pose (judged by eye).
 POSE_FIX = {('carpenter', 'victory'): 1.16, ('gardener', 'victory'): 1.16, ('hearth', 'victory'): 1.18,
             ('craft', 'victory'): 1.18, ('hygienist', 'victory'): 0.88, ('janitor', 'victory'): 1.04, ('upkeep', 'victory'): 1.08}  # drawn facing left; monsters must face right

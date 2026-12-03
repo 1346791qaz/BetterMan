@@ -12,7 +12,7 @@ import { BattleScreen } from './BattleScreen';
 import { GatherScreen } from './GatherScreen';
 import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gather';
 import { CREATURES, ZONES, outfitFor } from './data';
-import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, tokensLeft, type Run } from './run';
+import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, type Run } from './run';
 import { bgUrl, heroSize, HeroSprite, MonsterSprite } from './Sprites';
 import { Tip } from '../ui/Tutorial';
 
@@ -159,11 +159,14 @@ export function AdventureScreen() {
           const avg = pl.length ? Math.round(pl.reduce((a, b) => a + b, 0) / pl.length) : 1;
           return (
             <Sheet title={z.name} onClose={() => setZonePick(null)}>
-              <span className="small muted">Your party averages Lv {avg}. Each area is 5 random fights and a boss. Clear an area to open the next.</span>
+              <span className="small muted">Your party averages Lv {avg}. Jobs more than 2 levels above an area are synced down. Each area is 5 random fights and a boss. Clear an area to open the next.</span>
               {z.subs.map((sub) => {
                 const open = subOpen(s, z.key, sub.index, best);
                 const done = subCleared(s, sub.key);
-                const gap = avg - sub.hi;
+                const cap = sub.hi + SYNC_OVER;
+                const synced = pl.some((l) => l > cap);
+                const savg = pl.length ? Math.round(pl.reduce((a, b) => a + Math.min(b, cap), 0) / pl.length) : 1;
+                const gap = savg - sub.hi;
                 const hint = gap <= -3 ? ['Deadly', '#f26b6b'] : gap <= -1 ? ['Tough', '#f2a36b'] : gap >= 3 ? ['Easy', '#86d69c'] : ['Fair fight', '#cfe3ff'];
                 return (
                   <div key={sub.key} className="panel col" style={{ gap: 8, opacity: open ? 1 : 0.55, borderColor: done ? '#ffe27a' : undefined }}>
@@ -171,6 +174,7 @@ export function AdventureScreen() {
                       <b className="serif" style={{ fontSize: 16 }}>{sub.name}</b>
                       <span className="small" style={{ color: '#cfe3ff' }}>Lv {sub.lo}-{sub.hi}</span>
                     </div>
+                    {synced && open && <span className="small" style={{ color: '#9fd0ff' }}>Level sync: jobs above Lv {cap} fight at Lv {cap}, with gear and skills to match.</span>}
                     <div className="row" style={{ gap: 4, alignItems: 'flex-end', minHeight: 44, overflow: 'hidden' }}>
                       {sub.pool.map((k) => <MonsterSprite key={k} id={k} scale={0.75} style={{ maxHeight: 44, width: 'auto' }} />)}
                       <span className="grow" />

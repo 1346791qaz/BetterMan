@@ -274,7 +274,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       <div className="row" style={{ padding: 'calc(8px + var(--safe-top)) 10px 6px', gap: 6 }}>
         <div className="grow col" style={{ gap: 0, minWidth: 0 }}>
           <span className="serif" style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subOf(run).name}</span>
-          <span className="small muted">{boss ? 'Boss' : `Fight ${run.index + 1} of ${run.fights.length}`} · Lv {run.level}</span>
+          <span className="small muted">{boss ? 'Boss' : `Fight ${run.index + 1} of ${run.fights.length}`} · Lv {run.level}{run.party.some((u) => u.synced) ? ' · Level synced' : ''}</span>
         </div>
         {[1, 2, 3].map((n) => (
           <button key={n} onClick={() => setSpeed(n)} aria-pressed={speed === n} className="chip" style={{ minHeight: 34, padding: '0 10px', ...(speed === n ? { borderColor: 'var(--gold)', color: 'var(--gold-hi)', background: 'rgba(70,54,20,.65)' } : {}) }}>×{n}</button>

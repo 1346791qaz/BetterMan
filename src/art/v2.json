@@ -164,137 +164,345 @@
   }
  },
  "monsters": {
-  "mossback_toad": {
-   "w": 50,
-   "h": 46
-  },
-  "bramble_cub": {
-   "w": 48,
-   "h": 40
-  },
-  "briar_coyote": {
-   "w": 56,
-   "h": 46
-  },
   "thistle_wasp": {
-   "w": 41,
-   "h": 40
+   "w": 35,
+   "h": 38
+  },
+  "mossback_toad": {
+   "w": 66,
+   "h": 56
   },
   "puffcap": {
-   "w": 36,
-   "h": 40
+   "w": 44,
+   "h": 44
   },
-  "thistle_sprite": {
-   "w": 37,
-   "h": 42
-  },
-  "lantern_eater": {
-   "w": 33,
-   "h": 54
-  },
-  "burrow_brute": {
-   "w": 51,
-   "h": 66
-  },
-  "thornmaw_treant": {
-   "w": 83,
-   "h": 96
-  },
-  "glasscrab": {
-   "w": 74,
-   "h": 40
-  },
-  "brine_wisp": {
-   "w": 41,
-   "h": 40
-  },
-  "tidecaller_gull": {
-   "w": 66,
-   "h": 42
-  },
-  "kelp_strangler": {
-   "w": 73,
-   "h": 50
-  },
-  "barnacle_golem": {
-   "w": 96,
-   "h": 68
-  },
-  "drowned_bellringer": {
-   "w": 146,
-   "h": 96
-  },
-  "cinderling": {
+  "acorn_imp": {
    "w": 36,
    "h": 38
   },
-  "rockjaw_mole": {
-   "w": 87,
+  "bramble_cub": {
+   "w": 75,
+   "h": 56
+  },
+  "dewdrop_slime": {
+   "w": 45,
    "h": 44
   },
-  "slagback_lizard": {
-   "w": 91,
+  "briar_coyote": {
+   "w": 55,
    "h": 44
   },
-  "ash_wraith": {
+  "bramble_crow": {
    "w": 61,
-   "h": 50
+   "h": 44
   },
-  "foreman_golem": {
-   "w": 106,
-   "h": 70
+  "thistle_sprite": {
+   "w": 49,
+   "h": 44
   },
-  "magmaw": {
-   "w": 174,
-   "h": 96
+  "hedge_boar": {
+   "w": 79,
+   "h": 56
   },
-  "gloam_moth": {
-   "w": 66,
-   "h": 42
+  "root_snapper": {
+   "w": 79,
+   "h": 56
   },
-  "hollow_stag": {
-   "w": 82,
-   "h": 68
+  "lantern_eater": {
+   "w": 67,
+   "h": 56
   },
-  "mirewood_spider": {
-   "w": 66,
-   "h": 42
+  "thistle_queen": {
+   "w": 77,
+   "h": 72
   },
-  "wisp_lantern": {
+  "old_mossback": {
+   "w": 84,
+   "h": 72
+  },
+  "briar_alpha": {
+   "w": 98,
+   "h": 72
+  },
+  "burrow_brute": {
+   "w": 68,
+   "h": 72
+  },
+  "thornmaw_treant": {
+   "w": 89,
+   "h": 98
+  },
+  "sand_skitter": {
+   "w": 61,
+   "h": 38
+  },
+  "glasscrab": {
+   "w": 78,
+   "h": 56
+  },
+  "brine_wisp": {
    "w": 37,
    "h": 44
   },
-  "sleepless_knight": {
-   "w": 89,
-   "h": 70
+  "tidecaller_gull": {
+   "w": 51,
+   "h": 44
   },
-  "night_gardener": {
-   "w": 159,
+  "urchin_roller": {
+   "w": 64,
+   "h": 56
+  },
+  "kelp_strangler": {
+   "w": 54,
+   "h": 44
+  },
+  "salt_sprite": {
+   "w": 28,
+   "h": 44
+  },
+  "tidepool_eel": {
+   "w": 46,
+   "h": 44
+  },
+  "pearl_oyster": {
+   "w": 46,
+   "h": 44
+  },
+  "hermit_knight": {
+   "w": 75,
+   "h": 56
+  },
+  "driftwood_mimic": {
+   "w": 67,
+   "h": 56
+  },
+  "reef_siren": {
+   "w": 47,
+   "h": 44
+  },
+  "saltshell_matriarch": {
+   "w": 80,
+   "h": 72
+  },
+  "stormbeak": {
+   "w": 75,
+   "h": 72
+  },
+  "barnacle_golem": {
+   "w": 81,
+   "h": 72
+  },
+  "anchor_wraith": {
+   "w": 80,
+   "h": 72
+  },
+  "drowned_bellringer": {
+   "w": 101,
    "h": 98
   },
-  "voidglass_sentinel": {
+  "ember_beetle": {
+   "w": 40,
+   "h": 38
+  },
+  "pebble_golem": {
+   "w": 46,
+   "h": 38
+  },
+  "cinderling": {
+   "w": 32,
+   "h": 44
+  },
+  "soot_bat": {
+   "w": 67,
+   "h": 44
+  },
+  "rockjaw_mole": {
+   "w": 91,
+   "h": 56
+  },
+  "ash_wraith": {
+   "w": 44,
+   "h": 44
+  },
+  "clinker_turtle": {
+   "w": 71,
+   "h": 56
+  },
+  "slagback_lizard": {
+   "w": 105,
+   "h": 56
+  },
+  "magma_slug": {
+   "w": 55,
+   "h": 44
+  },
+  "pickaxe_ghoul": {
+   "w": 43,
+   "h": 44
+  },
+  "bellows_imp": {
+   "w": 57,
+   "h": 44
+  },
+  "runaway_minecart": {
+   "w": 67,
+   "h": 56
+  },
+  "crucible_hound": {
+   "w": 86,
+   "h": 72
+  },
+  "foreman_golem": {
+   "w": 79,
+   "h": 72
+  },
+  "slagmother": {
+   "w": 93,
+   "h": 72
+  },
+  "overseer": {
+   "w": 66,
+   "h": 72
+  },
+  "magmaw": {
+   "w": 102,
+   "h": 98
+  },
+  "dreamcap": {
+   "w": 39,
+   "h": 38
+  },
+  "gloam_moth": {
+   "w": 41,
+   "h": 38
+  },
+  "wisp_lantern": {
+   "w": 27,
+   "h": 44
+  },
+  "hush_owl": {
+   "w": 44,
+   "h": 44
+  },
+  "mirewood_spider": {
+   "w": 55,
+   "h": 44
+  },
+  "gloam_wolf": {
+   "w": 67,
+   "h": 44
+  },
+  "hollow_stag": {
    "w": 48,
-   "h": 54
+   "h": 56
+  },
+  "mossguard": {
+   "w": 58,
+   "h": 56
+  },
+  "bog_lurker": {
+   "w": 66,
+   "h": 56
+  },
+  "widow_vine": {
+   "w": 48,
+   "h": 44
+  },
+  "candle_wraith": {
+   "w": 39,
+   "h": 44
+  },
+  "lullaby_shade": {
+   "w": 38,
+   "h": 44
+  },
+  "mother_of_moths": {
+   "w": 86,
+   "h": 72
+  },
+  "hollow_king": {
+   "w": 78,
+   "h": 72
+  },
+  "sleepless_knight": {
+   "w": 76,
+   "h": 72
+  },
+  "granny_bogwort": {
+   "w": 82,
+   "h": 72
+  },
+  "night_gardener": {
+   "w": 94,
+   "h": 98
+  },
+  "glass_mite": {
+   "w": 55,
+   "h": 38
   },
   "shardwing": {
-   "w": 53,
-   "h": 42
+   "w": 44,
+   "h": 44
+  },
+  "crown_shard": {
+   "w": 37,
+   "h": 38
   },
   "echo_of_regret": {
-   "w": 57,
-   "h": 50
+   "w": 42,
+   "h": 44
   },
   "prism_hound": {
-   "w": 67,
-   "h": 46
+   "w": 71,
+   "h": 44
+  },
+  "null_wisp": {
+   "w": 45,
+   "h": 44
+  },
+  "voidglass_sentinel": {
+   "w": 41,
+   "h": 56
+  },
+  "doubt_shade": {
+   "w": 41,
+   "h": 44
+  },
+  "rift_stalker": {
+   "w": 62,
+   "h": 44
+  },
+  "mirror_knight": {
+   "w": 60,
+   "h": 56
+  },
+  "shard_seraph": {
+   "w": 46,
+   "h": 44
+  },
+  "star_eater": {
+   "w": 64,
+   "h": 56
+  },
+  "prism_colossus": {
+   "w": 79,
+   "h": 72
+  },
+  "gate_warden": {
+   "w": 59,
+   "h": 72
   },
   "unmade_archivist": {
-   "w": 79,
-   "h": 70
+   "w": 87,
+   "h": 72
+  },
+  "last_herald": {
+   "w": 64,
+   "h": 72
   },
   "fractured_sovereign": {
-   "w": 160,
-   "h": 100
+   "w": 100,
+   "h": 98
   }
  },
  "bg": {
