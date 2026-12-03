@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import { Bar, GhostButton, GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { DUR_MAX, durOf, isBroken, isWorn, maxDur } from '../game/wear';
 import { Tip, useStepOnOpen } from '../ui/Tutorial';
+import { SlotSheet, slotMatches } from './GearPicker';
 import { GearIcon } from '../ui/ArtIcon';
 
 export function JobDetail({ id }: { id: string }) {
@@ -107,39 +108,6 @@ export function JobDetail({ id }: { id: string }) {
   );
 }
 
-const slotMatches = (a: Slot, b: Slot) => a === b || (a.startsWith('ring') && b.startsWith('ring'));
-
-function SlotSheet({ job, slot, onClose }: { job: Job; slot: Slot; onClose: () => void }) {
-  const s = useGame()!;
-  const lv = jobLevel(job.exp).level;
-  const eqId = s.equipped[job.id]?.[slot];
-  const current = s.items.find((x) => x.id === eqId);
-  const others = s.items.filter((x) => x.jobId === job.id && slotMatches(x.slot, slot) && x.id !== eqId).sort((a, b) => itemScore(b) - itemScore(a));
-  const label = SLOTS.find((x) => x.slot === slot)!.label;
-
-  return (
-    <Sheet title={`${job.name} · ${label}`} onClose={onClose}>
-      {current ? <ItemCard item={current} job={job} equipped /> : <div className="empty" style={{ padding: 10 }}>Nothing equipped.</div>}
-      {others.length > 0 && <span className="label">In your bags</span>}
-      {others.map((it) => {
-        const tooHigh = TIER_LEVELS[it.tier - 1] > lv;
-        return (
-          <div key={it.id} className="col" style={{ gap: 8 }}>
-            <ItemCard item={it} job={job} compare={current} />
-            <div className="row">
-              <GhostButton style={{ flex: 1 }} onClick={() => { act((g) => salvage(g, it.id)); fx.reveal(0); }}>Salvage +{salvageValue(it)}</GhostButton>
-              <GoldButton style={{ flex: 2 }} disabled={tooHigh} onClick={() => { act((g) => { equip(g, it.id); if (slot.startsWith('ring') && g.equipped[job.id]) { /* ring placement handled in equip */ } }); fx.reveal(it.rarity); onClose(); }}>
-                {tooHigh ? `Requires Lv ${TIER_LEVELS[it.tier - 1]}` : 'Equip'}
-              </GoldButton>
-            </div>
-          </div>
-        );
-      })}
-      {others.length === 0 && <span className="small muted">More {label.toLowerCase()} gear drops from {job.name} crates.</span>}
-    </Sheet>
-  );
-}
-
 /** Durability bar with cracks; broken gear is called out because it gives nothing. */
 export function Durability({ item }: { item: Item }) {
   const d = durOf(item);
@@ -178,7 +146,8 @@ export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: J
       </div>
       <span className="small" style={{ color: '#9be3a8' }}>{job?.name ?? ''} Lv {TIER_LEVELS[item.tier - 1]}+</span>
       <Durability item={item} />
-      {Object.entries(item.stats).map(([k, v]) => {
+      {[...new Set([...Object.keys(item.stats), ...Object.keys(compare?.stats ?? {})])].map((k) => {
+        const v = item.stats[k] ?? 0;
         const d = compare ? v - (compare.stats[k] ?? 0) : 0;
         return (
           <div key={k} className="spread" style={{ fontSize: 13 }}>

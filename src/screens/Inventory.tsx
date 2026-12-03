@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { RARITY_COLORS } from '../game/core';
 import { CONSUMABLES, materialOf } from '../game/data';
-import { isEquipped, jobById, salvage, salvageValue, useConsumable } from '../game/engine';
+import { isEquipped, itemScore, jobById, useConsumable } from '../game/engine';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
-import { GhostButton, GoldButton, Screen } from '../ui/kit';
-import { ItemCard } from './JobDetail';
+import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
+import { equippedFor, ItemDetail, ItemTile, TileGrid } from './GearPicker';
+import { AnimatePresence } from 'motion/react';
+import { jobLevel } from '../game/core';
+import { TIER_LEVELS } from '../game/data';
 import type { Rarity } from '../game/types';
 import { Tip } from '../ui/Tutorial';
 
@@ -64,22 +67,30 @@ export function Inventory({ tab: initial }: { tab?: string }) {
       {tab === 'gear' && (
         <>
           {bagGear.length === 0 && <div className="empty">No spare gear. Equipped gear lives on each job's page.</div>}
-          {bagGear.map((it) => {
-            const job = jobById(s, it.jobId);
+          {s.jobs.filter((j) => bagGear.some((it) => it.jobId === j.id)).map((j) => {
+            const mine = bagGear.filter((it) => it.jobId === j.id);
+            const lv = jobLevel(j.exp).level;
             return (
-              <div key={it.id} className="col" style={{ gap: 8 }}>
-                <button style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left' }} onClick={() => setOpenItem(openItem === it.id ? null : it.id)}>
-                  <ItemCard item={it} job={job} />
-                </button>
-                {openItem === it.id && (
-                  <div className="row">
-                    <GhostButton style={{ flex: 1 }} onClick={() => { act((g) => salvage(g, it.id)); fx.reveal(0); }}>Salvage +{salvageValue(it)}</GhostButton>
-                    {job && <GoldButton style={{ flex: 1 }} onClick={() => nav.push({ name: 'job', id: job.id })}>Open {job.name}</GoldButton>}
-                  </div>
-                )}
+              <div key={j.id} className="col" style={{ gap: 8 }}>
+                <span className="label">{j.name} ({mine.length})</span>
+                <TileGrid>
+                  {mine.map((it) => {
+                    const cur = equippedFor(s, it);
+                    return <ItemTile key={it.id} item={it} theme={j.theme} onClick={() => setOpenItem(it.id)}
+                      better={!cur || itemScore(it) > itemScore(cur)} locked={TIER_LEVELS[it.tier - 1] > lv} />;
+                  })}
+                </TileGrid>
               </div>
             );
           })}
+          {bagGear.length > 0 && <span className="small muted">▲ marks an upgrade over what that job wears. Tap one to compare.</span>}
+          <AnimatePresence>
+            {openItem && s.items.some((x) => x.id === openItem) && (
+              <Sheet title={jobById(s, s.items.find((x) => x.id === openItem)!.jobId)?.name ?? 'Gear'} onClose={() => setOpenItem(null)}>
+                <ItemDetail item={s.items.find((x) => x.id === openItem)!} onDone={() => setOpenItem(null)} onCancel={() => setOpenItem(null)} />
+              </Sheet>
+            )}
+          </AnimatePresence>
         </>
       )}
 
