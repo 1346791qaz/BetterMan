@@ -12,7 +12,9 @@ const SCALE = 2; // whole-number scale keeps pixels crisp
 
 /** A hero sprite (generated art set). Anchor: bottom center. */
 export function HeroSprite({ hero, pose, scale = SCALE, style, breathe }: { hero: string; pose: Pose; scale?: number; style?: CSSProperties; breathe?: boolean }) {
-  const key = heroKey(hero);
+  let key = heroKey(hero);
+  // A look without its own knocked-out pose borrows the original's, rather than standing while down.
+  if (pose === 'down' && !HEROES[key].down) key = heroKey(key.replace(/_t\d$/, ''));
   const poses = HEROES[key];
   const p = poses[pose] ?? poses.idle!;
   const file = poses[pose] ? pose : 'idle';

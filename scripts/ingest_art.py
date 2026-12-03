@@ -12,6 +12,7 @@ Backgrounds are scaled to 256 px and quantized the same way.
 
 Usage: python3 scripts/ingest_art.py <art-pack-dir>
        python3 scripts/ingest_art.py <art-pack-dir> --icons-only   (icons only, merged into the existing manifest)
+       python3 scripts/ingest_art.py <art-pack-dir> --looks        (hero tier looks hero_<key>_t<n>_<pose>.png, merged)
 """
 import json, os, sys
 from PIL import Image
@@ -208,7 +209,40 @@ def icons(meta):
 MANIFEST = os.path.join(ROOT, 'src', 'art', 'v2.json')
 
 
+def padded(path, pad=48):
+    img = Image.open(path).convert('RGBA')
+    out = Image.new('RGBA', (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
+    out.paste(img, (pad, pad))
+    return out
+
+
+def looks(meta):
+    """Tier looks. Every look of a hero shares one scale, taken from its look-3 idle (the original outfit) when the
+    pack has it, so a crown or plume adds height instead of shrinking the hero. Look 3 itself is not saved: the
+    original sprite is look 3."""
+    import re
+    files = [f for f in sorted(os.listdir(SRC)) if re.fullmatch(r'hero_[a-z]+_t[1-5]_(idle|attack|cast|down|victory)\.png', f)]
+    for key in sorted({f.split('_')[1] for f in files}):
+        ref = os.path.join(SRC, f'hero_{key}_t3_idle.png')
+        if not os.path.exists(ref):
+            ref = next(os.path.join(SRC, f) for f in files if f.startswith(f'hero_{key}_') and f.endswith('_idle.png'))
+        rb = clean(padded(ref)).getchannel('A').getbbox()
+        scale = HERO_IDLE_H / (rb[3] - rb[1])
+        for f in files:
+            _, k, t, pose = f[:-4].split('_')
+            if k != key or t == 't3':
+                continue
+            pose = 'attack' if pose == 'cast' else pose
+            meta['heroes'].setdefault(f'{key}_{t}', {})[pose] = save(fit(clean(padded(os.path.join(SRC, f))), scale), 'heroes', f'{key}_{t}_{pose}.png')
+
+
 def main():
+    if '--looks' in sys.argv:
+        meta = json.load(open(MANIFEST))
+        looks(meta)
+        json.dump(meta, open(MANIFEST, 'w'), indent=1)
+        print({k: list(v) for k, v in meta['heroes'].items() if '_t' in k})
+        return
     if '--icons-only' in sys.argv:
         meta = json.load(open(MANIFEST))
         meta.setdefault('icons', {})
