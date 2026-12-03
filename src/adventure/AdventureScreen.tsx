@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fx } from '../fx/fx';
 import { fmt, jobLevel } from '../game/core';
 import { GROUPS, materialOf } from '../game/data';
-import { ADV_FREE } from '../game/engine';
+import { ADV_FREE, jobLook } from '../game/engine';
 import { setBackGuard, useNav } from '../nav';
 import { act, loadRun, saveNow, saveRun, useGame } from '../store';
 import { Icon } from '../ui/Icon';
@@ -133,7 +133,7 @@ export function AdventureScreen() {
         <div className="spread"><b className="serif">Your party</b><button className="chip" style={{ minHeight: 32 }} onClick={() => setPicking(true)}>Change</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, jobs.length)}, minmax(0, 1fr))`, gap: 6, minHeight: 110 }}>
           {jobs.map((j) => {
-            const hero = outfitFor(j.theme, j.group);
+            const hero = outfitFor(j.theme, j.group, jobLook(s, j.id));
             const sz = heroSize(hero);
             return (
               <div key={j.id} className="col" style={{ alignItems: 'center', gap: 4, minWidth: 0 }}>
@@ -229,7 +229,7 @@ export function AdventureScreen() {
               return (
                 <button key={j.id} className={`panel row${on ? ' gold' : ''}`} style={{ textAlign: 'left', padding: 10 }}
                   onClick={() => { fx.tap(); setParty((p) => (on ? p.filter((x) => x !== j.id) : p.length < 3 ? [...p, j.id] : p)); }}>
-                  <HeroSprite hero={outfitFor(j.theme, j.group)} pose="idle" scale={1} />
+                  <HeroSprite hero={outfitFor(j.theme, j.group, jobLook(s, j.id))} pose="idle" scale={1} />
                   <span className="grow col" style={{ gap: 2 }}>
                     <b>{j.name}</b>
                     <span className="small" style={{ color: GROUPS[j.group].light }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>

@@ -408,3 +408,17 @@ describe('gear catalog', () => {
     expect([...low].every((k) => k === 'sig' || KINDS.hearth.body.find((x) => x.id === k)!.minTier <= 1)).toBe(true);
   });
 });
+
+describe('hero looks', () => {
+  it('follow the average armor tier, two tiers per look, empty slots count as 0', async () => {
+    const { lookTier } = await import('./engine');
+    const { outfitFor } = await import('../adventure/data');
+    const piece = (slot: string, tier: number) => ({ slot, tier }) as never;
+    expect(lookTier([])).toBe(1);
+    expect(lookTier(['head', 'body', 'hands', 'legs', 'feet'].map((x) => piece(x, 6)))).toBe(3);
+    expect(lookTier(['head', 'body', 'hands', 'legs', 'feet', 'main'].map((x) => piece(x, 10)))).toBe(5);
+    expect(lookTier(['head', 'body'].map((x) => piece(x, 10)))).toBe(2); // 20 / 5 = tier 4
+    expect(outfitFor('guardian', 'hearth', 3)).toBe('father');
+    expect(outfitFor('guardian', 'hearth', 1)).toBe('father_t1');
+  });
+});

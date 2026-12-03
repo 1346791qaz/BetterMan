@@ -118,6 +118,19 @@ export function equippedItems(s: GameState, jobId: string): Item[] {
   return Object.values(eq).map((id) => s.items.find((i) => i.id === id)).filter(Boolean) as Item[];
 }
 
+/** Armor slots that set how a hero looks. */
+const LOOK_SLOTS = ['head', 'body', 'hands', 'legs', 'feet'];
+/**
+ * Which of a hero's 5 looks to show: the average gear tier over the armor slots (empty slots count as 0),
+ * two tiers per look. Tiers 1-2 look 1 ... tiers 9-10 look 5.
+ */
+export function lookTier(items: Item[]): number {
+  const tiers = LOOK_SLOTS.map((sl) => items.find((it) => it.slot.replace(/\d$/, '') === sl)?.tier ?? 0);
+  const avg = tiers.reduce((a, b) => a + b, 0) / LOOK_SLOTS.length;
+  return Math.max(1, Math.min(5, Math.ceil(avg / 2)));
+}
+export const jobLook = (s: GameState, jobId: string) => lookTier(equippedItems(s, jobId));
+
 export function setCounts(items: Item[]) {
   const c: Record<number, number> = {};
   for (const it of items) c[it.tier] = (c[it.tier] ?? 0) + 1;

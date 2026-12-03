@@ -9,8 +9,10 @@ export type { Ability } from './battle';
 const THEME_HERO: Record<string, string> = {
   vowkeeper: 'husband', guardian: 'father', purifier: 'janitor', wellspring: 'hygienist', woodwright: 'carpenter', verdant: 'gardener',
 };
-export function outfitFor(theme: string, group: Group) {
-  return THEME_HERO[theme] ?? group; // other themes use their group's hero (hearth / upkeep / craft)
+export function outfitFor(theme: string, group: Group, look?: number) {
+  const base = THEME_HERO[theme] ?? group; // other themes use their group's hero (hearth / upkeep / craft)
+  // Look 3 is the original sprite; other looks are <hero>_t<n> and fall back to it until their art exists.
+  return look && look !== 3 ? `${base}_t${look}` : base;
 }
 
 // ---------- Creatures ----------

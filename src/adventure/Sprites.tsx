@@ -4,22 +4,27 @@ import art from '../art/v2.json';
 import { CREATURES } from './data';
 
 export type Pose = 'idle' | 'attack' | 'down' | 'victory';
+type PoseMap = Partial<Record<Pose, { w: number; h: number }>>;
+const HEROES = art.heroes as Record<string, PoseMap>;
+/** The sprite set to use: the exact look if its art exists, else the hero's original look, else the Tank. */
+const heroKey = (hero: string) => (hero in HEROES ? hero : hero.replace(/_t\d$/, '') in HEROES ? hero.replace(/_t\d$/, '') : 'hearth');
 const SCALE = 2; // whole-number scale keeps pixels crisp
 
 /** A hero sprite (generated art set). Anchor: bottom center. */
 export function HeroSprite({ hero, pose, scale = SCALE, style, breathe }: { hero: string; pose: Pose; scale?: number; style?: CSSProperties; breathe?: boolean }) {
-  const poses = (art.heroes as Record<string, Partial<Record<Pose, { w: number; h: number }>>>)[hero] ?? art.heroes.hearth;
+  const key = heroKey(hero);
+  const poses = HEROES[key];
   const p = poses[pose] ?? poses.idle!;
   const file = poses[pose] ? pose : 'idle';
   return (
-    <img src={`./art/v2/heroes/${hero in art.heroes ? hero : 'hearth'}_${file}.png`} alt="" draggable={false}
+    <img src={`./art/v2/heroes/${key}_${file}.png`} alt="" draggable={false}
       className={breathe && pose === 'idle' ? 'breathe' : undefined}
       style={{ width: p.w * scale, height: p.h * scale, imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...style }} />
   );
 }
 
 export const heroSize = (hero: string, pose: Pose = 'idle') => {
-  const poses = (art.heroes as Record<string, Partial<Record<Pose, { w: number; h: number }>>>)[hero] ?? art.heroes.hearth;
+  const poses = HEROES[heroKey(hero)];
   return poses[pose] ?? poses.idle!;
 };
 

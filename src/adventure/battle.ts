@@ -92,6 +92,7 @@ export interface HeroInput {
   skills?: string[]; // chosen actives (loadout)
   wel?: Element;
   res?: Partial<Record<Element, number>>;
+  look?: number; // which of the hero's 5 looks their armor earns
 }
 
 export function makeHero(h: HeroInput, idx: number): Unit {
@@ -126,7 +127,7 @@ export function makeHero(h: HeroInput, idx: number): Unit {
   mp *= 1 + pas.mpPct;
   crit += pas.crit;
   return {
-    uid: `p${idx}`, side: 'party', name: h.name, sprite: outfitFor(h.theme, h.group), level: L,
+    uid: `p${idx}`, side: 'party', name: h.name, sprite: outfitFor(h.theme, h.group, h.look), level: L,
     maxHp: Math.round(hp), hp: Math.round(hp), maxMp: Math.round(mp), mp: Math.round(mp),
     atk: Math.round(atk), mag: Math.round(mag), def: Math.round(def), spd, crit, ko: false, status: {},
     el: themeElement(h.theme), wel: h.wel, res: h.res,

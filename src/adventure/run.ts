@@ -1,6 +1,6 @@
 import { jobLevel, newSeed, rng, uid } from '../game/core';
 import { MATERIALS } from '../game/data';
-import { ADV_FREE, equippedItems, jobById } from '../game/engine';
+import { ADV_FREE, equippedItems, lookTier, jobById } from '../game/engine';
 import type { Crate, GameState, Job, Rarity } from '../game/types';
 import { isBroken, runWear, wearJob } from '../game/wear';
 import { markStep } from '../game/tutorial';
@@ -69,7 +69,7 @@ export function heroFromJob(s: GameState, job: Job, idx: number, cap?: number) {
     const k = level < real && it.ilvl > syncIlvl(level) ? ilvlBudget(syncIlvl(level)) / ilvlBudget(it.ilvl) : 1;
     for (const [key, v] of Object.entries(it.stats)) stats[key] = (stats[key] ?? 0) + Math.max(v > 0 ? 1 : 0, Math.round(v * k));
   }
-  const hero = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level, stats, skills: job.skills, wel, res }, idx);
+  const hero = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level, stats, skills: job.skills, wel, res, look: lookTier(equippedItems(s, job.id)) }, idx);
   if (level < real) hero.synced = real;
   return hero;
 }
