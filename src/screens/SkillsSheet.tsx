@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { jobLevel } from '../game/core';
-import { GROUPS } from '../game/data';
+import { GROUPS, themeOf } from '../game/data';
 import type { Job } from '../game/types';
 import { act } from '../store';
 import { Icon } from '../ui/Icon';
 import { GoldButton, Sheet } from '../ui/kit';
+import { ELEMENT_INFO, themeElement } from '../adventure/elements';
 import { loadoutFor, MAX_LOADOUT, skillName, skillsOf, type Skill } from '../adventure/skills';
 
 const costLine = (s: Skill) => [s.mp ? `${s.mp} MP` : '', s.cooldown ? `cooldown ${s.cooldown}` : ''].filter(Boolean).join(' · ');
@@ -13,10 +14,10 @@ const costLine = (s: Skill) => [s.mp ? `${s.mp} MP` : '', s.cooldown ? `cooldown
 /** Summary row for the job page. */
 export function SkillsRow({ job, onOpen }: { job: Job; onOpen: () => void }) {
   const lv = jobLevel(job.exp).level;
-  const all = skillsOf(job.group).filter((s) => s.type === 'active' || s.type === 'passive');
+  const all = skillsOf(job.group, job.theme).filter((s) => s.type === 'active' || s.type === 'passive');
   const have = all.filter((s) => s.unlock <= lv).length;
   const next = all.find((s) => s.unlock > lv);
-  const load = loadoutFor(job.group, lv, job.skills).map((id) => skillName(skillsOf(job.group).find((s) => s.id === id)!, job.theme));
+  const load = loadoutFor(job.group, lv, job.skills, job.theme).map((id) => skillName(skillsOf(job.group, job.theme).find((s) => s.id === id)!, job.theme));
   return (
     <button className="panel col" style={{ gap: 4, textAlign: 'left' }} onClick={() => { fx.tap(); onOpen(); }}>
       <div className="spread"><b className="serif" style={{ fontSize: 15 }}>Skills</b><span className="small muted">{have} of {all.length} learned</span></div>
@@ -28,9 +29,9 @@ export function SkillsRow({ job, onOpen }: { job: Job; onOpen: () => void }) {
 
 export function SkillsSheet({ job, onClose }: { job: Job; onClose: () => void }) {
   const lv = jobLevel(job.exp).level;
-  const [pick, setPick] = useState<string[]>(() => loadoutFor(job.group, lv, job.skills));
+  const [pick, setPick] = useState<string[]>(() => loadoutFor(job.group, lv, job.skills, job.theme));
   const [msg, setMsg] = useState('');
-  const skills = skillsOf(job.group);
+  const skills = skillsOf(job.group, job.theme);
   const g = GROUPS[job.group];
   const toggle = (s: Skill) => {
     if (s.unlock > lv) return;
@@ -52,7 +53,7 @@ export function SkillsSheet({ job, onClose }: { job: Job; onClose: () => void })
           {locked ? <Icon name="lock" size={18} color="#9fb8e0" /> : active ? <Icon name={on ? 'check' : 'plus'} size={20} color={on ? '#ffe27a' : '#9fb8e0'} stroke={2.4} /> : <Icon name="star" size={18} color={g.light} />}
         </span>
         <span className="grow col" style={{ gap: 2 }}>
-          <span className="spread"><b style={{ fontSize: 14 }}>{skillName(s, job.theme)}</b><span className="small muted">{locked ? `Lv ${s.unlock}` : costLine(s)}</span></span>
+          <span className="spread"><b style={{ fontSize: 14 }}>{skillName(s, job.theme)}{s.el && <span style={{ color: ELEMENT_INFO[s.el].color, fontSize: 11, marginLeft: 6 }}>{ELEMENT_INFO[s.el].name}</span>}</b><span className="small muted">{locked ? `Lv ${s.unlock}` : costLine(s)}</span></span>
           <span className="small" style={{ color: '#c3cadb' }}>{s.text}</span>
         </span>
       </button>
@@ -60,6 +61,7 @@ export function SkillsSheet({ job, onClose }: { job: Job; onClose: () => void })
   };
   return (
     <Sheet title={`${job.name} skills`} onClose={onClose}>
+      <span className="small" style={{ color: '#c3cadb' }}>Element: <b style={{ color: ELEMENT_INFO[themeElement(job.theme)].color }}>{ELEMENT_INFO[themeElement(job.theme)].name}</b> (from the {themeOf(job.theme).name} theme). Enemies weak to it take 75% more from your elemental skills; enemies that resist it take half.</span>
       <span className="small muted">Skills unlock as {job.name} levels up. Pick up to {MAX_LOADOUT} actives to bring on adventures; your basic attack and limit break always come along, and passives always apply.</span>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${MAX_LOADOUT}, minmax(0,1fr))`, gap: 6 }}>
         {Array.from({ length: MAX_LOADOUT }, (_, i) => {

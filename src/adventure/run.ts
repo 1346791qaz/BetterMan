@@ -47,6 +47,10 @@ export const syncCap = (zoneKey: string, subIdx: number) => zoneOf(zoneKey).subs
 export const syncIlvl = (level: number) => level + 4;
 const ilvlBudget = (ilvl: number) => 4 + 1.2 * ilvl;
 
+/** Lowest job level allowed into an area: no more than SYNC_OVER below its top level. */
+export const minLevel = (zoneKey: string, subIdx: number) => Math.max(1, zoneOf(zoneKey).subs[subIdx].hi - SYNC_OVER);
+export const canJoin = (job: Job, zoneKey: string, subIdx: number) => jobLevel(job.exp).level >= minLevel(zoneKey, subIdx);
+
 /** The level a job fights at under a sync cap. */
 export const syncedLevel = (job: Job, cap?: number) => Math.min(jobLevel(job.exp).level, cap ?? Infinity);
 

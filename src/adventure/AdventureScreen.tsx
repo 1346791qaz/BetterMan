@@ -12,7 +12,8 @@ import { BattleScreen } from './BattleScreen';
 import { GatherScreen } from './GatherScreen';
 import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gather';
 import { CREATURES, ZONES, outfitFor } from './data';
-import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, type Run } from './run';
+import { creatureElement, ELEMENT_INFO, type Element } from './elements';
+import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, canJoin, minLevel, type Run } from './run';
 import { bgUrl, heroSize, HeroSprite, MonsterSprite } from './Sprites';
 import { Tip } from '../ui/Tutorial';
 
@@ -159,11 +160,12 @@ export function AdventureScreen() {
           const avg = pl.length ? Math.round(pl.reduce((a, b) => a + b, 0) / pl.length) : 1;
           return (
             <Sheet title={z.name} onClose={() => setZonePick(null)}>
-              <span className="small muted">Your party averages Lv {avg}. Jobs more than 2 levels above an area are synced down. Each area is 5 random fights and a boss. Clear an area to open the next.</span>
+              <span className="small muted">Your party averages Lv {avg}. Jobs must be within 2 levels of an area's top level to enter; stronger jobs are synced down. Each area is 5 random fights and a boss. Clear an area to open the next.</span>
               {z.subs.map((sub) => {
                 const open = subOpen(s, z.key, sub.index, best);
                 const done = subCleared(s, sub.key);
                 const cap = sub.hi + SYNC_OVER;
+                const low = party.map((id) => s.jobs.find((j) => j.id === id)).filter((j) => j && !canJoin(j, z.key, sub.index)).map((j) => j!.name);
                 const synced = pl.some((l) => l > cap);
                 const savg = pl.length ? Math.round(pl.reduce((a, b) => a + Math.min(b, cap), 0) / pl.length) : 1;
                 const gap = savg - sub.hi;
@@ -174,6 +176,7 @@ export function AdventureScreen() {
                       <b className="serif" style={{ fontSize: 16 }}>{sub.name}</b>
                       <span className="small" style={{ color: '#cfe3ff' }}>Lv {sub.lo}-{sub.hi}</span>
                     </div>
+                    {open && low.length > 0 && <span className="small" style={{ color: '#f2a36b' }}>Too low for this area: {low.join(', ')}. Every job must be Lv {minLevel(z.key, sub.index)} or higher. Swap them out on the party list.</span>}
                     {synced && open && <span className="small" style={{ color: '#9fd0ff' }}>Level sync: jobs above Lv {cap} fight at Lv {cap}, with gear and skills to match.</span>}
                     <div className="row" style={{ gap: 4, alignItems: 'flex-end', minHeight: 44, overflow: 'hidden' }}>
                       {sub.pool.map((k) => <MonsterSprite key={k} id={k} scale={0.75} style={{ maxHeight: 44, width: 'auto' }} />)}
@@ -183,10 +186,11 @@ export function AdventureScreen() {
                       </span>
                     </div>
                     <span className="small muted">Boss: {CREATURES[sub.boss].name}{done ? ' · Cleared' : ''}</span>
+                    <ElementLine keys={[...sub.pool, sub.boss]} />
                     {open ? (
                       <div className="row" style={{ gap: 10 }}>
                         <span className="small" style={{ color: hint[1], flex: 'none' }}>{hint[0]}</span>
-                        <GoldButton style={{ flex: 1 }} disabled={!tokens || !party.length} onClick={() => begin(z.key, sub.index)}>{tokens ? 'Enter · 1 token' : 'No tokens left'}</GoldButton>
+                        <GoldButton style={{ flex: 1 }} disabled={!tokens || !party.length || low.length > 0} onClick={() => begin(z.key, sub.index)}>{low.length ? `Needs Lv ${minLevel(z.key, sub.index)}+` : tokens ? 'Enter · 1 token' : 'No tokens left'}</GoldButton>
                       </div>
                     ) : <span className="small muted"><Icon name="lock" size={14} /> Clear {z.subs[sub.index - 1]?.name ?? 'the previous world'} first</span>}
                   </div>
@@ -232,5 +236,22 @@ export function AdventureScreen() {
         )}
       </AnimatePresence>
     </Screen>
+  );
+}
+
+/** "Weak to Fire, Light · Resists Water" for a set of creatures, most common first. */
+function ElementLine({ keys }: { keys: string[] }) {
+  const count = (pick: (k: string) => Element | undefined) => {
+    const n: Partial<Record<Element, number>> = {};
+    for (const k of keys) { const e = pick(k); if (e) n[e] = (n[e] ?? 0) + 1; }
+    return (Object.entries(n) as [Element, number][]).sort((a, b) => b[1] - a[1]).map(([e]) => e);
+  };
+  const weak = count((k) => creatureElement(k).weak).slice(0, 2);
+  const res = count((k) => creatureElement(k).resist).slice(0, 2);
+  const tag = (e: Element) => <b key={e} style={{ color: ELEMENT_INFO[e].color }}>{ELEMENT_INFO[e].name}</b>;
+  return (
+    <span className="small" style={{ color: '#c3cadb' }}>
+      Weak to {weak.map((e, i) => [i ? ', ' : '', tag(e)])}{res.length ? <> · Resists {res.map((e, i) => [i ? ', ' : '', tag(e)])}</> : null}
+    </span>
   );
 }

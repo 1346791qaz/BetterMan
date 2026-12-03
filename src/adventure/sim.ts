@@ -7,7 +7,7 @@ import { planRun } from './run';
  * Balance harness: plays whole runs on auto so difficulty can be measured and tuned.
  * "Gear" f is the share of a full gear budget for the level: 0.5 is what normal play tends to give.
  */
-const THEMES: Record<Group, string[]> = { hearth: ['guardian', 'vowkeeper', 'guardian'], upkeep: ['wellspring', 'purifier', 'wellspring'], craft: ['verdant', 'woodwright', 'verdant'] };
+let THEMES: Record<Group, string[]> = { hearth: ['guardian', 'vowkeeper', 'guardian'], upkeep: ['wellspring', 'purifier', 'wellspring'], craft: ['verdant', 'woodwright', 'verdant'] };
 const STATS: Record<Group, [string, string]> = { hearth: ['Vitality', 'Resolve'], upkeep: ['Mind', 'Spirit'], craft: ['Might', 'Precision'] };
 
 export function gearFor(group: Group, L: number, f: number) {
@@ -15,6 +15,9 @@ export function gearFor(group: Group, L: number, f: number) {
   const [a, b] = STATS[group];
   return { [a]: bud * 0.6, [b]: bud * 0.3 };
 }
+
+/** Swap the themes (and so elements) the simulated parties use. Returns the previous set. */
+export function simThemes(t: Record<Group, string[]>) { const old = THEMES; THEMES = t; return old; }
 
 export function simParty(groups: Group[], L: number, f: number): Unit[] {
   const n: Record<string, number> = {};

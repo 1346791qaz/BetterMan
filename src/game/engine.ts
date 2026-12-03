@@ -399,7 +399,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
       log(s, 'relic', `Relic earned: ${relic.name}.`, at);
     }
     if (SLOTS.some((x) => x.unlock === L)) side.push(`New gear slot unlocked: ${SLOTS.filter((x) => x.unlock === L).map((x) => x.label).join(', ')}`);
-    for (const sk of skillsUnlockedAt(job.group, L)) side.push(`New ${sk.type === 'passive' ? 'passive' : 'skill'}: ${sk.name}${sk.type === 'active' ? ' (choose it on the job page)' : ''}`);
+    for (const sk of skillsUnlockedAt(job.group, L, job.theme)) side.push(`New ${sk.type === 'passive' ? 'passive' : 'skill'}: ${sk.name}${sk.type === 'active' ? ' (choose it on the job page)' : ''}`);
     if (TIER_LEVELS.includes(L) && L > 1) side.push(`New gear tier: ${themeOf(job.theme).sets[tierForLevel(L) - 1]} set`);
   }
   if (heroAfter > heroBefore) log(s, 'hero', `Hero level ${heroAfter}!`, at);

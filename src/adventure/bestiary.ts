@@ -1,4 +1,5 @@
 import type { Creature, Move } from './data';
+import { setWorldOf } from './elements';
 
 /**
  * The full bestiary: 5 worlds, each with 12 regular creatures, 4 sub-area bosses and a world boss.
@@ -152,3 +153,4 @@ export const WORLDS: World[] = [0, 1, 2, 3, 4].map((w) => {
   const block = LIST.slice(w * 17, w * 17 + 17);
   return { key: String(w), regulars: block.slice(0, 12).map((c) => c.key), subBosses: block.slice(12, 16).map((c) => c.key), boss: block[16].key };
 });
+LIST.forEach((c, i) => setWorldOf(c.key, Math.floor(i / 17)));

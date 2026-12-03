@@ -86,15 +86,18 @@ describe('skills', () => {
   it('unlock with level, loadout holds 4 actives plus basic and limit', async () => {
     const { battleKit, loadoutFor, skillsOf, passivesFor } = await import('./skills');
     for (const g of ['hearth', 'upkeep', 'craft'] as const) {
-      expect(skillsOf(g).length).toBeGreaterThanOrEqual(15);
-      expect(skillsOf(g).length).toBeLessThanOrEqual(20);
-      expect(battleKit(g, 'x', 1).length).toBe(4); // basic + 2 starters + limit
+      expect(skillsOf(g, 'ember').length).toBeGreaterThanOrEqual(20);
+      expect(skillsOf(g, 'ember').length).toBeLessThanOrEqual(24);
+      expect(battleKit(g, 'ember', 1).length).toBe(5); // basic + 2 role starters + 1 elemental + limit
+      expect(battleKit(g, 'ember', 3).length).toBe(6); // a real choice from Lv 3
+      expect(skillsOf(g, 'ember').filter((x) => x.type === 'active' && x.unlock <= 3).length).toBeGreaterThan(4);
       expect(battleKit(g, 'x', 50).length).toBe(6); // basic + 4 + limit
     }
     expect(loadoutFor('craft', 50, ['annihilate', 'execute'])).toEqual(['annihilate', 'execute', 'bleed', 'burst']);
-    expect(loadoutFor('craft', 10, ['annihilate'])).toEqual(['bleed', 'burst', 'double', 'sunder']); // locked picks are ignored
-    expect(passivesFor('hearth', 7).hpPct).toBeCloseTo(0.1);
-    expect(passivesFor('hearth', 6).hpPct).toBe(0);
+    expect(loadoutFor('craft', 10, ['annihilate'])).toEqual(['bleed', 'burst', 'el_2', 'el_1']); // locked picks are ignored, elemental skills by default
+    expect(passivesFor('hearth', 5).hpPct).toBeCloseTo(0.1);
+    expect(passivesFor('hearth', 4).hpPct).toBe(0);
+    expect(passivesFor('craft', 8, 'ember').elBoost).toBeCloseTo(0.2);
   });
 
   it('stun skips a turn and breaks a telegraphed attack', () => {
@@ -110,7 +113,7 @@ describe('skills', () => {
   });
 
   it('barriers soak damage before HP', () => {
-    const b = newBattle([makeHero({ jobId: 'a', name: 'H', group: 'upkeep', theme: 'wellspring', level: 20, stats: {} }, 0)], [makeEnemy('bramble_cub', 20, 0)], 9);
+    const b = newBattle([makeHero({ jobId: 'a', name: 'H', group: 'upkeep', theme: 'wellspring', level: 20, stats: {}, skills: ['ward'] }, 0)], [makeEnemy('bramble_cub', 20, 0)], 9);
     heroAct(b, 'p0', 'ward');
     const h = unit(b, 'p0');
     const hp = h.hp;
@@ -140,7 +143,9 @@ describe('level sync', () => {
     expect(synced.level).toBe(4);
     expect(synced.synced).toBe(full.level);
     expect(synced.maxHp).toBeLessThan(full.maxHp / 3);
-    expect(synced.abilities!.length).toBeLessThan(full.abilities!.length);
+    expect(synced.abilities!.every((x) => x.unlock <= 4)).toBe(true); // only skills known at Lv 4
+    expect(synced.pas!.elBoost).toBe(0); // Lv 8 passive is off while synced
+    expect(full.pas!.elBoost).toBeGreaterThan(0);
     // the Lv 40 item is scaled down: weaker than a Lv 4 hero wearing it unscaled
     const raw = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level: 4, stats: it.stats }, 0);
     expect(synced.mag + synced.maxMp).toBeLessThan(raw.mag + raw.maxMp);

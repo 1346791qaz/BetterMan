@@ -1,6 +1,7 @@
 import { rng, type Rng } from '../game/core';
 import type { Group } from '../game/types';
 import { CREATURES, outfitFor, type Anim, type Creature, type Fx, type Move } from './data';
+import { creatureElement, elementMult, themeElement, type Element } from './elements';
 import { battleKit, NO_PASSIVES, passivesFor, type AllyEffect, type FoeEffect, type Passives, type Skill } from './skills';
 
 export type Ability = Skill;
@@ -52,6 +53,11 @@ export interface Unit {
   creature?: string;
   elite?: boolean;
   synced?: number; // real level when level-synced down
+  el?: Element; // hero: theme element; enemy: the element it attacks with
+  wel?: Element; // hero: weapon element (plain attacks take it)
+  res?: Partial<Record<Element, number>>; // hero: elemental resistance from armor (fraction)
+  weak?: Element; // enemy
+  resist?: Element; // enemy
   turns: number;
   telegraphed?: boolean;
 }
@@ -84,12 +90,14 @@ export interface HeroInput {
   level: number;
   stats: Record<string, number>; // equipped gear totals
   skills?: string[]; // chosen actives (loadout)
+  wel?: Element;
+  res?: Partial<Record<Element, number>>;
 }
 
 export function makeHero(h: HeroInput, idx: number): Unit {
   const L = h.level;
   const s = (k: string) => h.stats[k] ?? 0;
-  const pas = passivesFor(h.group, L);
+  const pas = passivesFor(h.group, L, h.theme);
   let hp = 180 + 45 * L;
   let atk = 14 + 5 * L;
   let mag = 12 + 3 * L;
@@ -121,6 +129,7 @@ export function makeHero(h: HeroInput, idx: number): Unit {
     uid: `p${idx}`, side: 'party', name: h.name, sprite: outfitFor(h.theme, h.group), level: L,
     maxHp: Math.round(hp), hp: Math.round(hp), maxMp: Math.round(mp), mp: Math.round(mp),
     atk: Math.round(atk), mag: Math.round(mag), def: Math.round(def), spd, crit, ko: false, status: {},
+    el: themeElement(h.theme), wel: h.wel, res: h.res,
     jobId: h.jobId, group: h.group, theme: h.theme, abilities: battleKit(h.group, h.theme, L, h.skills), pas, used: {}, cooldowns: {}, limit: 0, turns: 0,
   };
 }
@@ -140,7 +149,7 @@ export function makeEnemy(key: string, level: number, idx: number, boss = false,
   return {
     uid: `e${idx}`, side: 'enemy', name: elite ? `Elite ${c.name}` : c.name, sprite: key, level, maxHp: hp, hp, maxMp: 0, mp: 0,
     atk: Math.round(c.atk * (1 + 0.16 * (level - 1)) * KNOBS.atk * grow(level, KNOBS.atkGrow) * (elite ? 1.2 : 1) * Math.sqrt(diff)), mag: 0, def: Math.round(c.def + level * 0.5), spd: c.spd + (elite ? 2 : 0),
-    crit: 0.04, ko: false, status: {}, creature: key, elite, cooldowns: {}, limit: 0, turns: 0,
+    crit: 0.04, ko: false, status: {}, creature: key, elite, ...creatureElement(key), cooldowns: {}, limit: 0, turns: 0,
   };
 }
 
@@ -163,8 +172,20 @@ function checkOutcome(b: Battle) {
 }
 
 /** Deal damage from src (if any) to t. Handles every damage modifier, barriers and on-hit passives. */
-function hurt(b: Battle, t: Unit, raw: number, r: Rng, critChance: number, src?: Unit): Result {
+function hurt(b: Battle, t: Unit, raw: number, r: Rng, critChance: number, src?: Unit, el?: Element): Result {
   let dmg = raw * (0.9 + r.next() * 0.2) * (60 / (60 + t.def));
+  let elNote: string | undefined;
+  if (el) {
+    if (t.side === 'enemy') {
+      const m = elementMult(el, t.weak, t.resist);
+      dmg *= m;
+      elNote = m > 1 ? 'Weak!' : m < 1 ? 'Resisted' : undefined;
+    } else {
+      dmg *= 1 - Math.min(0.5, t.res?.[el] ?? 0);
+      if (el === t.el) dmg *= 1 - P(t).elGuard;
+    }
+    if (src?.side === 'party' && el === src.el) dmg *= 1 + P(src).elBoost;
+  }
   const crit = r.chance(critChance);
   if (crit) dmg *= 1.5 + (src ? P(src).critMult : 0);
   if (src) {
@@ -186,7 +207,7 @@ function hurt(b: Battle, t: Unit, raw: number, r: Rng, critChance: number, src?:
     dmg *= (1 - ser) * (1 + P(t).takenPct);
   }
   let amount = Math.max(1, Math.round(dmg));
-  let note: string | undefined;
+  let note: string | undefined = elNote;
   if (t.status.barrier) {
     const soak = Math.min(t.status.barrier, amount);
     t.status.barrier -= soak;
@@ -300,6 +321,7 @@ function applyFoe(t: Unit, e: FoeEffect, src: Unit, r: Rng): string | undefined 
   const notes: string[] = [];
   if (e.bleed) { t.status.bleed = { turns: e.bleed, dmg: Math.round(src.atk * 0.35) }; notes.push('Bleeding'); }
   if (e.poison) { t.status.poison = { turns: e.poison }; notes.push('Poisoned'); }
+  if (e.burn) { t.status.burn = { turns: e.burn }; notes.push('Burning'); }
   if (e.weaken) { t.status.weaken = e.weaken; notes.push('Weakened'); }
   if (e.expose) { t.status.expose = e.expose; notes.push('Exposed'); }
   if (e.stun && r.chance(e.stun * (t.creature && CREATURES[t.creature].boss ? 0.5 : 1))) { t.status.stun = true; notes.push('Stunned'); }
@@ -344,7 +366,8 @@ export function heroAct(b: Battle, uid: string, abilityId: string, targetUid?: s
     for (const t of hits) {
       if (t.ko) continue;
       const exec = d.execute && t.hp / t.maxHp < 0.3 ? d.execute : 1;
-      const res = hurt(b, t, base * exec, r, u.crit + (d.crit ?? 0), u);
+      const el = a.el ?? (d.stat === 'mag' ? undefined : u.wel);
+      const res = hurt(b, t, base * exec, r, u.crit + (d.crit ?? 0), u, el);
       const note = a.foe ? applyFoe(t, a.foe, u, r) : undefined;
       results.push({ ...res, note: res.note ?? note });
     }
@@ -436,6 +459,19 @@ export function autoChoice(b: Battle, uid: string): { abilityId: string; target?
       if (a.foe?.expose) { const t = foes.find((f) => !f.status.expose && f.hp > u.atk * 3); sc = t ? sc + 1.5 : sc * 0.6; tgt = t?.uid ?? tgt; }
       if (a.dmg.execute) { const t = foes.find((f) => frac(f) < 0.3); if (t) { sc *= a.dmg.execute; tgt = t.uid; } }
       if (a.selfAlso?.taunt) sc += u.status.taunt ? 0 : 1;
+      // elements: aim single hits at a weak foe; area hits average over everyone
+      const el = a.el ?? (a.dmg.stat === 'mag' ? undefined : u.wel);
+      if (el && foes.length) {
+        if (a.target === 'enemies') sc *= foes.reduce((x, f) => x + elementMult(el, f.weak, f.resist), 0) / foes.length;
+        else {
+          const cur = foes.find((f) => f.uid === tgt) ?? focus ?? foes[0];
+          const weak = elementMult(el, cur.weak, cur.resist) > 1 ? cur : foes.find((f) => elementMult(el, f.weak, f.resist) > 1);
+          const t = weak ?? cur;
+          sc *= elementMult(el, t.weak, t.resist);
+          tgt = t.uid;
+        }
+      }
+      if (a.foe?.burn) { const t = foes.find((f) => f.uid === tgt) ?? foes[0]; if (t.status.burn) sc *= 0.8; else sc += 1; }
       // healers attack only when no one needs them; tanks prefer their kit
       if (u.group === 'upkeep' && avg < 0.7) sc *= 0.3;
       consider(id, sc + (a.mp ? 0 : 0.2), tgt);
@@ -486,7 +522,7 @@ function useMove(b: Battle, u: Unit, m: Move, r: Rng): BattleEvent {
   const results: Result[] = [];
   for (const t of targets) {
     if (t.ko) continue;
-    const res = hurt(b, t, u.atk * m.power, r, u.crit, u);
+    const res = hurt(b, t, u.atk * m.power, r, u.crit, u, u.el);
     const notes: string[] = [];
     if (!t.ko) {
       if (m.poison) { t.status.poison = { turns: 3 }; notes.push('Poisoned'); }
@@ -498,7 +534,7 @@ function useMove(b: Battle, u: Unit, m: Move, r: Rng): BattleEvent {
     results.push({ ...res, note: res.note ?? (notes.join(' · ') || undefined) });
     // Counter: a tank may strike back at whoever hit them
     if (!t.ko && !u.ko && P(t).counter && r.chance(P(t).counter)) {
-      const c = hurt(b, u, t.atk * 0.6, r, t.crit, t);
+      const c = hurt(b, u, t.atk * 0.6, r, t.crit, t, t.wel);
       results.push({ ...c, note: 'Counter' });
     }
   }
