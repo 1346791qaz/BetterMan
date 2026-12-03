@@ -52,6 +52,7 @@ export function ItemDetail({ item, onDone, onCancel }: { item: Item; onDone: () 
   const need = TIER_LEVELS[item.tier - 1];
   const slotNeed = item.slot.startsWith('ring') ? 18 : SLOTS.find((x) => x.slot === item.slot)!.unlock;
   const req = Math.max(need, slotNeed);
+  const [confirm, setConfirm] = useState(false);
   return (
     <div className="col" style={{ gap: 10 }}>
       <ItemCard item={item} job={job} compare={isOn ? undefined : current} equipped={isOn} />
@@ -68,10 +69,19 @@ export function ItemDetail({ item, onDone, onCancel }: { item: Item; onDone: () 
               {lv < req ? `Requires Lv ${req}` : 'Equip'}
             </GoldButton>
           </div>
-          <button className="small" style={{ border: 0, background: 'transparent', color: '#9fb8e0', textDecoration: 'underline', padding: 4 }}
-            onClick={() => { act((g) => salvage(g, item.id)); fx.reveal(0); onCancel(); }}>
-            Salvage for {salvageValue(item)} Crowns
-          </button>
+          {confirm ? (
+            <div className="panel col" style={{ gap: 8, borderColor: '#f2a36b' }}>
+              <span className="small">Salvage <b style={{ color: RARITY_COLORS[item.rarity] }}>{item.name}</b> for {salvageValue(item)} Crowns? It's gone for good.</span>
+              <div className="row">
+                <GhostButton style={{ flex: 1 }} onClick={() => setConfirm(false)}>Keep it</GhostButton>
+                <button className="btn-ghost" style={{ flex: 1, color: '#f2a36b', borderColor: '#f2a36b' }} onClick={() => { act((g) => salvage(g, item.id)); fx.reveal(0); onCancel(); }}>Salvage</button>
+              </div>
+            </div>
+          ) : (
+            <button className="small" style={{ border: 0, background: 'transparent', color: '#9fb8e0', textDecoration: 'underline', padding: 4 }} onClick={() => { fx.tap(); setConfirm(true); }}>
+              Salvage for {salvageValue(item)} Crowns
+            </button>
+          )}
         </>
       )}
     </div>
