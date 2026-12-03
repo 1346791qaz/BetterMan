@@ -3,6 +3,7 @@ import { CONSUMABLES, MATERIALS, TIER_LEVELS, tierForLevel, TRAITS } from './dat
 import { bonuses, fortuneUpgradeChance, generateItem, jobById } from './engine';
 import type { GameState, Group, Item, Rarity, Slot } from './types';
 import { ELEMENT_INFO, shardOf, type Element } from '../adventure/elements';
+import { GATHER } from '../adventure/gather';
 import { crackChance, CRACKS_TO_SHATTER, DUR_MAX, maxDur, needsRepair } from './wear';
 
 /**
@@ -38,9 +39,10 @@ const bandMats = (tier: number) => {
 export function gearCost(slot: Slot, tier: number, el?: Element): Cost {
   const m = bandMats(tier);
   const half = Math.ceil(tier / 2);
+  const gz = GATHER[Math.min(5, Math.ceil(tier / 2)) - 1];
   const c: Cost = benchGroup(slot) === 'hearth'
-    ? { materials: { [m[0]]: 2 + half, [m[3]]: 2, [m[2]]: tier >= 3 ? 2 : 1 }, crowns: 25 + 25 * tier }
-    : { materials: { [m[1]]: 2 + half, [m[4]]: 1, [m[2]]: 1 }, crowns: 30 + 30 * tier };
+    ? { materials: { [m[0]]: 2 + half, [m[3]]: 2, [m[2]]: tier >= 3 ? 2 : 1, [gz.mine.common[0]]: 1 + half }, crowns: 25 + 25 * tier }
+    : { materials: { [m[1]]: 2 + half, [m[4]]: 1, [m[2]]: 1, [gz.mine.common[1]]: half }, crowns: 30 + 30 * tier };
   if (el) c.materials[shardOf(el)] = 2 + half; // forging an element in costs shards of it
   return c;
 }
@@ -52,7 +54,9 @@ export function upgradeCost(it: Item): Cost {
 
 export const BREWS: { key: string; level: number; cost: Cost }[] = [
   { key: 'crateCharm', level: 1, cost: { materials: { dewcap: 3, briar: 2 }, crowns: 25 } },
+  { key: 'prospectorCharm', level: 3, cost: { materials: { copperore: 3, dewcap: 2 }, crowns: 40 } },
   { key: 'luckyDraught', level: 5, cost: { materials: { honeyamber: 2, bristle: 3 }, crowns: 60 } },
+  { key: 'divinerCharm', level: 12, cost: { materials: { quartz: 2, pearl: 2, tideglass: 3 }, crowns: 140 } },
   { key: 'momentum', level: 10, cost: { materials: { heartseed: 1, honeyamber: 2, thornhide: 2 }, crowns: 120 } },
 ];
 

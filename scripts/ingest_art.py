@@ -224,10 +224,10 @@ def main():
     meta['icons'] = {}
     for f in sorted(os.listdir(SRC)):
         kind = f.split('_')[0]
-        if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat') or not f.endswith('.png'):
+        if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat', 'node') or not f.endswith('.png'):
             continue
         key = f[len(kind) + 1:-4]
-        size = 128 if f == 'crate_open_burst.png' else 96 if kind == 'crate' else 64
+        size = 128 if f == 'crate_open_burst.png' else 96 if kind in ('crate', 'node') else 64
         img = Image.open(os.path.join(SRC, f)).convert('RGBA')
         img = img.crop(img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
         side = max(img.size)

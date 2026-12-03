@@ -781,7 +781,7 @@ function rollDrop(s: GameState, r: Rng, rarity: Rarity, job: Job | undefined, lv
       return { kind, rarity, name: `${qty} ${m.name}`, detail: 'A material for crafting and trade.', icon: 'gem', ref: m.key };
     }
     case 'consumable': {
-      const key = rarity >= 3 ? 'momentum' : rarity === 2 ? 'luckyDraught' : 'crateCharm';
+      const key = rarity >= 3 ? 'momentum' : rarity === 2 ? (r.chance(0.5) ? 'luckyDraught' : 'divinerCharm') : r.chance(0.5) ? 'crateCharm' : 'prospectorCharm';
       s.consumables[key] = (s.consumables[key] ?? 0) + 1;
       return { kind, rarity, name: CONSUMABLES[key].name, detail: CONSUMABLES[key].text, icon: CONSUMABLES[key].icon, ref: key };
     }
@@ -822,8 +822,9 @@ function rollDrop(s: GameState, r: Rng, rarity: Rarity, job: Job | undefined, lv
 }
 
 // ======================= Misc actions =======================
+export const GATHER_CHARMS = ['prospectorCharm', 'divinerCharm'];
 export function useConsumable(s: GameState, key: string) {
-  if (!s.consumables[key]) return false;
+  if (!s.consumables[key] || GATHER_CHARMS.includes(key)) return false;
   const remaining = key === 'momentum' ? 3 : key === 'crateCharm' ? 5 : 1;
   const existing = s.buffs.find((b) => b.key === key);
   if (existing) existing.remaining += remaining;

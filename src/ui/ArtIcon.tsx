@@ -3,7 +3,7 @@ import art from '../art/v2.json';
 import { materialOf, SLOTS, themeOf } from '../game/data';
 import type { Item, Slot } from '../game/types';
 
-export type ArtKind = 'crate' | 'emblem' | 'gear' | 'weapon' | 'mat';
+export type ArtKind = 'crate' | 'emblem' | 'gear' | 'weapon' | 'mat' | 'node';
 const ICONS = (art as { icons?: Record<string, string[]> }).icons ?? {};
 
 export const CRATE_KEYS = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;

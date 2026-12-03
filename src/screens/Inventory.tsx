@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { RARITY_COLORS } from '../game/core';
 import { CONSUMABLES, materialOf } from '../game/data';
-import { isEquipped, itemScore, jobById, useConsumable } from '../game/engine';
+import { GATHER_CHARMS, isEquipped, itemScore, jobById, useConsumable } from '../game/engine';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
@@ -48,7 +48,9 @@ export function Inventory({ tab: initial }: { tab?: string }) {
                     {active && <span className="small" style={{ color: '#cdb8ff' }}>Active: {active.remaining} left</span>}
                   </div>
                 </div>
-                <GoldButton onClick={() => { act((g) => useConsumable(g, k)); fx.reveal(c.rarity as Rarity); }}>Use</GoldButton>
+                {GATHER_CHARMS.includes(k)
+                  ? <span className="small muted">Pick it when you start gathering.</span>
+                  : <GoldButton onClick={() => { act((g) => useConsumable(g, k)); fx.reveal(c.rarity as Rarity); }}>Use</GoldButton>}
               </div>
             );
           })}

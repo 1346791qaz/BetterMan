@@ -10,8 +10,9 @@ import { Icon } from '../ui/Icon';
 import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
 import { BattleScreen } from './BattleScreen';
 import { GatherScreen } from './GatherScreen';
-import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gather';
+import { gatherTable, startGather, topLevel, zoneOpenForGathering, type Charm, type Discipline } from './gather';
 import { CREATURES, ZONES, outfitFor } from './data';
+import { CONSUMABLES } from '../game/data';
 import { creatureElement, ELEMENT_INFO, type Element } from './elements';
 import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, canJoin, minLevel, type Run } from './run';
 import { bgUrl, heroSize, HeroSprite, MonsterSprite } from './Sprites';
@@ -25,6 +26,7 @@ export function AdventureScreen() {
   const [run, setRun] = useState<Run | null>(null);
   const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean; broke?: string[] }>(null);
   const [mode, setMode] = useState<'battle' | 'gather'>('battle');
+  const [gCharm, setGCharm] = useState<Charm | undefined>(undefined);
   const runRef = useRef<Run | null>(null);
   runRef.current = run;
   const [backSignal, setBackSignal] = useState(0);
@@ -80,22 +82,43 @@ export function AdventureScreen() {
       </div>
       {mode === 'gather' && (
         <>
-          <span className="small" style={{ color: '#cfe3ff' }}>Spend a Gathering Token for three timed swings at a resource node. Duties earn Gathering Tokens. Higher zones open as your best job levels up.</span>
+          <span className="small" style={{ color: '#cfe3ff' }}>Spend a Gathering Token to mine or harvest. Each of three rounds, pick one of three nodes (they all look different, but what's inside is luck), then time your swing. Duties earn Gathering Tokens.</span>
+          {(s.consumables.prospectorCharm || s.consumables.divinerCharm) ? (
+            <div className="field">
+              <span className="label">Bring a charm</span>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <button className={`chip${!gCharm ? ' on' : ''}`} onClick={() => { fx.tap(); setGCharm(undefined); }}>None</button>
+                {(['prospectorCharm', 'divinerCharm'] as const).filter((k) => s.consumables[k]).map((k) => (
+                  <button key={k} className={`chip${gCharm === k ? ' on' : ''}`} onClick={() => { fx.tap(); setGCharm(k); }}>{CONSUMABLES[k].name} ×{s.consumables[k]}</button>
+                ))}
+              </div>
+              {gCharm && <span className="small muted">{CONSUMABLES[gCharm].text}</span>}
+            </div>
+          ) : null}
           {ZONES.map((z) => {
             const open = zoneOpenForGathering(s, z.key);
-            const t = gatherTable(z.key);
+            const go = (kind: Discipline) => {
+              const charm = gCharm && s.consumables[gCharm] ? gCharm : undefined;
+              if (act((g) => startGather(g, z.key, kind, charm))) { saveNow(); fx.milestone(); setGCharm(undefined); } else fx.error();
+            };
+            const line = (kind: Discipline) => {
+              const t = gatherTable(z.key, kind);
+              return <>{[...t.common, t.uncommon].map((k) => materialOf(k)?.name).join(', ')} · rare: {materialOf(t.rare)?.name}</>;
+            };
             return (
               <div key={z.key} className="panel col" style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: open ? 1 : 0.55 }}>
                 <div style={{ height: 80, backgroundImage: `url(${bgUrl(z.bg)})`, backgroundSize: 'cover', backgroundPosition: 'center 65%', imageRendering: 'pixelated' }} />
                 <div className="col" style={{ padding: '0 14px 14px', gap: 6 }}>
                   <div className="spread"><b className="serif" style={{ fontSize: 17 }}>{z.name}</b><span className="small muted">Lv {z.band[0]}+</span></div>
-                  <span className="small" style={{ color: '#c3cadb' }}>
-                    {[...t.common, t.uncommon].map((k) => materialOf(k)?.name).join(', ')} · rare: {materialOf(t.rare)?.name}
-                  </span>
+                  <span className="small" style={{ color: '#c3cadb' }}><b>Mining:</b> {line('mine')}</span>
+                  <span className="small" style={{ color: '#c3cadb' }}><b>Harvesting:</b> {line('harvest')}</span>
                   {open ? (
-                    <GoldButton disabled={s.hero.tokens.gather < 1} onClick={() => { if (act((g) => startGather(g, z.key))) { saveNow(); fx.milestone(); } else fx.error(); }}>
-                      {s.hero.tokens.gather < 1 ? 'No Gathering Tokens' : 'Gather · 1 token'}
-                    </GoldButton>
+                    s.hero.tokens.gather < 1 ? <GoldButton disabled>No Gathering Tokens</GoldButton> : (
+                      <div className="row" style={{ gap: 8 }}>
+                        <GoldButton style={{ flex: 1 }} onClick={() => go('mine')}>Mine · 1 token</GoldButton>
+                        <GoldButton style={{ flex: 1 }} onClick={() => go('harvest')}>Harvest · 1 token</GoldButton>
+                      </div>
+                    )
                   ) : (
                     <span className="small muted"><Icon name="lock" size={14} /> Opens when a job reaches Lv {z.band[0]} (best now: {topLevel(s)})</span>
                   )}

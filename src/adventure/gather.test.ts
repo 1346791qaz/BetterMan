@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_BOONS, STARTER_JOBS } from '../game/data';
 import { newGame } from '../game/engine';
-import { endGather, gatherTable, judge, startGather, swing, zoneOpenForGathering } from './gather';
+import { charmMarks, dealNodes, endGather, gatherTable, judge, pickNode, startGather, swing, zoneOpenForGathering } from './gather';
 
 const game = () => newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: new Date('2026-12-01T12:00:00') });
 
@@ -37,11 +37,43 @@ describe('gathering', () => {
   });
 
   it('draws from the zone table and judges timing', () => {
-    const t = gatherTable('briarhollow');
+    const t = gatherTable('briarhollow', 'harvest');
     expect(t.common).toEqual(['dewcap', 'briar']);
     expect(t.rare).toBe('heartseed');
+    expect(gatherTable('briarhollow', 'mine').common).toEqual(['copperore', 'mossstone']);
     expect(judge(1.08)).toBe('perfect');
     expect(judge(0.8)).toBe('good');
     expect(judge(0.5)).toBe('miss');
+  });
+
+  it('deals three hidden nodes; richer nodes pay more; charms point the way', () => {
+    let poor = 0, bountiful = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      for (const q of [0, 3] as const) {
+        const s = game();
+        s.hero.tokens.gather = 1;
+        startGather(s, 'briarhollow', 'mine');
+        dealNodes(s, seed);
+        s.gathering!.nodes = [q, q, q];
+        expect(pickNode(s, 1)).toBe(true);
+        expect(pickNode(s, 2)).toBe(false); // one pick per round
+        const got = swing(s, 'good', seed);
+        const n = Object.values(got).reduce((a, b) => a + b, 0);
+        if (q === 0) poor += n; else bountiful += n;
+        expect(s.gathering!.nodes).toBeUndefined(); // next round deals fresh nodes
+      }
+    }
+    expect(bountiful).toBeGreaterThan(poor * 3);
+
+    const s = game();
+    s.hero.tokens.gather = 2;
+    expect(startGather(s, 'briarhollow', 'harvest', 'divinerCharm')).toBe(false); // none owned
+    s.consumables.divinerCharm = 1;
+    expect(startGather(s, 'briarhollow', 'harvest', 'divinerCharm')).toBe(true);
+    expect(s.consumables.divinerCharm).toBeUndefined();
+    s.gathering!.nodes = [1, 3, 0];
+    expect(charmMarks(s.gathering!)).toEqual([undefined, 'best', undefined]);
+    s.gathering!.charm = 'prospectorCharm';
+    expect(charmMarks(s.gathering!)).toEqual([undefined, undefined, 'dull']);
   });
 });

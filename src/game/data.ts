@@ -146,6 +146,8 @@ export const CONSUMABLES: Record<string, { name: string; text: string; icon: str
   momentum: { name: 'Elixir of Momentum', text: 'Your next 3 duties grant double EXP.', icon: 'flask', rarity: 3 },
   crateCharm: { name: 'Crate Charm', text: 'Your next 5 duties get +10% crate chance.', icon: 'charm', rarity: 1 },
   luckyDraught: { name: 'Lucky Draught', text: 'The next crate you open gets +1 rarity on its best roll.', icon: 'flask', rarity: 2 },
+  prospectorCharm: { name: "Prospector's Charm", text: 'Use when you start gathering: each round, the worst of the three nodes is marked.', icon: 'charm', rarity: 1 },
+  divinerCharm: { name: "Diviner's Charm", text: 'Use when you start gathering: each round, the best node glows.', icon: 'charm', rarity: 2 },
 };
 
 export const TITLES = [
@@ -193,6 +195,20 @@ export const MATERIALS: { key: string; name: string; band: number; rarity: numbe
   { key: 'shard_storm', name: 'Gale Shard', band: 0, rarity: 1, color: '#e6e15a' },
   { key: 'shard_light', name: 'Dawn Shard', band: 0, rarity: 1, color: '#fff2b0' },
   { key: 'shard_arcane', name: 'Rune Shard', band: 0, rarity: 1, color: '#b78cff' },
+  // Gathering-only finds (kept after the crafting materials so bench recipes keep their order).
+  { key: 'copperore', name: 'Copper Ore', band: 1, rarity: 0, color: '#d08a52' },
+  { key: 'mossstone', name: 'Mossy Stone', band: 1, rarity: 0, color: '#7f9a6a' },
+  { key: 'quartz', name: 'Hollow Quartz', band: 1, rarity: 1, color: '#e8e0f8' },
+  { key: 'kelp', name: 'Sea Kelp', band: 2, rarity: 0, color: '#4f8a5a' },
+  { key: 'tideglass', name: 'Tideglass', band: 2, rarity: 0, color: '#8fd8e8' },
+  { key: 'ashbloom', name: 'Ashbloom', band: 3, rarity: 0, color: '#c86a5a' },
+  { key: 'emberroot', name: 'Emberroot', band: 3, rarity: 1, color: '#ff7a3a' },
+  { key: 'bogiron', name: 'Bog Iron', band: 4, rarity: 0, color: '#6a6a7a' },
+  { key: 'duskstone', name: 'Duskstone', band: 4, rarity: 0, color: '#5a4a8a' },
+  { key: 'moonquartz', name: 'Moonquartz', band: 4, rarity: 1, color: '#d8e0ff' },
+  { key: 'starbloom', name: 'Starbloom', band: 5, rarity: 0, color: '#f0e0ff' },
+  { key: 'voidmoss', name: 'Voidmoss', band: 5, rarity: 0, color: '#4a3a7a' },
+  { key: 'riftpetal', name: 'Rift Petal', band: 5, rarity: 1, color: '#c890ff' },
 ];
 export const materialOf = (k: string) => MATERIALS.find((m) => m.key === k);
 

@@ -147,7 +147,11 @@ export interface GameState {
   seq: number;
   awayReport?: AwayReport;
   adventure?: { cleared: string[]; subCleared?: string[]; runs: number; wins: number; lastParty?: string[] };
-  gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
+  gathering?: { // a gather in progress
+    zone: string; swings: number; found: Record<string, number>;
+    kind?: 'mine' | 'harvest'; charm?: 'prospectorCharm' | 'divinerCharm';
+    nodes?: (0 | 1 | 2 | 3)[]; looks?: number[]; picked?: number; // this round's nodes (hidden quality) and the pick
+  };
   bazaar?: { day: string; stall: StallItem[]; bought: string[] };
   travellers?: import('./travellers').TravellerState;
   tutorial?: { steps: string[]; tips: string[]; finished?: boolean; finishSeen?: boolean };
