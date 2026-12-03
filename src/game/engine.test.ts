@@ -42,31 +42,52 @@ describe('duties and chains', () => {
     expect(r2.exp).toBe(144);
   });
 
-  it('breaks a chain on a missed day without a usable ward', () => {
+  it('breaks a chain on a missed day without a Ward', () => {
     const s = game();
     const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Dishes', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-02'));
+    s.hero.wards = 0;
     processDays(s, at('2026-12-04'));
     finalizeReview(s);
     expect(s.duties[0].chain).toBe(0);
     expect(s.awayReport?.broken).toContain('Dishes');
-    expect(s.hero.wards).toBe(1); // chain < 3 does not spend a ward
   });
 
-  it('spends a ward to save a chain of 3+, not two days in a row', () => {
+  it('Auto-Ward spends one Ward per duty on any Chain, longest first, day after day', async () => {
+    const { autoWardPick } = await import('./engine');
     const s = game();
-    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
-    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) completeDuty(s, d.id, at(day));
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'AM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[0].id, name: 'PM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const c = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, a.id, at('2026-12-02'));
+    for (const day of ['2026-12-01', '2026-12-02']) { completeDuty(s, b.id, at(day)); completeDuty(s, c.id, at(day)); }
+    // missed all three on 12-03 (a ×1 Chain, b and c ×2); two Wards
     s.hero.wards = 2;
-    processDays(s, at('2026-12-05')); // missed 12-04
+    processDays(s, at('2026-12-04'));
+    expect(autoWardPick(s, s.duties)).toEqual([b.id, c.id]);
     finalizeReview(s);
-    expect(s.duties[0].chain).toBe(3);
-    expect(s.hero.wards).toBe(1);
-    processDays(s, at('2026-12-06')); // missed 12-05 too: second day in a row breaks
-    finalizeReview(s);
-    expect(s.duties[0].chain).toBe(0);
-    expect(s.hero.wards).toBe(1);
+    expect(s.duties.map((x) => x.chain)).toEqual([0, 2, 2]);
+    expect(s.hero.wards).toBe(0);
+    expect(s.awayReport?.saved).toEqual(['PM teeth', 'Floss']);
+    // a Ward can protect the same duty again the next day
+    s.hero.wards = 1;
+    processDays(s, at('2026-12-05'));
+    finalizeReview(s, at('2026-12-05'), [c.id]);
+    expect(s.duties.map((x) => x.chain)).toEqual([0, 0, 2]);
+  });
+
+  it('the review uses the Wards the player picked, even on a ×1 Chain', () => {
+    const s = game();
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'New habit', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[0].id, name: 'Old habit', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, a.id, at('2026-12-02'));
+    for (const day of ['2026-12-01', '2026-12-02']) completeDuty(s, b.id, at(day));
+    s.hero.wards = 1;
+    processDays(s, at('2026-12-04'));
+    finalizeReview(s, at('2026-12-04'), [a.id]);
+    expect(s.duties.map((x) => x.chain)).toEqual([1, 0]);
+    expect(s.hero.wards).toBe(0);
   });
 
   it('weekly duties allow N completions and break at week end if short', () => {
@@ -77,6 +98,7 @@ describe('duties and chains', () => {
     expect(dutyStatus(s.duties[0], '2026-12-01')).toBe('open');
     completeDuty(s, d.id, at('2026-12-01'));
     expect(canComplete(s.duties[0], '2026-12-02')).toBe(false);
+    s.hero.wards = 0;
     processDays(s, at('2026-12-15')); // next week had 0 completions
     expect(s.duties[0].chain).toBe(0);
   });
@@ -209,6 +231,7 @@ describe("yesterday's review", () => {
     const a = addDuty(s, { jobId: s.jobs[0].id, name: 'A', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
     const b = addDuty(s, { jobId: s.jobs[1].id, name: 'B', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
     for (const day of ['2026-12-01', '2026-12-02']) { completeDuty(s, a.id, at(day)); completeDuty(s, b.id, at(day)); }
+    s.hero.wards = 0;
     processDays(s, at('2026-12-04'));
     expect(reviewDuties(s).map((x) => x.name)).toEqual(['A', 'B']);
     completeDuty(s, a.id, at('2026-12-04'), true);
@@ -227,6 +250,7 @@ describe("yesterday's review", () => {
     const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-02'));
+    s.hero.wards = 0;
     processDays(s, at('2026-12-04'));
     expect(completeDuty(s, d.id, at('2026-12-04'))!.chain).toBe(1); // missed 12-03 broke it first
     expect(s.pendingReview).toBeUndefined();
@@ -236,6 +260,7 @@ describe("yesterday's review", () => {
     const s = game();
     const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-01'));
+    s.hero.wards = 0;
     processDays(s, at('2026-12-03'));
     expect(s.duties[0].chain).toBe(1);
     processDays(s, at('2026-12-04'));

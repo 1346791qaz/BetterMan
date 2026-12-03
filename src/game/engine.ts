@@ -264,19 +264,26 @@ function missedOn(d: Duty, day: string): boolean {
   return false;
 }
 
-/** Break or Ward-save the Chains of `missed` duties for day `d`. */
-function settleDay(s: GameState, d: string, missed: Duty[], report: AwayReport) {
+/** Which at-risk duties Auto-Ward would protect: the longest Chains first, one Ward each, while Wards last. */
+export function autoWardPick(s: GameState, duties: Duty[]): string[] {
+  if (!s.settings.autoWard) return [];
+  return duties.filter((x) => x.chain > 0).sort((x, y) => y.chain - x.chain).slice(0, s.hero.wards).map((x) => x.id);
+}
+
+/**
+ * Settle day `d`: each missed duty with a Chain either spends one Ward (if chosen and one is left) or breaks.
+ * `wardIds` is the player's pick from the review; without it, Auto-Ward picks.
+ */
+function settleDay(s: GameState, d: string, missed: Duty[], report: AwayReport, wardIds?: string[]) {
   const atRisk = missed.filter((x) => x.chain > 0);
-  const wardable = atRisk.filter((x) => x.chain >= 3 && x.lastWardDay !== addDays(d, -1));
-  const useWard = s.settings.autoWard && wardable.length > 0 && s.hero.wards > 0;
-  if (useWard) {
-    s.hero.wards--;
-    report.wardsUsed++;
-    log(s, 'ward', `A Ward shattered to protect ${wardable.map((x) => x.name).join(', ')}.`);
-  }
+  const pick = wardIds ?? autoWardPick(s, atRisk);
+  const saved: string[] = [];
   for (const x of atRisk) {
-    if (useWard && wardable.includes(x)) {
+    if (pick.includes(x.id) && s.hero.wards > 0) {
+      s.hero.wards--;
+      report.wardsUsed++;
       x.lastWardDay = d;
+      saved.push(x.name);
       if (!report.saved.includes(x.name)) report.saved.push(x.name);
     } else {
       if (!report.broken.includes(x.name)) report.broken.push(x.name);
@@ -284,6 +291,7 @@ function settleDay(s: GameState, d: string, missed: Duty[], report: AwayReport) 
       x.chain = 0;
     }
   }
+  if (saved.length) log(s, 'ward', `${saved.length === 1 ? 'A Ward' : `${saved.length} Wards`} shattered to protect ${saved.join(', ')}.`);
 }
 
 function showReport(s: GameState, report: AwayReport) {
@@ -302,13 +310,13 @@ function showReport(s: GameState, report: AwayReport) {
  * Close yesterday's review: whatever is still unchecked counts as missed, so Wards and Chain breaks land now.
  * Returns the away report if anything happened.
  */
-export function finalizeReview(s: GameState, now = new Date()): AwayReport | null {
+export function finalizeReview(s: GameState, now = new Date(), wardIds?: string[]): AwayReport | null {
   const pr = s.pendingReview;
   if (!pr) return null;
   s.pendingReview = undefined;
   const report: AwayReport = { day: today(s, now), saved: [], broken: [], wardsUsed: 0 };
   const missed = s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day));
-  settleDay(s, pr.day, missed, report);
+  settleDay(s, pr.day, missed, report, wardIds);
   return showReport(s, report);
 }
 

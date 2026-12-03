@@ -150,14 +150,14 @@ They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, 
 - Done early: it rests until the window closes, then the next N-day window opens. Early completion never allows extra completions.
 - Window missed: counts as one missed day for its Chain (Ward rules apply), then a new N-day window starts.
 
-**Yesterday's review.** Misses from the day just ended don't break Chains at the reset. They wait in a review that opens on Home the first time the app is opened after the reset. Each missed duty has "I did it", which logs it for yesterday: the Chain grows as if it was on time, rewards count toward today's caps, and the daily-clear crate is not awarded retroactively. "Finish review" settles whatever is left (Wards apply then). The review also closes on its own if a duty is checked off for today, or at the next reset. Only yesterday is reviewable; older missed days settle at once.
+**Yesterday's review.** Misses from the day just ended don't break Chains at the reset. They wait in a review that opens on Home the first time the app is opened after the reset. Each missed duty has "I did it", which logs it for yesterday: the Chain grows as if it was on time, rewards count toward today's caps, and the daily-clear crate is not awarded retroactively. "Finish review" spends a Ward on each warded duty and breaks the rest. The review also closes on its own if a duty is checked off for today, or at the next reset. Only yesterday is reviewable; older missed days settle at once.
 
 ### 6.3 Wards (streak savers)
 
 - Hold maximum **3**. Start with **1**.
 - **Recharge:** +1 Ward per **7 completed duties** (any job). Also a rare crate drop and a craftable item.
-- At reset, if a Chain of 3+ would break and a Ward is held, the app asks (or auto-applies, per setting). One Ward protects every duty missed that day.
-- A Ward can't be used two days in a row on the same duty. Saving a streak still costs effort.
+- One Ward protects one missed duty's Chain, of any length (starting a Chain is the hard part, so ×1 is worth saving).
+- In yesterday's review each missed duty with a Chain has a Ward slot. Auto-Ward pre-fills the longest Chains up to the Wards held; the player can move them before finishing. Days settled without a review (away more than a day, or the review never finished) use Auto-Ward the same way.
 
 ### 6.3a Skipping
 
