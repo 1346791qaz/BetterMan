@@ -1,8 +1,9 @@
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { fx } from '../fx/fx';
 import { CONSUMABLES } from '../game/data';
 import { heroLevel } from '../game/core';
-import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
+import { canComplete, completeDuty, dutyStatus, finalizeReview, jobById, reviewDuties, today, todayProgress, totalExp, wardCap } from '../game/engine';
+import type { GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, loadRun, signOut, useGame, useProfiles } from '../store';
 import { useEffect, useState } from 'react';
@@ -11,7 +12,7 @@ import { tokensLeft } from '../adventure/run';
 import { travellerDef } from '../game/travellers';
 import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
-import { Crystal, WardPips } from '../ui/kit';
+import { Crystal, GhostButton, GoldButton, JobBadge, Sheet, WardPips } from '../ui/kit';
 import { FirstStepsCard } from '../ui/Tutorial';
 import { currentStep } from '../game/tutorial';
 
@@ -35,6 +36,8 @@ export function Home() {
   const [runWaiting, setRunWaiting] = useState(false);
   const showSteps = !!currentStep(s) || (!!s.tutorial?.finished && !s.tutorial.finishSeen);
   useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
+  const review = reviewDuties(s);
+  const [reviewHidden, setReviewHidden] = useState(false);
 
   const tiles = [
     { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
@@ -108,6 +111,12 @@ export function Home() {
             <span className="grow" style={{ fontSize: 14 }}>v{update.version} needs a new app install. Tap to download.</span>
           </a>
         )}
+        {review.length > 0 && reviewHidden && (
+          <button className="glass row" onClick={() => { fx.tap(); setReviewHidden(false); }} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
+            <Icon name="scroll" color="#f0d48e" />
+            <span className="grow" style={{ fontSize: 14 }}>Yesterday's review: {review.length} unchecked. Tap to finish it.</span>
+          </button>
+        )}
         {report ? (
           <div className="glass row" style={{ padding: '12px 14px', borderRadius: 16, marginBottom: 14 }}>
             <Icon name="crystal" color="#9fe0ff" />
@@ -180,6 +189,53 @@ export function Home() {
           </motion.button>
         </div>
       </div>
+      <AnimatePresence>
+        {review.length > 0 && !reviewHidden && <ReviewSheet s={s} onLater={() => setReviewHidden(true)} />}
+      </AnimatePresence>
     </div>
+  );
+}
+
+/** Yesterday's review: anything missed yesterday can still be checked off before Chains break. */
+function ReviewSheet({ s, onLater }: { s: GameState; onLater: () => void }) {
+  const nav = useNav();
+  const list = reviewDuties(s);
+  const atRisk = list.filter((d) => d.chain > 0);
+  const did = (id: string) => {
+    fx.tap();
+    const res = act((g) => completeDuty(g, id, new Date(), true));
+    if (res) setTimeout(() => nav.showReward(res), 300);
+  };
+  const finish = () => {
+    fx.tap();
+    act((g) => { finalizeReview(g); });
+  };
+  return (
+    <Sheet title="Yesterday's review" onClose={onLater}>
+      <p className="small muted" style={{ margin: '0 0 12px' }}>
+        These were due yesterday and never got checked off. If you did them, tap I did it and they count for yesterday, Chain and all.
+        {atRisk.length > 0 ? ' When you finish, anything left unchecked breaks its Chain (a Ward may save it).' : ''}
+      </p>
+      <div className="col" style={{ gap: 8, marginBottom: 14 }}>
+        {list.map((d) => {
+          const job = jobById(s, d.jobId);
+          return (
+            <div key={d.id} className="panel row" style={{ padding: 10, gap: 10 }}>
+              {job && <JobBadge job={job} size={38} />}
+              <div className="grow col" style={{ gap: 2, minWidth: 0 }}>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>{d.name}</span>
+                <span className="small" style={{ color: d.chain > 0 ? '#ffd2c8' : '#cfe3ff' }}>{job?.name}{d.chain > 0 ? ` · Chain ×${d.chain} at risk` : ''}</span>
+              </div>
+              <GoldButton onClick={() => did(d.id)} style={{ padding: '8px 12px', fontSize: 13 }}>I did it</GoldButton>
+            </div>
+          );
+        })}
+      </div>
+      <div className="col" style={{ gap: 8 }}>
+        <GhostButton onClick={finish} danger={atRisk.length > 0}>{atRisk.length ? 'I missed these. Finish review' : 'Finish review'}</GhostButton>
+        <GhostButton onClick={onLater}>Decide later</GhostButton>
+      </div>
+      <p className="small muted" style={{ margin: '10px 0 0' }}>Checking off a duty for today also closes this review.</p>
+    </Sheet>
   );
 }

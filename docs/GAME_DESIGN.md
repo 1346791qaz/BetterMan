@@ -150,6 +150,8 @@ They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, 
 - Done early: it rests until the window closes, then the next N-day window opens. Early completion never allows extra completions.
 - Window missed: counts as one missed day for its Chain (Ward rules apply), then a new N-day window starts.
 
+**Yesterday's review.** Misses from the day just ended don't break Chains at the reset. They wait in a review that opens on Home the first time the app is opened after the reset. Each missed duty has "I did it", which logs it for yesterday: the Chain grows as if it was on time, rewards count toward today's caps, and the daily-clear crate is not awarded retroactively. "Finish review" settles whatever is left (Wards apply then). The review also closes on its own if a duty is checked off for today, or at the next reset. Only yesterday is reviewable; older missed days settle at once.
+
 ### 6.3 Wards (streak savers)
 
 - Hold maximum **3**. Start with **1**.

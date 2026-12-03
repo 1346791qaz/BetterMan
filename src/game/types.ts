@@ -147,6 +147,8 @@ export interface GameState {
   pity: number;
   seq: number;
   awayReport?: AwayReport;
+  /** Yesterday's misses, held open until the review is finished so a forgotten check-in can be logged. */
+  pendingReview?: { day: string; dutyIds: string[] };
   adventure?: { cleared: string[]; subCleared?: string[]; runs: number; wins: number; lastParty?: string[] };
   gathering?: { // a gather in progress
     zone: string; swings: number; found: Record<string, number>;

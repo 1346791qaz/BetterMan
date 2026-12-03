@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, dayKey, jobLevel, rng, weekday, xpToNext } from './core';
 import { STARTER_BOONS, STARTER_JOBS } from './data';
 import {
-  addDuty, canComplete, completeDuty, dutyStatus, equip, generateItem, newGame, openCrate, processDays, todayProgress, undoCompletion,
+  addDuty, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, openCrate, processDays, reviewDuties, todayProgress, undoCompletion,
 } from './engine';
 import type { Rarity } from './types';
 
@@ -48,6 +48,7 @@ describe('duties and chains', () => {
     completeDuty(s, d.id, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-02'));
     processDays(s, at('2026-12-04'));
+    finalizeReview(s);
     expect(s.duties[0].chain).toBe(0);
     expect(s.awayReport?.broken).toContain('Dishes');
     expect(s.hero.wards).toBe(1); // chain < 3 does not spend a ward
@@ -59,9 +60,11 @@ describe('duties and chains', () => {
     for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) completeDuty(s, d.id, at(day));
     s.hero.wards = 2;
     processDays(s, at('2026-12-05')); // missed 12-04
+    finalizeReview(s);
     expect(s.duties[0].chain).toBe(3);
     expect(s.hero.wards).toBe(1);
     processDays(s, at('2026-12-06')); // missed 12-05 too: second day in a row breaks
+    finalizeReview(s);
     expect(s.duties[0].chain).toBe(0);
     expect(s.hero.wards).toBe(1);
   });
@@ -181,6 +184,63 @@ describe('skipping', () => {
     expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-06');
     processDays(s, at('2026-12-03'));
     expect(s.awayReport).toBeUndefined();
+  });
+});
+
+describe("yesterday's review", () => {
+  it('holds yesterday open so a forgotten check-in still counts, Chain and all', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'PM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02']) completeDuty(s, d.id, at(day));
+    processDays(s, at('2026-12-04', 7)); // forgot 12-03
+    expect(s.pendingReview).toEqual({ day: '2026-12-03', dutyIds: [d.id] });
+    expect(s.duties[0].chain).toBe(2);
+    expect(s.awayReport).toBeUndefined();
+    const r = completeDuty(s, d.id, at('2026-12-04', 7), true)!;
+    expect(r.chain).toBe(3);
+    expect(s.completions.at(-1)!.day).toBe('2026-12-03');
+    expect(s.pendingReview).toBeUndefined();
+    expect(dutyStatus(s.duties[0], '2026-12-04')).toBe('due'); // today is still open
+    expect(completeDuty(s, d.id, at('2026-12-04', 8))!.chain).toBe(4);
+  });
+
+  it('finishing the review breaks what is left; a later day only reviews yesterday', () => {
+    const s = game();
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'A', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[1].id, name: 'B', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02']) { completeDuty(s, a.id, at(day)); completeDuty(s, b.id, at(day)); }
+    processDays(s, at('2026-12-04'));
+    expect(reviewDuties(s).map((x) => x.name)).toEqual(['A', 'B']);
+    completeDuty(s, a.id, at('2026-12-04'), true);
+    expect(completeDuty(s, a.id, at('2026-12-04'), true)).toBeNull(); // only once
+    finalizeReview(s);
+    expect(s.duties.map((x) => x.chain)).toEqual([3, 0]);
+    expect(s.awayReport?.broken).toEqual(['B']);
+    // away three days: older days settle at once, only the last one is reviewable
+    processDays(s, at('2026-12-08'));
+    expect(s.duties[0].chain).toBe(0);
+    expect(s.pendingReview?.day).toBe('2026-12-07');
+  });
+
+  it("checking off today's duty closes an open review", () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-02'));
+    processDays(s, at('2026-12-04'));
+    expect(completeDuty(s, d.id, at('2026-12-04'))!.chain).toBe(1); // missed 12-03 broke it first
+    expect(s.pendingReview).toBeUndefined();
+  });
+
+  it('an unfinished review settles at the next rollover', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-01'));
+    processDays(s, at('2026-12-03'));
+    expect(s.duties[0].chain).toBe(1);
+    processDays(s, at('2026-12-04'));
+    expect(s.duties[0].chain).toBe(0);
+    expect(s.pendingReview?.day).toBe('2026-12-03');
   });
 });
 

@@ -264,33 +264,86 @@ function missedOn(d: Duty, day: string): boolean {
   return false;
 }
 
-/** Roll the calendar forward to `now`: break or save Chains for missed days, reset dailies. */
+/** Break or Ward-save the Chains of `missed` duties for day `d`. */
+function settleDay(s: GameState, d: string, missed: Duty[], report: AwayReport) {
+  const atRisk = missed.filter((x) => x.chain > 0);
+  const wardable = atRisk.filter((x) => x.chain >= 3 && x.lastWardDay !== addDays(d, -1));
+  const useWard = s.settings.autoWard && wardable.length > 0 && s.hero.wards > 0;
+  if (useWard) {
+    s.hero.wards--;
+    report.wardsUsed++;
+    log(s, 'ward', `A Ward shattered to protect ${wardable.map((x) => x.name).join(', ')}.`);
+  }
+  for (const x of atRisk) {
+    if (useWard && wardable.includes(x)) {
+      x.lastWardDay = d;
+      if (!report.saved.includes(x.name)) report.saved.push(x.name);
+    } else {
+      if (!report.broken.includes(x.name)) report.broken.push(x.name);
+      log(s, 'chain', `Chain broken: ${x.name} (was ×${x.chain}).`);
+      x.chain = 0;
+    }
+  }
+}
+
+function showReport(s: GameState, report: AwayReport) {
+  const anything = report.saved.length || report.broken.length;
+  if (anything) {
+    const prev = s.awayReport;
+    if (prev && prev.day === report.day) {
+      report = { day: report.day, saved: [...new Set([...prev.saved, ...report.saved])], broken: [...new Set([...prev.broken, ...report.broken])], wardsUsed: prev.wardsUsed + report.wardsUsed };
+    }
+    s.awayReport = report;
+  }
+  return anything ? report : null;
+}
+
+/**
+ * Close yesterday's review: whatever is still unchecked counts as missed, so Wards and Chain breaks land now.
+ * Returns the away report if anything happened.
+ */
+export function finalizeReview(s: GameState, now = new Date()): AwayReport | null {
+  const pr = s.pendingReview;
+  if (!pr) return null;
+  s.pendingReview = undefined;
+  const report: AwayReport = { day: today(s, now), saved: [], broken: [], wardsUsed: 0 };
+  const missed = s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day));
+  settleDay(s, pr.day, missed, report);
+  return showReport(s, report);
+}
+
+/** Duties still open in yesterday's review (missed and not checked off late). */
+export function reviewDuties(s: GameState): Duty[] {
+  const pr = s.pendingReview;
+  if (!pr) return [];
+  return s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day));
+}
+
+/**
+ * Roll the calendar forward to `now`: break or save Chains for missed days, reset dailies.
+ * Yesterday is held back for review: its misses wait in `pendingReview` so a forgotten check-in can still be
+ * logged before Chains break. Older days settle at once.
+ */
 export function processDays(s: GameState, now = new Date()): AwayReport | null {
   migrateDuties(s);
   const t = today(s, now);
   if (s.lastProcessedDay >= t) return null;
   const report: AwayReport = { day: t, saved: [], broken: [], wardsUsed: 0 };
+  // A review left open from an earlier day settles first.
+  if (s.pendingReview) {
+    const pr = s.pendingReview;
+    s.pendingReview = undefined;
+    settleDay(s, pr.day, s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day)), report);
+  }
+  const yesterday = addDays(t, -1);
   let d = s.lastProcessedDay;
   let guard = 0;
   while (d < t && guard++ < 400) {
     const missed = s.duties.filter((x) => missedOn(x, d));
-    const atRisk = missed.filter((x) => x.chain > 0);
-    const wardable = atRisk.filter((x) => x.chain >= 3 && x.lastWardDay !== addDays(d, -1));
-    let useWard = s.settings.autoWard && wardable.length > 0 && s.hero.wards > 0;
-    if (useWard) {
-      s.hero.wards--;
-      report.wardsUsed++;
-      log(s, 'ward', `A Ward shattered to protect ${wardable.map((x) => x.name).join(', ')}.`);
-    }
-    for (const x of atRisk) {
-      if (useWard && wardable.includes(x)) {
-        x.lastWardDay = d;
-        if (!report.saved.includes(x.name)) report.saved.push(x.name);
-      } else {
-        if (!report.broken.includes(x.name)) report.broken.push(x.name);
-        log(s, 'chain', `Chain broken: ${x.name} (was ×${x.chain}).`);
-        x.chain = 0;
-      }
+    if (d === yesterday && missed.length) {
+      s.pendingReview = { day: d, dutyIds: missed.map((x) => x.id) };
+    } else {
+      settleDay(s, d, missed, report);
     }
     d = addDays(d, 1);
   }
@@ -298,9 +351,7 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
   s.daily = freshDaily(t);
   s.daily.freeAdv += activeRelics(s).filter((r) => r.effect === 'freeAdv').reduce((a, r) => a + r.value, 0);
   updateTravellers(s, t);
-  const anything = report.saved.length || report.broken.length;
-  if (anything) s.awayReport = report;
-  return anything ? report : null;
+  return showReport(s, report);
 }
 
 // ======================= Completing a duty =======================
@@ -312,12 +363,22 @@ function honeyModifier(due: string, day: string) {
   return { mod: Math.max(-0.5, 0.1 * early), crateUp: 0, note: `${-early} day${early === -1 ? '' : 's'} overdue` };
 }
 
-export function completeDuty(s: GameState, dutyId: string, now = new Date()): CompletionResult | null {
-  processDays(s, now);
-  const day = today(s, now);
+/**
+ * Complete a duty. With `late`, it is logged for the day under review (yesterday) instead: the Chain grows as if
+ * it had been done on time, and rewards count toward today's caps.
+ */
+export function completeDuty(s: GameState, dutyId: string, now = new Date(), late = false): CompletionResult | null {
+  if (!late) {
+    processDays(s, now);
+    if (s.pendingReview) finalizeReview(s, now); // checking off today closes yesterday's review
+  }
+  const pr = s.pendingReview;
+  if (late && (!pr || !pr.dutyIds.includes(dutyId))) return null;
+  const day = late ? pr!.day : today(s, now);
   const duty = s.duties.find((d) => d.id === dutyId);
   if (!duty) return null;
-  const bonus = !canComplete(duty, day) && canBonus(s, duty, day);
+  if (late && !missedOn(duty, day)) return null;
+  const bonus = !late && !canComplete(duty, day) && canBonus(s, duty, day);
   if (!bonus && !canComplete(duty, day)) return null;
   const job = jobById(s, duty.jobId);
   if (!job) return null;
@@ -347,6 +408,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
   }
   lines.unshift({ label: isHoney ? 'Base (Honey-Do)' : 'Base', value: fmt(base) });
   if (bonus) side.push('Bonus completion: Chain and schedule unchanged');
+  if (late) side.push('Logged for yesterday: Chain kept');
 
   // Chain
   if (!isHoney && bonus && duty.chain > 0) {
@@ -460,7 +522,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
     duty.prevLastDoneDay = duty.lastDoneDay;
     duty.bonusDay = day;
   }
-  duty.lastDoneDay = day;
+  if (!duty.lastDoneDay || duty.lastDoneDay < day) duty.lastDoneDay = day;
   if (bonus) {
     // schedule untouched
   } else if (c.type === 'weekly') {
@@ -491,7 +553,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
   // Daily clear
   let dailyClear = false;
   const prog = todayProgress(s, day);
-  if (!s.daily.clearAwarded && prog.total > 0 && prog.done === prog.total) {
+  if (!late && !s.daily.clearAwarded && prog.total > 0 && prog.done === prog.total) {
     s.daily.clearAwarded = true;
     dailyClear = true;
     const tier = r.weighted<Rarity>([[1, 70], [2, 25], [3, 5]]);
@@ -507,7 +569,11 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date()): Co
   s.buffs = s.buffs.filter((x) => x.remaining > 0);
   s.crates.push(...crates);
   s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, ...(bonus ? { bonus: true } : {}) });
-  log(s, 'duty', `${duty.name} complete. +${fmt(exp)} ${job.name} EXP.`, at);
+  log(s, 'duty', `${duty.name} complete${late ? ' (logged late for yesterday)' : ''}. +${fmt(exp)} ${job.name} EXP.`, at);
+  if (late && pr) {
+    pr.dutyIds = pr.dutyIds.filter((x) => x !== duty.id);
+    if (!pr.dutyIds.length) s.pendingReview = undefined;
+  }
 
   return {
     dutyName: duty.name, jobId: job.id, base, lines, exp, chain: duty.chain,
