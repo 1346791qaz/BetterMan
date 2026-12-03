@@ -11,6 +11,7 @@ For every sprite:
 Backgrounds are scaled to 256 px and quantized the same way.
 
 Usage: python3 scripts/ingest_art.py <art-pack-dir>
+       python3 scripts/ingest_art.py <art-pack-dir> --icons-only   (icons only, merged into the existing manifest)
 """
 import json, os, sys
 from PIL import Image
@@ -182,7 +183,39 @@ def save(img, *parts):
     return {'w': img.width, 'h': img.height}
 
 
+def icons(meta):
+    # UI icons (optional): crates, job emblems, gear (by slot or by catalog kind), weapons by theme, materials, gathering nodes.
+    for f in sorted(os.listdir(SRC)):
+        kind = f.split('_')[0]
+        if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat', 'node') or not f.endswith('.png'):
+            continue
+        key = f[len(kind) + 1:-4]
+        size = 128 if f == 'crate_open_burst.png' else 96 if kind in ('crate', 'node') else 64
+        img = Image.open(os.path.join(SRC, f)).convert('RGBA')
+        img = img.crop(img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+        side = max(img.size)
+        sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+        sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+        out = sq.resize((size, size), Image.LANCZOS)
+        if f != 'crate_open_burst.png':
+            out.putalpha(out.getchannel('A').point(lambda v: 255 if v > 100 else 0))
+        save(out, 'icons', kind, f'{key}.png')
+        keys = meta['icons'].setdefault(kind, [])
+        if key not in keys:
+            keys.append(key)
+
+
+MANIFEST = os.path.join(ROOT, 'src', 'art', 'v2.json')
+
+
 def main():
+    if '--icons-only' in sys.argv:
+        meta = json.load(open(MANIFEST))
+        meta.setdefault('icons', {})
+        icons(meta)
+        json.dump(meta, open(MANIFEST, 'w'), indent=1)
+        print(json.dumps({k: len(v) for k, v in meta['icons'].items()}))
+        return
     meta = {'heroes': {}, 'monsters': {}, 'bg': {}, 'travellers': {}}
     for key in HEROES:
         idle = clean(Image.open(os.path.join(SRC, f'hero_{key}_idle.png')))
@@ -220,24 +253,8 @@ def main():
         x0, y0, x1, y1 = img.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox()
         img = img.crop((x0 + 1, y0, x1 - 2, y1))
         meta['travellers'][f[len('traveller_'):-4]] = save(img, 'travellers', f[len('traveller_'):])
-    # UI icons from the polish pack (optional): crates, job emblems, gear by slot, weapons by theme, materials.
     meta['icons'] = {}
-    for f in sorted(os.listdir(SRC)):
-        kind = f.split('_')[0]
-        if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat', 'node') or not f.endswith('.png'):
-            continue
-        key = f[len(kind) + 1:-4]
-        size = 128 if f == 'crate_open_burst.png' else 96 if kind in ('crate', 'node') else 64
-        img = Image.open(os.path.join(SRC, f)).convert('RGBA')
-        img = img.crop(img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
-        side = max(img.size)
-        sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
-        sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
-        out = sq.resize((size, size), Image.LANCZOS)
-        if f != 'crate_open_burst.png':
-            out.putalpha(out.getchannel('A').point(lambda v: 255 if v > 100 else 0))
-        save(out, 'icons', kind, f'{key}.png')
-        meta['icons'].setdefault(kind, []).append(key)
+    icons(meta)
     json.dump(meta, open(os.path.join(ROOT, 'src', 'art', 'v2.json'), 'w'), indent=1)
     print(json.dumps({k: len(v) for k, v in meta.items()}))
 
