@@ -11,9 +11,9 @@ import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
 import { BattleScreen } from './BattleScreen';
 import { GatherScreen } from './GatherScreen';
 import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gather';
-import { ZONES, outfitFor } from './data';
-import { defaultParty, finishRun, rebind, startRun, tokensLeft, type Run } from './run';
-import { bgUrl, heroSize, HeroSprite } from './Sprites';
+import { CREATURES, ZONES, outfitFor } from './data';
+import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, tokensLeft, type Run } from './run';
+import { bgUrl, heroSize, HeroSprite, MonsterSprite } from './Sprites';
 import { Tip } from '../ui/Tutorial';
 
 export function AdventureScreen() {
@@ -36,12 +36,17 @@ export function AdventureScreen() {
 
   // A run in progress (app closed, locked, or switched away) picks up where it left off.
   useEffect(() => {
-    loadRun<Run>().then((saved) => { if (saved && !runRef.current) setRun(rebind(saved)); });
+    loadRun<Run>().then((saved) => {
+      if (saved && !saved.fights) { saveRun(null); return; } // a run from before sub-areas: drop it
+      if (saved && !runRef.current) setRun(rebind(saved));
+    });
   }, []);
 
-  const begin = (zoneKey: string) => {
+  const [zonePick, setZonePick] = useState<string | null>(null);
+  const begin = (zoneKey: string, sub = 0) => {
     if (!party.length) return;
-    const r = act((g) => startRun(g, zoneKey, party));
+    setZonePick(null);
+    const r = act((g) => startRun(g, zoneKey, party, sub));
     if (!r) { fx.error(); return; }
     fx.milestone();
     saveNow();
@@ -122,8 +127,9 @@ export function AdventureScreen() {
       </div>
 
       {ZONES.map((z) => {
-        const cleared = s.adventure?.cleared.includes(z.key);
-        const zOpen = zoneOpenForGathering(s, z.key);
+        const cleared = s.adventure?.cleared.includes(z.key) || subCleared(s, z.subs[4].key);
+        const zi = ZONES.indexOf(z);
+        const zOpen = subOpen(s, z.key, 0, topLevel(s));
         return (
           <motion.div key={z.key} whileTap={zOpen ? { scale: 0.98 } : undefined} className="panel col"
             style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: zOpen ? 1 : 0.55 }}>
@@ -134,9 +140,9 @@ export function AdventureScreen() {
               <div className="spread"><b className="serif" style={{ fontSize: 17 }}>{z.name}</b><span className="small muted">Lv {z.band[0]}-{z.band[1]}</span></div>
               <span className="small" style={{ color: '#c3cadb' }}>{z.blurb}</span>
               {zOpen ? (
-                <GoldButton disabled={!tokens || !party.length} onClick={() => begin(z.key)}>{tokens ? `Enter · 1 token` : 'No tokens left'}</GoldButton>
+                <GoldButton disabled={!party.length} onClick={() => { fx.tap(); setZonePick(z.key); }}>Explore · {z.subs.filter((x) => subCleared(s, x.key)).length}/5 cleared</GoldButton>
               ) : (
-                <span className="small muted"><Icon name="lock" size={14} /> Opens when a job reaches Lv {z.band[0]}</span>
+                <span className="small muted"><Icon name="lock" size={14} /> Clear {ZONES[zi - 1]?.subs[4].name} to open, or reach Lv {z.subs[0].hi + 1}</span>
               )}
             </div>
           </motion.div>
@@ -146,6 +152,45 @@ export function AdventureScreen() {
       </>}
 
       <AnimatePresence>
+        {zonePick && (() => {
+          const z = ZONES.find((x) => x.key === zonePick)!;
+          const best = topLevel(s);
+          const pl = party.map((id) => s.jobs.find((j) => j.id === id)).filter(Boolean).map((j) => jobLevel(j!.exp).level);
+          const avg = pl.length ? Math.round(pl.reduce((a, b) => a + b, 0) / pl.length) : 1;
+          return (
+            <Sheet title={z.name} onClose={() => setZonePick(null)}>
+              <span className="small muted">Your party averages Lv {avg}. Each area is 5 random fights and a boss. Clear an area to open the next.</span>
+              {z.subs.map((sub) => {
+                const open = subOpen(s, z.key, sub.index, best);
+                const done = subCleared(s, sub.key);
+                const gap = avg - sub.hi;
+                const hint = gap <= -3 ? ['Deadly', '#f26b6b'] : gap <= -1 ? ['Tough', '#f2a36b'] : gap >= 3 ? ['Easy', '#86d69c'] : ['Fair fight', '#cfe3ff'];
+                return (
+                  <div key={sub.key} className="panel col" style={{ gap: 8, opacity: open ? 1 : 0.55, borderColor: done ? '#ffe27a' : undefined }}>
+                    <div className="spread">
+                      <b className="serif" style={{ fontSize: 16 }}>{sub.name}</b>
+                      <span className="small" style={{ color: '#cfe3ff' }}>Lv {sub.lo}-{sub.hi}</span>
+                    </div>
+                    <div className="row" style={{ gap: 4, alignItems: 'flex-end', minHeight: 44, overflow: 'hidden' }}>
+                      {sub.pool.map((k) => <MonsterSprite key={k} id={k} scale={0.75} style={{ maxHeight: 44, width: 'auto' }} />)}
+                      <span className="grow" />
+                      <span className="col" style={{ alignItems: 'center', gap: 2 }}>
+                        <MonsterSprite id={sub.boss} scale={0.75} style={{ maxHeight: 52, width: 'auto' }} />
+                      </span>
+                    </div>
+                    <span className="small muted">Boss: {CREATURES[sub.boss].name}{done ? ' · Cleared' : ''}</span>
+                    {open ? (
+                      <div className="row" style={{ gap: 10 }}>
+                        <span className="small" style={{ color: hint[1], flex: 'none' }}>{hint[0]}</span>
+                        <GoldButton style={{ flex: 1 }} disabled={!tokens || !party.length} onClick={() => begin(z.key, sub.index)}>{tokens ? 'Enter · 1 token' : 'No tokens left'}</GoldButton>
+                      </div>
+                    ) : <span className="small muted"><Icon name="lock" size={14} /> Clear {z.subs[sub.index - 1]?.name ?? 'the previous world'} first</span>}
+                  </div>
+                );
+              })}
+            </Sheet>
+          );
+        })()}
         {picking && (
           <Sheet title="Choose up to 3 jobs" onClose={() => setPicking(false)}>
             {s.jobs.map((j) => {
@@ -166,7 +211,7 @@ export function AdventureScreen() {
           </Sheet>
         )}
         {summary && (
-          <Sheet title={summary.outcome === 'gather' ? 'Gathering done' : summary.outcome === 'win' ? 'Zone cleared!' : summary.outcome === 'lose' ? 'Defeated' : 'Retreated'} onClose={() => setSummary(null)}>
+          <Sheet title={summary.outcome === 'gather' ? 'Gathering done' : summary.outcome === 'win' ? 'Area cleared!' : summary.outcome === 'lose' ? 'Defeated' : 'Retreated'} onClose={() => setSummary(null)}>
             <div className="col" style={{ gap: 6 }}>
               {summary.outcome !== 'gather' && <span>+{fmt(summary.crowns)} Crowns</span>}
               {summary.outcome === 'gather' && !Object.keys(summary.materials).length && <span>Nothing this time. Aim for the gold ring.</span>}

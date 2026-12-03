@@ -650,6 +650,18 @@ Tutorial:
 - **Glossary** in Settings, plus "Show screen tips again".
 - Saves from before this existed skip it all (treated as finished).
 
+## 17c4. Areas, bestiary, skills and balance (built)
+
+**Areas.** Each world has 5 areas of 2 levels each (World 1: 1-2, 3-4, 5-6, 7-8, 9-10; World 2: 11-12 and so on). Explore opens a picker; a run costs 1 token and is 5 random fights plus the area boss (the last area holds the world boss). Areas open in order, or skip ahead when your best job is past the area's level. First clear gives an Uncommon crate (Rare for a world boss), repeats a Common.
+
+**Encounters.** Each area draws from a pool of 4 creatures, with a 20% chance per pick of a creature from the previous area. Fights are built on a budget (swarm 1, skirmisher 2, support 2, tank 3, brute 3; budget 4, +1 late in the run and in the harder areas), up to 4 enemies, at most 1 support, never the same line-up twice in a run. From fight 2 on, 15% of fights hold a glowing elite (1.7x stats, double Crowns, guaranteed material).
+
+**Bestiary.** 85 creatures: per world, 12 regulars, 4 area bosses and 1 world boss. Roles: swarm, skirmisher, support, tank, brute. Moves can stun, weaken, harden, rally or hit several times. New creatures borrow a recolored original sprite until their own art arrives (prompts in ART_PROMPTS.md, "Bestiary pack").
+
+**Skills.** Each job group has 19 skills: a basic attack, a limit break, about 10 actives and 7 passives, unlocking automatically at levels 1, 4, 7 and so on up to 48. The player picks 4 actives for the loadout on the job page; passives are always on. Battle kit: basic + 4 actives + limit.
+
+**Balance target.** About 75% clear rate at the area's top level with average gear, bosses doing most of the killing. Each area has a difficulty multiplier (src/adventure/difficulty.ts) calibrated by simulation over a mix of party shapes. Measured: Tank/Healer/DPS about 90%, Tank/DPS/DPS about 75%, DPS/DPS/Healer about 57%; two levels under is a real fight (35-60%), three over is easy. Rerun with `CAL=1 npx vitest run balance.calibrate` after changing numbers.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).

@@ -12,6 +12,7 @@ import { Bar, GhostButton, GoldButton, JobBadge, Screen, Sheet } from '../ui/kit
 import { DUR_MAX, durOf, isBroken, isWorn, maxDur } from '../game/wear';
 import { Tip, useStepOnOpen } from '../ui/Tutorial';
 import { SlotSheet, slotMatches } from './GearPicker';
+import { SkillsRow, SkillsSheet } from './SkillsSheet';
 import { GearIcon } from '../ui/ArtIcon';
 
 export function JobDetail({ id }: { id: string }) {
@@ -19,6 +20,7 @@ export function JobDetail({ id }: { id: string }) {
   const nav = useNav();
   useStepOnOpen('gear');
   const [slot, setSlot] = useState<Slot | null>(null);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const job = s.jobs.find((j) => j.id === id);
   if (!job) return <Screen title="Job" onBack={nav.back}><div className="empty">This job no longer exists.</div></Screen>;
   const lv = jobLevel(job.exp);
@@ -78,6 +80,8 @@ export function JobDetail({ id }: { id: string }) {
         })}
       </div>
 
+      <SkillsRow job={job} onOpen={() => setSkillsOpen(true)} />
+
       <div className="panel row" style={{ borderStyle: 'dashed', background: 'var(--panel-2)' }}>
         <Icon name={nextTier ? 'lock' : 'star'} color="#9fb8e0" />
         <div className="col" style={{ gap: 2 }}>
@@ -103,6 +107,7 @@ export function JobDetail({ id }: { id: string }) {
 
       <AnimatePresence>
         {slot && <SlotSheet job={job} slot={slot} onClose={() => setSlot(null)} />}
+        {skillsOpen && <SkillsSheet job={job} onClose={() => setSkillsOpen(false)} />}
       </AnimatePresence>
     </Screen>
   );

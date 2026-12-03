@@ -13,6 +13,7 @@ export interface Job {
   theme: string;
   exp: number;
   createdAt: number;
+  skills?: string[]; // chosen active skills for adventures (loadout)
 }
 
 export type Cadence =
@@ -144,7 +145,7 @@ export interface GameState {
   pity: number;
   seq: number;
   awayReport?: AwayReport;
-  adventure?: { cleared: string[]; runs: number; wins: number; lastParty?: string[] };
+  adventure?: { cleared: string[]; subCleared?: string[]; runs: number; wins: number; lastParty?: string[] };
   gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
   bazaar?: { day: string; stall: StallItem[]; bought: string[] };
   travellers?: import('./travellers').TravellerState;

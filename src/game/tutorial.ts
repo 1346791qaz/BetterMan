@@ -87,8 +87,9 @@ export const TIPS: Record<string, { title: string; body: string[] }> = {
   ] },
   adventure: { title: 'Adventures', body: [
     'Your jobs form a party of three. Only real duties level them up, so the game rewards the life work.',
-    'You get 3 free runs a day, plus a token for every 3 duties. Each zone is 5 fights and a boss.',
-    'In battle: tap an ability, or switch to Auto. When an enemy warns of a big attack, Guard or Taunt. The flag retreats and keeps half your loot.',
+    'You get 3 free runs a day, plus a token for every 3 duties. Each world has 5 areas; a run is 5 random fights and the area boss. Clear an area to open the next.',
+    'Jobs learn new skills as they level. Pick which 4 to bring on the job page.',
+    'In battle: tap an ability, or switch to Auto. When an enemy warns of a big attack, Guard, Taunt or stun it. Glowing enemies are elites: tougher, with double loot. The flag retreats and keeps half your loot.',
   ] },
   gather: { title: 'Gathering', body: [
     'Spend a Gathering Token for three swings at a resource node. Tap when the ring hits gold for double materials.',

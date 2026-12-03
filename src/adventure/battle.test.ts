@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { autoChoice, enemyAct, heroAct, makeEnemy, makeHero, newBattle, nextTurn, recover, unit, usable, type Battle } from './battle';
-import { ZONES } from './data';
+import { enemyAct, heroAct, makeEnemy, makeHero, newBattle, nextTurn as nextTurnImport, unit, usable } from './battle';
+import { CREATURES, ZONES } from './data';
+import { planRun } from './run';
+import { clearRate, PARTIES } from './sim';
 
 const party = (level: number) => [
   makeHero({ jobId: 'a', name: 'Father', group: 'hearth', theme: 'guardian', level, stats: {} }, 0),
@@ -8,28 +10,13 @@ const party = (level: number) => [
   makeHero({ jobId: 'c', name: 'Gardener', group: 'craft', theme: 'verdant', level, stats: {} }, 2),
 ];
 
-/** Play a whole battle on auto. */
-function autoplay(b: Battle) {
-  let steps = 0;
-  while (!b.outcome && steps++ < 2000) {
-    const { uid } = nextTurn(b);
-    if (!uid) break;
-    const u = unit(b, uid);
-    if (u.side === 'party') {
-      const c = autoChoice(b, uid);
-      heroAct(b, uid, c.abilityId, c.target);
-    } else enemyAct(b, uid);
-  }
-  return steps;
-}
-
 describe('battle engine', () => {
   it('builds heroes with role-appropriate stats and themed ability names', () => {
     const [tank, heal, dps] = party(5);
     expect(tank.maxHp).toBeGreaterThan(dps.maxHp);
     expect(heal.mag).toBeGreaterThan(tank.mag);
     expect(dps.atk).toBeGreaterThan(heal.atk);
-    expect(tank.abilities![1].text).toContain('Dad Voice');
+    expect(tank.abilities![1].name).toBe('Dad Voice');
   });
 
   it('enemies telegraph their special a turn ahead, then use it', () => {
@@ -50,7 +37,7 @@ describe('battle engine', () => {
   it('limit becomes usable at 100 and resets after use', () => {
     const b = newBattle(party(3), [makeEnemy('bramble_cub', 3, 0)], 3);
     const dps = unit(b, 'p2');
-    const lim = dps.abilities!.find((a) => a.slot === 'limit')!;
+    const lim = dps.abilities!.find((a) => a.type === 'limit')!;
     expect(usable(dps, lim)).toBe(false);
     dps.limit = 100;
     expect(usable(dps, lim)).toBe(true);
@@ -58,52 +45,79 @@ describe('battle engine', () => {
     expect(dps.limit).toBe(0);
   });
 
-  it('a level-appropriate party can clear Briarhollow on auto', () => {
-    let wins = 0;
-    for (let seed = 1; seed <= 20; seed++) {
-      const p = party(4);
-      let ok = true;
-      ZONES[0].encounters.forEach((enc, i) => {
-        if (!ok) return;
-        const last = i === ZONES[0].encounters.length - 1;
-        const b = newBattle(p, enc.map((k, j) => makeEnemy(k, 4, j, last)), seed * 100 + i);
-        autoplay(b);
-        if (b.outcome !== 'win') ok = false;
-        p.forEach(recover);
-      });
-      if (ok) wins++;
-    }
-    expect(wins).toBeGreaterThanOrEqual(12); // winnable but not trivial
+  it('random runs: 5 different fights then the sub-area boss', () => {
+    const z = ZONES[0];
+    const plan = planRun(z, 2, 42);
+    expect(plan).toHaveLength(6);
+    expect(plan[5].boss).toBe(true);
+    expect(plan[5].keys[0]).toBe(z.subs[2].boss);
+    const sigs = new Set(plan.slice(0, 5).map((f) => [...f.keys].sort().join()));
+    expect(sigs.size).toBeGreaterThanOrEqual(4);
+    for (const f of plan.slice(0, 5)) for (const k of f.keys) expect([...z.subs[2].pool, ...z.subs[1].pool]).toContain(k);
+    // different seeds, different runs
+    expect(JSON.stringify(planRun(z, 2, 43))).not.toBe(JSON.stringify(plan));
   });
 
-  it('every zone is clearable on auto by a reasonably geared party, and gear matters late', () => {
-    const gear = (L: number, f: number, a: string, b: string) => { const bud = 13.2 * (4 + 1.2 * L) * f; return { [a]: bud * 0.6, [b]: bud * 0.3 }; };
-    const geared = (L: number, f: number) => [
-      makeHero({ jobId: 'a', name: 'Father', group: 'hearth', theme: 'guardian', level: L, stats: gear(L, f, 'Vitality', 'Resolve') }, 0),
-      makeHero({ jobId: 'b', name: 'Hygienist', group: 'upkeep', theme: 'wellspring', level: L, stats: gear(L, f, 'Mind', 'Spirit') }, 1),
-      makeHero({ jobId: 'c', name: 'Gardener', group: 'craft', theme: 'verdant', level: L, stats: gear(L, f, 'Might', 'Precision') }, 2),
-    ];
-    const rate = (zi: number, L: number, f: number) => {
-      const z = ZONES[zi];
-      let wins = 0;
-      for (let seed = 1; seed <= 20; seed++) {
-        const p = geared(L, f);
-        let ok = true;
-        z.encounters.forEach((enc, i) => {
-          if (!ok) return;
-          const b = newBattle(p, enc.map((k, j) => makeEnemy(k, L, j, i === z.encounters.length - 1)), seed * 100 + i);
-          autoplay(b);
-          if (b.outcome !== 'win') ok = false;
-          p.forEach(recover);
-        });
-        if (ok) wins++;
-      }
-      return wins / 20;
-    };
-    for (let zi = 1; zi < ZONES.length; zi++) {
-      expect(ZONES[zi].encounters.length).toBe(6);
-      expect(rate(zi, ZONES[zi].band[0], 0.5)).toBeGreaterThanOrEqual(0.75);
+  it('every sub-area has a pool of 4 and a boss, levels step by 2', () => {
+    ZONES.forEach((z, zi) => z.subs.forEach((s, si) => {
+      expect(s.pool).toHaveLength(4);
+      expect(CREATURES[s.boss]).toBeTruthy();
+      s.pool.forEach((k) => expect(CREATURES[k]).toBeTruthy());
+      expect(s.lo).toBe(zi * 10 + si * 2 + 1);
+    }));
+    expect(Object.keys(CREATURES)).toHaveLength(85);
+  });
+
+  it('balance: ~75% at level with typical gear, levels and gear matter, bosses are the main check', () => {
+    const subs: [number, number][] = [[0, 2], [1, 1], [1, 4], [2, 3], [3, 2], [4, 0], [4, 4]];
+    const avg = (p: string, off: number, f: number) => subs.reduce((a, [z, s]) => a + clearRate(PARTIES[p], off, f, z, s, 12), 0) / subs.length;
+    const thd = avg('T/H/D', 0, 0.5);
+    const ddh = avg('D/D/H', 0, 0.5);
+    expect(thd).toBeGreaterThan(0.75);
+    expect(thd).toBeLessThan(0.99);
+    expect(ddh).toBeGreaterThan(0.35);
+    expect(ddh).toBeLessThan(0.85);
+    expect(avg('T/H/D', 3, 0.5)).toBeGreaterThan(0.93);
+    expect(avg('T/H/D', 0, 0.2)).toBeLessThan(thd);
+  });
+});
+
+describe('skills', () => {
+  it('unlock with level, loadout holds 4 actives plus basic and limit', async () => {
+    const { battleKit, loadoutFor, skillsOf, passivesFor } = await import('./skills');
+    for (const g of ['hearth', 'upkeep', 'craft'] as const) {
+      expect(skillsOf(g).length).toBeGreaterThanOrEqual(15);
+      expect(skillsOf(g).length).toBeLessThanOrEqual(20);
+      expect(battleKit(g, 'x', 1).length).toBe(4); // basic + 2 starters + limit
+      expect(battleKit(g, 'x', 50).length).toBe(6); // basic + 4 + limit
     }
-    expect(rate(4, 40, 0)).toBeLessThan(0.5); // the Spire needs gear
+    expect(loadoutFor('craft', 50, ['annihilate', 'execute'])).toEqual(['annihilate', 'execute', 'bleed', 'burst']);
+    expect(loadoutFor('craft', 10, ['annihilate'])).toEqual(['bleed', 'burst', 'double', 'sunder']); // locked picks are ignored
+    expect(passivesFor('hearth', 7).hpPct).toBeCloseTo(0.1);
+    expect(passivesFor('hearth', 6).hpPct).toBe(0);
+  });
+
+  it('stun skips a turn and breaks a telegraphed attack', () => {
+    const b = newBattle([makeHero({ jobId: 'a', name: 'T', group: 'hearth', theme: 'guardian', level: 10, stats: {} }, 0)], [makeEnemy('mossback_toad', 10, 0)], 5);
+    const e = unit(b, 'e0');
+    e.telegraphed = true;
+    e.status.stun = true;
+    b.queue = ['e0', 'p0'];
+    const { uid, ticks } = nextTurnImport(b);
+    expect(uid).toBe('p0');
+    expect(ticks.some((t) => t.label === 'Stunned')).toBe(true);
+    expect(e.telegraphed).toBe(false);
+  });
+
+  it('barriers soak damage before HP', () => {
+    const b = newBattle([makeHero({ jobId: 'a', name: 'H', group: 'upkeep', theme: 'wellspring', level: 20, stats: {} }, 0)], [makeEnemy('bramble_cub', 20, 0)], 9);
+    heroAct(b, 'p0', 'ward');
+    const h = unit(b, 'p0');
+    const hp = h.hp;
+    expect(h.status.barrier).toBeGreaterThan(0);
+    const before = h.status.barrier!;
+    enemyAct(b, 'e0');
+    expect(h.hp === hp || !h.status.barrier).toBe(true);
+    expect(h.status.barrier ?? 0).toBeLessThan(before);
   });
 });

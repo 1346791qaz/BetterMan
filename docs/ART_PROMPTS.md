@@ -269,3 +269,142 @@ Same descriptions as the heroes table, with: `POSE: victory, facing left, weapon
 ## Music
 
 No need to generate. I'll source free-licensed (CC0) chiptune tracks for the title, Home and battle unless you'd rather pick your own.
+
+# Bestiary pack (round 4): 85 creatures
+
+All 85 creatures in the game, drawn to match the new hero set. The first 33 already have art; redrawing them keeps one consistent style. Until a file arrives, the game shows a recolored stand-in, so batches can come in any order.
+
+## How to send
+
+1. Attach one of the matched hero sprites (for example `hero_father_idle.png`) as the style and scale reference.
+2. Send the creature style block once, then one world at a time (17 creatures each).
+3. Ask for a zip of individual transparent PNGs, one per creature, named exactly as listed.
+
+## Creature style block
+
+```
+STYLE: match the attached hero sprite exactly: same crisp 16-bit console RPG pixel art, same outline weight, same cel shading lit from the upper left, same palette richness. Each creature is a single battle sprite FACING RIGHT, full body visible, fully transparent background, no ground shadow, no text, no border.
+CANVAS: each creature on its own 336x336 transparent PNG, feet (or lowest point) touching a shared baseline 18 px above the bottom edge, centered horizontally.
+SIZE CLASS (height of the creature on the 336 canvas; the hero reference is about 220 px tall): SMALL about 130 px, MEDIUM about 160 px, LARGE about 200 px, BIG about 260 px, HUGE fills the canvas (about 310 px). Keep the classes consistent so creatures read at the right size next to each other.
+Deliver a zip of individual PNG files named exactly as listed. Do not combine them into a sheet.
+```
+
+## World 1: Briarhollow Thicket (bright forest)
+
+Send: `Draw these 17 creatures (style block above, attached reference):` then the list.
+
+```
+monster_thistle_wasp.png [SMALL]: Thistle Wasp, a giant wasp, black body with purple thistle-flower stripes, translucent wings, long stinger.
+monster_mossback_toad.png [LARGE]: Mossback Toad, a giant warty toad, orange-brown skin, pale green belly, thick moss and tiny ferns growing on its back.
+monster_puffcap.png [MEDIUM]: Puffcap, a plump mushroom creature with a spotted red-orange cap, stubby legs and little puffs of spores.
+monster_acorn_imp.png [SMALL]: Acorn Imp, a tiny mischievous imp with an acorn-cap helmet and a nut-brown body, arm cocked back to throw an acorn, cheeky grin.
+monster_bramble_cub.png [LARGE]: Bramble Cub, a young brown bear cub with thorny bramble vines tangled through its fur, small and scrappy.
+monster_dewdrop_slime.png [MEDIUM]: Dewdrop Slime, a small round clear-blue slime shaped like a dewdrop, a leaf stuck on top, sparkling highlights, gentle smiling face.
+monster_briar_coyote.png [MEDIUM]: Briar Coyote, a lean tan coyote with thorny burrs in its coat, snarling, tail raised.
+monster_bramble_crow.png [MEDIUM]: Bramble Crow, a scruffy black crow with thorny bramble twigs woven into its feathers, beady red eye, beak open mid-caw.
+monster_thistle_sprite.png [MEDIUM]: Thistle Sprite, a small mischievous plant spirit, a leafy green bulb with a grumpy orange face and thorny vine arms.
+monster_hedge_boar.png [LARGE]: Hedge Boar, a stocky wild boar with a coat like a trimmed green hedge, curved tusks, head lowered to charge.
+monster_root_snapper.png [LARGE]: Root Snapper, a snapping turtle whose shell is a knot of gnarled tree roots and bark, mossy, with a hooked beak.
+monster_lantern_eater.png [LARGE]: Lantern Eater, a round green carnivorous plant beast with a huge toothy maw and one glowing yellow lantern-like eye.
+monster_thistle_queen.png [BIG] (area boss): The Thistle Queen, a large regal wasp queen with a purple thistle-flower crown, golden-striped abdomen, four shimmering wings, a long gleaming stinger.
+monster_old_mossback.png [BIG] (area boss): Old Mossback, an enormous ancient toad, mossy back covered in ferns and a tiny tree, sagging wise eyes, wide mouth, clearly bigger than the normal toad.
+monster_briar_alpha.png [BIG] (area boss): The Briar Alpha, a huge scarred alpha coyote with a mane of thorny briars, one torn ear, snarling with bared fangs, hackles raised.
+monster_burrow_brute.png [BIG] (area boss): Burrow Brute, a hulking white-furred badger-like beast standing hunched, heavy claws, bigger than the others.
+monster_thornmaw_treant.png [HUGE] (world boss): Thornmaw Treant, a towering furious tree creature with a gaping mouth in its trunk, thorny branch arms raised, glowing amber eyes. Make it fill most of the image.
+```
+
+## World 2: Saltglass Shore (beach and tidepools)
+
+Send: `Draw these 17 creatures (style block above, attached reference):` then the list.
+
+```
+monster_sand_skitter.png [SMALL]: Sand Skitter, a tiny pale sand crab with long spindly legs and eyestalks, scuttling sideways.
+monster_glasscrab.png [LARGE]: Glasscrab, a sturdy crab with a shell of rough translucent sea-glass in teal and pale green, one oversized claw raised.
+monster_brine_wisp.png [MEDIUM]: Brine Wisp, a small floating spirit of seawater, a glowing aqua droplet body with a foamy crest and tiny calm eyes, little drops orbiting it.
+monster_tidecaller_gull.png [MEDIUM]: Tidecaller Gull, a large fierce white-and-gray seagull with a storm-blue crest, wings spread mid-swoop, beak open.
+monster_urchin_roller.png [LARGE]: Urchin Roller, a round purple sea urchin creature covered in long black spines, two small angry eyes peeking out.
+monster_kelp_strangler.png [MEDIUM]: Kelp Strangler, a tangled mass of dark green kelp shaped like a lurching figure, long whip-like kelp arms, two glowing yellow eyes in the weeds.
+monster_salt_sprite.png [MEDIUM]: Salt Sprite, a small floating sprite made of white salt crystals, glittering, with a sly smile and crystal sparks around it.
+monster_tidepool_eel.png [MEDIUM]: Tidepool Eel, a coiled electric eel with teal and yellow stripes, crackling with small sparks, mouth open.
+monster_pearl_oyster.png [MEDIUM]: Pearl Oyster, a large oyster with a ridged pearly shell open to show a glowing pearl inside, small eyes on stalks.
+monster_hermit_knight.png [LARGE]: Hermit Knight, a hermit crab wearing an old knight helmet as its shell, holding a broken lance in one claw.
+monster_driftwood_mimic.png [LARGE]: Driftwood Mimic, a treasure chest made of salt-bleached driftwood with a toothy jaw and a long tongue, barnacles on its lid.
+monster_reef_siren.png [MEDIUM]: Reef Siren, a small sea-fairy siren with coral-pink fins for hair and a shell top, singing with musical notes of sea foam.
+monster_saltshell_matriarch.png [BIG] (area boss): The Saltshell Matriarch, a giant mother crab with a towering shell of crusted salt crystals, huge claws, baby crabs clinging to her legs.
+monster_stormbeak.png [BIG] (area boss): Stormbeak, a huge storm-gray seabird with a lightning-yellow crest and crackling wingtips, talons spread, screeching.
+monster_barnacle_golem.png [BIG] (area boss): Barnacle Golem, a hulking golem of wet gray stone crusted with barnacles, shells and starfish, seaweed hanging from its arms.
+monster_anchor_wraith.png [BIG] (area boss): The Anchor Wraith, a ghostly drowned sailor wrapped in heavy chains, dragging a rusted ship anchor, glowing sea-green eyes under a tattered hat.
+monster_drowned_bellringer.png [HUGE] (world boss): The Drowned Bellringer, a towering drowned giant in a tattered sea-green robe, carrying a huge rusted bronze bell on a chain, water pouring from its hood, glowing pale eyes.
+```
+
+## World 3: Ashen Quarry (fire, slag and machines)
+
+Send: `Draw these 17 creatures (style block above, attached reference):` then the list.
+
+```
+monster_ember_beetle.png [SMALL]: Ember Beetle, a small black beetle with a glowing orange ember-cracked shell, tiny flames from its back.
+monster_pebble_golem.png [SMALL]: Pebble Golem, a tiny round golem of stacked gray pebbles with two glowing dots for eyes and pebble fists.
+monster_cinderling.png [MEDIUM]: Cinderling, a small imp made of glowing coal and ember, cracked black body with orange light inside, flame tuft on its head.
+monster_soot_bat.png [MEDIUM]: Soot Bat, a small bat covered in black soot, smoky wisps trailing from its wings, glowing orange eyes.
+monster_rockjaw_mole.png [LARGE]: Rockjaw Mole, a stocky mole with a jaw of gray stone and big digging claws, dusty brown fur, squinting eyes.
+monster_ash_wraith.png [MEDIUM]: Ash Wraith, a ghostly figure of swirling gray ash and smoke with hollow glowing ember eyes and wispy clawed hands.
+monster_clinker_turtle.png [LARGE]: Clinker Turtle, a heavy tortoise whose shell is a mound of fused black clinker and slag with glowing seams.
+monster_slagback_lizard.png [LARGE]: Slagback Lizard, a low heavy lizard with a back of cooled black slag plates cracked with glowing orange lava, long tail.
+monster_magma_slug.png [MEDIUM]: Magma Slug, a fat slug of glowing orange magma with a cooled black crust on top, eyestalks, dripping lava.
+monster_pickaxe_ghoul.png [MEDIUM]: Pickaxe Ghoul, a gaunt undead miner with a dented helmet and headlamp, gray skin, swinging a rusty pickaxe.
+monster_bellows_imp.png [MEDIUM]: Bellows Imp, a pot-bellied red imp squeezing a leather bellows that blows sparks, wearing a soot-stained apron.
+monster_runaway_minecart.png [LARGE]: Runaway Minecart, a rusty iron minecart come to life, rows of jagged teeth on its front, glowing headlamp eyes, sparking wheels.
+monster_crucible_hound.png [BIG] (area boss): The Crucible Hound, a big hound made of black iron plates with molten orange glowing through the joints, flaming mane, crucible-shaped head.
+monster_foreman_golem.png [BIG] (area boss): Foreman Golem, a massive iron-and-stone quarry golem with a riveted chest plate, a sledgehammer fist, soot and embers on its shoulders.
+monster_slagmother.png [BIG] (area boss): The Slagmother, a huge bloated lizard queen of cooled slag and lava, glowing egg sacs on her back, molten drool.
+monster_overseer.png [BIG] (area boss): The Overseer, a tall stern construct in a bronze foreman helmet and long coat, a whip of chain in one hand and a shift bell in the other, steam venting from its back.
+monster_magmaw.png [HUGE] (world boss): Magmaw, the Hollow Furnace, Magmaw the Hollow Furnace, a huge round furnace beast of black iron with a gaping molten maw, lava dripping from its teeth, chimney horns venting fire.
+```
+
+## World 4: Gloamwood (moonlit haunted forest)
+
+Send: `Draw these 17 creatures (style block above, attached reference):` then the list.
+
+```
+monster_dreamcap.png [SMALL]: Dreamcap, a small sleepy purple mushroom with drooping eyelids and a nightcap-shaped top, puffs of sparkly spores.
+monster_gloam_moth.png [SMALL]: Gloam Moth, a large moth with dusky violet wings marked with glowing pale-green eye spots, fuzzy body, trailing glittering dust.
+monster_wisp_lantern.png [MEDIUM]: Wisp Lantern, a floating old iron lantern with a gentle blue spirit flame inside forming a small face, short chain dangling.
+monster_hush_owl.png [MEDIUM]: Hush Owl, a large dark-blue owl with huge pale moon eyes and silent feathery wings, talons outstretched.
+monster_mirewood_spider.png [MEDIUM]: Mirewood Spider, a big dark spider with a mossy bark-like body, long thin legs, and a cluster of glowing purple eyes.
+monster_gloam_wolf.png [MEDIUM]: Gloam Wolf, a lean wolf of dark smoky fur with a faint glow of moonlight along its back, glowing teal eyes.
+monster_hollow_stag.png [LARGE]: Hollow Stag, a gaunt shadowy stag with dark gray hide, hollow glowing blue eyes, and huge branching antlers hung with moss.
+monster_mossguard.png [LARGE]: Mossguard, a hulking guardian made of mossy stone and roots, a shield of bark on one arm, small flowers growing on it.
+monster_bog_lurker.png [LARGE]: Bog Lurker, a swampy toad-like brute half sunk in mud, long dripping arms, wide mouth, lily pads on its head.
+monster_widow_vine.png [MEDIUM]: Widow Vine, a creeping black flowering vine with dark violet petals and thorny tendrils curled to strike.
+monster_candle_wraith.png [MEDIUM]: Candle Wraith, a ghost made of melted candle wax with a flickering wick flame on its head, dripping hands.
+monster_lullaby_shade.png [MEDIUM]: Lullaby Shade, a soft shadowy figure in a starry nightgown holding a small music box, a gentle sleepy face.
+monster_mother_of_moths.png [BIG] (area boss): The Mother of Moths, a giant moth matriarch with vast dusky wings covered in eye patterns, furry crown, small moths swirling around her.
+monster_hollow_king.png [BIG] (area boss): The Hollow King, a towering shadow stag wearing a crown of tangled antlers and moss, glowing blue eyes, tattered royal cape over its back.
+monster_sleepless_knight.png [BIG] (area boss): The Sleepless Knight, a tall knight in black, battered, moss-streaked plate armor, a tattered cloak, a blackened greatsword, faint blue light in the visor.
+monster_granny_bogwort.png [BIG] (area boss): Granny Bogwort, a hunched swamp witch with green skin, a patched shawl and a big wooden ladle, a cauldron bubbling on her back.
+monster_night_gardener.png [HUGE] (world boss): The Night Gardener, a towering gaunt figure made of dark twisted vines and thorns wearing a wide-brimmed hat, holding giant garden shears, pale moonflowers blooming on it.
+```
+
+## World 5: Shattered Spire (crystal and starry void)
+
+Send: `Draw these 17 creatures (style block above, attached reference):` then the list.
+
+```
+monster_glass_mite.png [SMALL]: Glass Mite, a tiny insect of clear crystal with sharp glass mandibles, glinting.
+monster_shardwing.png [MEDIUM]: Shardwing, a sleek bird made of sharp pale-blue crystal shards, prismatic wings spread, glinting edges.
+monster_crown_shard.png [SMALL]: Crown Shard, a floating broken shard of a golden crown with a single glowing eye in its jewel, crackling with light.
+monster_echo_of_regret.png [MEDIUM]: Echo of Regret, a sorrowful translucent gray-violet phantom with a blank face, wrapped in fading ribbons, hands reaching forward.
+monster_prism_hound.png [MEDIUM]: Prism Hound, a lean hound made of faceted crystal that refracts rainbow light, glowing white eyes, bared crystal fangs.
+monster_null_wisp.png [MEDIUM]: Null Wisp, a floating sphere of black void with a thin white ring of light around it and a calm hollow face.
+monster_voidglass_sentinel.png [LARGE]: Voidglass Sentinel, a crystal guardian of dark violet glass with a bright core of light in its chest, angular shard shoulders, standing like a statue.
+monster_doubt_shade.png [MEDIUM]: Doubt Shade, a hunched gray phantom with a question-mark curl of smoke for a head and long grasping fingers.
+monster_rift_stalker.png [MEDIUM]: Rift Stalker, a lean feline stalker with a body like a torn window into starry space, sharp claws, glowing white eyes.
+monster_mirror_knight.png [LARGE]: Mirror Knight, a knight in polished mirror-silver armor reflecting the sky, a mirror shield, a thin rapier.
+monster_shard_seraph.png [MEDIUM]: Shard Seraph, an angelic figure of pale crystal with wings of glass shards and a cracked halo, serene blank face.
+monster_star_eater.png [LARGE]: Star Eater, a huge round devourer of deep violet space with a gaping maw full of swallowed stars, small glowing eyes.
+monster_prism_colossus.png [BIG] (area boss): The Prism Colossus, a giant humanoid of rainbow-refracting crystal blocks, light beams shining from its fists and chest.
+monster_gate_warden.png [BIG] (area boss): The Gate Warden, a towering armored warden of gold and violet crystal holding an enormous key-shaped blade, a gate-shaped shield on its back.
+monster_unmade_archivist.png [BIG] (area boss): The Unmade Archivist, a tall robed figure with an empty hood, floating open blank books orbiting it, ink dripping from its sleeves.
+monster_last_herald.png [BIG] (area boss): The Last Herald, a tall gaunt herald in tattered royal robes of starry void, blowing a long cracked crystal horn, a broken halo floating behind it.
+monster_fractured_sovereign.png [HUGE] (world boss): The Fractured Sovereign, a regal colossus of cracked violet and white crystal wearing a broken crown, holding a crystal scepter, light spilling from its fractures, robes of starry void.
+```
