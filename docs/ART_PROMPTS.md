@@ -816,22 +816,51 @@ node_5_harvest_2.png: Shattered Spire (crystal and starry void) harvesting node,
 node_5_harvest_3.png: Shattered Spire (crystal and starry void) harvesting node, a fallen mossy log with pale starbloom flowers, dark voidmoss, violet rift petals growing on it
 ```
 
-## C. Heroes who wear their gear (pilot, 9 images)
+## C. Heroes who wear their gear (pilot, retired)
 
-Goal: equipped gear shows on your hero in battle. A whole sprite per gear combination is impossible (thousands), so the plan is layers: a bare hero, plus a separate weapon and helmet the game places in the hero's hand and on their head for each pose. ChatGPT may struggle to line layers up, so this pilot tests it on one hero before we commit to the full set. If it works, round 6 covers every hero, all weapon types, headgear and body outfits.
+The layered pilot (separate helm, weapon and shield placed on a bare hero) didn't hold up: the pieces have one fixed angle, the hands are fists, and helms don't match the head between poses. Replaced by tier looks below.
 
-Attach `hero_father_idle.png` and `hero_father_attack.png` as reference. Send each line as its own message, ending with the hero style block from the top of this file.
+## D. Tier looks: the hero upgrades as their gear does (pilot: Father)
+
+Each hero gets 5 whole-body looks. The look follows the average tier of the armor they have equipped (head, body, hands, legs, feet): gear tiers 1-2 show look 1, 3-4 look 2, 5-6 look 3, 7-8 look 4, 9-10 look 5. The current Father sprite becomes look 3, so this pilot needs looks 1, 2, 4 and 5.
+
+**Stage 1 (4 images): idle only.** This tests whether ChatGPT keeps his face, build and size the same across looks. Stop and send these before doing stage 2.
+
+**Stage 2 (12 images): attack, down and victory** for the same 4 looks, once stage 1 looks right.
+
+Workflow: in one chat, attach `hero_father_idle.png` as the reference for the stage 1 idles. For stage 2, attach the idle of the same look plus the matching current-look pose (`hero_father_attack.png` etc.) so the pose matches. One image per message. End every message with the identity line and the hero style block from the top of this file.
+
+Identity line (paste in every message):
 
 ```
-hero_father_base_idle.png: the same father knight, same pose and size as the attached idle sprite, but EMPTY-HANDED (no sword, no shield) and BAREHEADED (no helmet, short brown hair visible). Right hand closed in a loose fist where the sword grip was. Facing left.
-hero_father_base_attack.png: the same father knight, same pose and size as the attached attack sprite, EMPTY-HANDED and BAREHEADED, fist where the sword grip was. Facing left.
-held_hearth_main_1.png: a steel longsword ALONE, no hand, drawn at the same scale it would be in the hero's hand, pointing straight UP, grip at the exact center of the image.
-held_hearth_main_2.png: a steel warhammer ALONE, same scale, pointing straight UP, grip at the exact center of the image.
-held_hearth_main_5.png: a steel halberd ALONE, same scale, pointing straight UP, grip at the exact center of the image.
-helm_hearth_head_1.png: a steel nasal helm ALONE, sized to fit the hero's head, seen from the same three-quarter angle as the hero, facing left, centered.
-helm_hearth_head_3.png: a steel bascinet with open face ALONE, same size and angle, centered.
-helm_hearth_head_8.png: a great helm ALONE, same size and angle, centered.
-shield_hearth_off_1.png: a kite shield ALONE, same scale as in the hero's hand, front facing left, centered.
+SAME HERO as the attached reference: the same face, short brown beard, warm determined expression, same body proportions, same height and pixel scale. Only the outfit and equipment change. His face must stay visible (helmet open or visor raised).
 ```
 
-Send me the zip. I'll measure where the hand and head sit in each pose, assemble the layers, and show you screenshots before we commit to the full set.
+Looks:
+
+```
+LOOK 1 (Cradle): a humble beginner. Quilted blue-gray padded gambeson with a leather belt, simple leather cap, plain wooden round shield with a small painted golden house, short plain iron sword. Patched, practical, homespun.
+LOOK 2 (Lantern-bearer): a sworn guardsman. Chainmail hauberk under a blue tabard with a golden house crest, open-faced steel cap, a small brass lantern hanging at his belt, steel heater shield with the house crest, steel arming sword.
+LOOK 4 (Elderoak): a veteran champion. Full steel plate with gold trim and engraved oak leaves, a short deep-blue cape, visored helm with the visor raised and a small blue plume, large steel kite shield with a raised gold house crest, broad longsword with a gold crossguard.
+LOOK 5 (Sire of Dawn): a legendary protector. Gleaming gilded plate with lion-head pauldrons, a long flowing blue-and-crimson cape, crowned helm with the visor raised, a radiant sword glowing softly gold, a tall shield bearing a rising sun behind the golden house crest. Majestic but still the same warm dad.
+```
+
+Stage 1 file names (pose line: `POSE: idle battle stance, facing left, weapon held ready, weight on back foot.`):
+
+```
+hero_father_t1_idle.png   LOOK 1
+hero_father_t2_idle.png   LOOK 2
+hero_father_t4_idle.png   LOOK 4
+hero_father_t5_idle.png   LOOK 5
+```
+
+Stage 2 file names, pose lines from the heroes section above (attack, down) and the victory pose line from Batch F:
+
+```
+hero_father_t1_attack.png  hero_father_t1_down.png  hero_father_t1_victory.png
+hero_father_t2_attack.png  hero_father_t2_down.png  hero_father_t2_victory.png
+hero_father_t4_attack.png  hero_father_t4_down.png  hero_father_t4_victory.png
+hero_father_t5_attack.png  hero_father_t5_down.png  hero_father_t5_victory.png
+```
+
+Fixes if it drifts: "Keep his face exactly like the reference." / "Same height as the reference, feet at the same level." / "Raise the visor so his face shows."
