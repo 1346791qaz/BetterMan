@@ -672,3 +672,10 @@ Tutorial:
 - The app always opens at the hero picker.
 - Android over-the-air updates: web code is published to GitHub Pages with bundle.json; the app downloads newer versions into private storage and switches its WebView to them. A version is made permanent only after it boots; a version that fails to boot is dropped and never retried. Before anyone signs in, the app checks for updates and installs them (offline: lets you in). Changes to the Android shell (android/ or capacitor.config.json) raise the minimum native build and require a new APK, which the app links to.
 - Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Delivered by the native Android app (Capacitor + local notifications): the next 7 days of reminders are re-planned after every change, each listing what will still be due at its moment.
+
+### 17c4. Polish pack art (round 3)
+- Heroes re-drawn at 336 px with a shared baseline; the Hygienist is now male. Each hero has a victory pose, shown on the battle screen after a win.
+- Painted icons in `public/art/v2/icons/` (crate, emblem, gear, weapon, mat), loaded through `src/ui/ArtIcon.tsx`. Missing files fall back to the old line icons or color swatches.
+- Job badges show the theme's emblem; the job form's icon picker is replaced by emblems on the theme list. Main-hand gear shows the theme's weapon; other slots show the slot's picture.
+- Brand: app icon (Android mipmaps, adaptive foreground on #00029A, PWA icons), splash from the title art, logo on the title, onboarding and profile screens.
+- Onboarding warns when the chosen jobs leave the party without a Tank, Healer or DPS, with a one-tap fix.

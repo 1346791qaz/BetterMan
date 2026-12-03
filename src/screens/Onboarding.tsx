@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
-import { STARTER_BOONS, STARTER_JOBS, themeOf } from '../game/data';
+import { GROUPS, STARTER_BOONS, STARTER_JOBS, themeOf } from '../game/data';
 import { addDuty, newGame, today } from '../game/engine';
 import { cadenceLabel, mergeTemplates, realCadence, TEMPLATES, type TemplateDuty } from '../game/templates';
 import { createProfile, importAsNewProfile } from '../store';
 import { PinPad } from '../ui/PinPad';
 import { Icon } from '../ui/Icon';
-import { Crystal, GhostButton, GoldButton, GroupLabel, JobBadge, RarityTag, Sheet } from '../ui/kit';
-import type { Rarity } from '../game/types';
+import { GhostButton, GoldButton, GroupLabel, JobBadge, RarityTag, Sheet } from '../ui/kit';
+import type { Group, Rarity } from '../game/types';
 import { resizeImage } from '../ui/image';
 
 export function Onboarding({ onCancel }: { onCancel?: () => void }) {
@@ -63,7 +63,7 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
             {step === 0 && (
               <>
                 <div className="col" style={{ alignItems: 'center', gap: 6 }}>
-                  <Crystal size={70} style={{ filter: 'drop-shadow(0 0 18px rgba(150,215,255,.8))' }} />
+                  <img src="./art/brand/logo.png" alt="BetterMan" style={{ width: 'min(80%, 300px)', height: 'auto', marginBottom: 6 }} />
                   <h1 style={{ fontSize: 24, textAlign: 'center' }}>A new hero awakens</h1>
                   <p className="muted" style={{ textAlign: 'center', margin: 0 }}>Every real task you finish makes you stronger here.</p>
                 </div>
@@ -168,6 +168,19 @@ export function Onboarding({ onCancel }: { onCancel?: () => void }) {
                     </div>
                   ))}
                 </div>
+                {jobs.some((j) => j.on) && (Object.keys(GROUPS) as Group[]).filter((g) => !jobs.some((j) => j.on && j.group === g)).map((g) => {
+                  const idx = jobs.findIndex((j) => j.group === g);
+                  return (
+                    <div key={g} className="panel row" style={{ gap: 10, borderStyle: 'dashed', borderColor: GROUPS[g].light }}>
+                      <span className="grow small">Your adventure party has no <b style={{ color: GROUPS[g].light }}>{GROUPS[g].role}</b>. Fights are much harder without one.</span>
+                      {idx >= 0 && (
+                        <button className="chip" onClick={() => { fx.tap(); setJobs((js) => js.map((x, k) => (k === idx ? { ...x, on: true } : x))); }}>
+                          <Icon name="plus" size={16} />{jobs[idx].name}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
                 <GoldButton onClick={next} disabled={!jobs.some((j) => j.on)}>Continue</GoldButton>
                 <GhostButton onClick={() => setStep(1)}>Back</GhostButton>
               </>

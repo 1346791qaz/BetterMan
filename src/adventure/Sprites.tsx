@@ -3,7 +3,7 @@ import meta from '../art/meta.json';
 import art from '../art/v2.json';
 import { CREATURES } from './data';
 
-export type Pose = 'idle' | 'attack' | 'down';
+export type Pose = 'idle' | 'attack' | 'down' | 'victory';
 const SCALE = 2; // whole-number scale keeps pixels crisp
 
 /** A hero sprite (generated art set). Anchor: bottom center. */

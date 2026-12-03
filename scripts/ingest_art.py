@@ -30,7 +30,10 @@ MONSTERS = {  # key -> pixel height at 1x
     'gloam_moth': 42, 'hollow_stag': 68, 'mirewood_spider': 42, 'wisp_lantern': 44, 'sleepless_knight': 70, 'night_gardener': 98,
     'voidglass_sentinel': 54, 'shardwing': 42, 'echo_of_regret': 50, 'prism_hound': 46, 'unmade_archivist': 70, 'fractured_sovereign': 100,
 }
-FLIP = {'hollow_stag'}  # drawn facing left; monsters must face right
+FLIP = {'hollow_stag'}
+# Victory poses were drawn at slightly different sizes; nudge them to match the idle pose (judged by eye).
+POSE_FIX = {('carpenter', 'victory'): 1.16, ('gardener', 'victory'): 1.16, ('hearth', 'victory'): 1.18,
+            ('craft', 'victory'): 1.18, ('hygienist', 'victory'): 0.88, ('janitor', 'victory'): 1.04, ('upkeep', 'victory'): 1.08}  # drawn facing left; monsters must face right
 BACKGROUNDS = ['briarhollow', 'saltglass_shore', 'ashen_quarry', 'gloamwood', 'shattered_spire']
 
 
@@ -108,7 +111,7 @@ def main():
         ib = idle.getchannel('A').getbbox()
         scale = HERO_IDLE_H / (ib[3] - ib[1])
         poses = {}
-        for pose in ('idle', 'attack', 'cast', 'down'):
+        for pose in ('idle', 'attack', 'cast', 'down', 'victory'):
             f = os.path.join(SRC, f'hero_{key}_{pose}.png')
             if not os.path.exists(f):
                 continue
@@ -117,7 +120,7 @@ def main():
             if pose != 'idle' and img.size != Image.open(os.path.join(SRC, f'hero_{key}_idle.png')).size:
                 s = img.size[0] / Image.open(os.path.join(SRC, f'hero_{key}_idle.png')).size[0]
                 img = img.resize((round(img.width / s), round(img.height / s)), Image.LANCZOS)
-            poses['attack' if pose == 'cast' else pose] = save(fit(img, scale), 'heroes', f'{key}_{"attack" if pose == "cast" else pose}.png')
+            poses['attack' if pose == 'cast' else pose] = save(fit(img, scale * POSE_FIX.get((key, pose), 1)), 'heroes', f'{key}_{"attack" if pose == "cast" else pose}.png')
         meta['heroes'][key] = poses
     for key, target in MONSTERS.items():
         if not os.path.exists(os.path.join(SRC, f'monster_{key}.png')):
@@ -139,6 +142,24 @@ def main():
         x0, y0, x1, y1 = img.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox()
         img = img.crop((x0 + 1, y0, x1 - 2, y1))
         meta['travellers'][f[len('traveller_'):-4]] = save(img, 'travellers', f[len('traveller_'):])
+    # UI icons from the polish pack (optional): crates, job emblems, gear by slot, weapons by theme, materials.
+    meta['icons'] = {}
+    for f in sorted(os.listdir(SRC)):
+        kind = f.split('_')[0]
+        if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat') or not f.endswith('.png'):
+            continue
+        key = f[len(kind) + 1:-4]
+        size = 128 if f == 'crate_open_burst.png' else 96 if kind == 'crate' else 64
+        img = Image.open(os.path.join(SRC, f)).convert('RGBA')
+        img = img.crop(img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+        side = max(img.size)
+        sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+        sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+        out = sq.resize((size, size), Image.LANCZOS)
+        if f != 'crate_open_burst.png':
+            out.putalpha(out.getchannel('A').point(lambda v: 255 if v > 100 else 0))
+        save(out, 'icons', kind, f'{key}.png')
+        meta['icons'].setdefault(kind, []).append(key)
     json.dump(meta, open(os.path.join(ROOT, 'src', 'art', 'v2.json'), 'w'), indent=1)
     print(json.dumps({k: len(v) for k, v in meta.items()}))
 

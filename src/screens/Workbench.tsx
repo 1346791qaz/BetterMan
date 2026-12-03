@@ -1,3 +1,4 @@
+import { MatIcon } from '../ui/ArtIcon';
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
@@ -31,7 +32,7 @@ function CostList({ cost }: { cost: Cost }) {
         const have = s.materials[k] ?? 0;
         return (
           <div key={k} className="spread small">
-            <span className="row" style={{ gap: 8 }}><span style={{ width: 12, height: 12, transform: 'rotate(45deg)', borderRadius: 2, background: materialOf(k)?.color, display: 'inline-block' }} />{materialOf(k)?.name}</span>
+            <span className="row" style={{ gap: 8 }}><MatIcon k={k} size={22} />{materialOf(k)?.name}</span>
             <b style={{ color: have >= n ? '#86d69c' : '#f2a36b' }}>{have} / {n}</b>
           </div>
         );

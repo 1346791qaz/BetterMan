@@ -1,3 +1,5 @@
+import { DropIcon } from '../ui/DropIcon';
+import { ArtIcon, artUrl, CRATE_KEYS, hasArt } from '../ui/ArtIcon';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { fx } from '../fx/fx';
@@ -69,6 +71,15 @@ export function CrateOverlay({ crateId, onClose }: { crateId: string; onClose: (
         animate={stage === 'open' ? { scale: 0.7, y: -10 } : stage === 'shaking' ? { rotate: [0, -4 - shake * 2, 4 + shake * 2, 0], scale: 1 + shake * 0.04 } : { y: [0, -6, 0] }}
         transition={stage === 'shaking' ? { duration: 0.35 } : stage === 'idle' ? { duration: 2.4, repeat: Infinity } : { type: 'spring' }}>
         <div style={{ filter: `drop-shadow(0 0 ${18 + shake * 8}px ${color})` }}>
+          {hasArt('crate', `${CRATE_KEYS[tier]}_closed`) ? (
+            <div style={{ position: 'relative', width: 150, height: 150 }}>
+              {stage === 'open' && (
+                <motion.img src={artUrl('crate', 'open_burst')} alt="" initial={{ scale: 0.3, opacity: 1, rotate: 0 }} animate={{ scale: 2.2, opacity: 0, rotate: 40 }} transition={{ duration: 0.9, ease: 'easeOut' }}
+                  style={{ position: 'absolute', inset: 0, width: 150, height: 150, pointerEvents: 'none' }} />
+              )}
+              <ArtIcon kind="crate" k={`${CRATE_KEYS[tier]}_${stage === 'open' ? 'open' : 'closed'}`} size={150} style={{ position: 'relative' }} />
+            </div>
+          ) : (
           <svg width="130" height="130" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1" strokeLinejoin="round" aria-hidden="true">
             {stage === 'open' ? (
               <><path d="M3 12h18v8H3z" fill={`${color}33`} /><path d="M3 9.5L20 5l1 3L4 12.5z" fill={`${color}22`} /><path d="M11 14h2v3h-2z" /><path d="M12 2v2M7 3l1 1.5M17 3l-1 1.5" /></>
@@ -76,6 +87,7 @@ export function CrateOverlay({ crateId, onClose }: { crateId: string; onClose: (
               <><path d="M3 10h18v10H3z" fill={`${color}22`} /><path d="M3 10a9 5 0 0 1 18 0" fill={`${color}33`} /><path d="M11 13h2v3h-2z" /></>
             )}
           </svg>
+          )}
         </div>
       </motion.div>
       <div className="col" style={{ alignItems: 'center', gap: 4, position: 'relative' }}>
@@ -96,7 +108,7 @@ export function CrateOverlay({ crateId, onClose }: { crateId: string; onClose: (
               initial={{ rotateY: 90, opacity: 0, scale: 0.9 }} animate={{ rotateY: 0, opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 16 }}
               style={{ gap: 14, borderColor: RARITY_COLORS[d.rarity], background: 'rgba(12,18,38,.94)', boxShadow: d.rarity >= 2 ? `0 0 ${10 + d.rarity * 7}px ${RARITY_COLORS[d.rarity]}66, inset 0 0 30px ${RARITY_COLORS[d.rarity]}14` : undefined }}>
               <span style={{ width: 50, height: 50, flex: 'none', transform: 'rotate(45deg)', border: `1.5px solid ${RARITY_COLORS[d.rarity]}`, background: `${RARITY_COLORS[d.rarity]}1f`, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ transform: 'rotate(-45deg)', display: 'flex' }}><Icon name={d.icon} size={24} color={RARITY_COLORS[d.rarity]} /></span>
+                <span style={{ transform: 'rotate(-45deg)', display: 'flex' }}><DropIcon d={d} /></span>
               </span>
               <div className="grow col" style={{ gap: 3 }}>
                 <span style={{ fontSize: 10, letterSpacing: '.16em', fontWeight: 600, color: RARITY_COLORS[d.rarity] }}>

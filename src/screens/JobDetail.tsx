@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import { Bar, GhostButton, GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { DUR_MAX, durOf, isBroken, isWorn, maxDur } from '../game/wear';
 import { Tip, useStepOnOpen } from '../ui/Tutorial';
+import { GearIcon } from '../ui/ArtIcon';
 
 export function JobDetail({ id }: { id: string }) {
   const s = useGame()!;
@@ -64,10 +65,10 @@ export function JobDetail({ id }: { id: string }) {
           const hasUpgrade = !locked && s.items.some((x) => x.jobId === job.id && slotMatches(x.slot, sd.slot) && !isEquipped(s, x.id) && TIER_LEVELS[x.tier - 1] <= lv.level && (!it || itemScore(x) > itemScore(it)));
           return (
             <button key={sd.slot} disabled={locked} onClick={() => { fx.tap(); setSlot(sd.slot); }} aria-label={`${sd.label}${it ? `: ${it.name}` : locked ? `, unlocks at level ${sd.unlock}` : ', empty'}`}
-              style={{ position: 'relative', height: 66, borderRadius: 9, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 11, fontWeight: 600,
+              style={{ position: 'relative', height: 82, borderRadius: 9, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, fontSize: 11, fontWeight: 600,
                 border: locked ? '1.5px dashed rgba(170,210,255,.3)' : `1.5px solid ${it ? RARITY_COLORS[it.rarity] : 'rgba(170,210,255,.45)'}`,
                 background: locked ? 'rgba(10,24,60,.5)' : 'linear-gradient(180deg,rgba(80,120,200,.5),rgba(20,40,96,.85))', color: locked ? '#9fb8e0' : '#e6efff' }}>
-              {locked ? <Icon name="lock" size={16} /> : null}
+              {locked ? <Icon name="lock" size={16} /> : <GearIcon slot={sd.slot} theme={job.theme} size={34} dim={!it} />}
               {sd.label}
               <span style={{ fontSize: 9, fontWeight: 500, color: it && isBroken(it) ? '#f26b6b' : it && isWorn(it) ? '#f2a36b' : '#b9cdf0' }}>{locked ? `Lv ${sd.unlock}` : it ? (isBroken(it) ? 'BROKEN' : isWorn(it) ? 'worn' : `iLv ${it.ilvl}`) : 'empty'}</span>
               {hasUpgrade && <span className="badge" style={{ minWidth: 14, height: 14, padding: 0, top: -4, right: -4, background: '#ffe27a', borderColor: '#fff' }} />}
@@ -160,13 +161,15 @@ export function Durability({ item }: { item: Item }) {
 }
 
 export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: Job; compare?: Item; equipped?: boolean }) {
+  const s = useGame();
+  const themeKey = (job ?? s?.jobs.find((j) => j.id === item.jobId))?.theme;
   const c = RARITY_COLORS[item.rarity];
   const label = SLOTS.find((x) => x.slot === item.slot)!.label;
   return (
     <div className="panel col" style={{ gap: 8, borderColor: c, borderWidth: 1.5, background: 'linear-gradient(170deg, rgba(28,62,130,.9), rgba(6,16,46,.95))', boxShadow: item.rarity >= 2 ? `0 0 18px ${c}33` : undefined }}>
       <div className="row" style={{ gap: 12 }}>
-        <span style={{ width: 46, height: 46, flex: 'none', borderRadius: 8, border: `1.5px solid ${c}`, background: '#0f2140', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={item.slot === 'main' ? 'sword' : item.slot === 'off' ? 'shield' : ['ears', 'neck', 'wrist', 'ring1', 'ring2'].includes(item.slot) ? 'gem' : 'shieldStar'} color={c} size={24} />
+        <span style={{ width: 52, height: 52, flex: 'none', borderRadius: 8, border: `1.5px solid ${c}`, background: `radial-gradient(circle, ${c}33, #0f2140 70%)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <GearIcon item={item} theme={themeKey} size={42} />
         </span>
         <div className="grow col" style={{ gap: 2 }}>
           <span className="serif" style={{ fontWeight: 600, fontSize: 16, color: c }}>{item.name}</span>

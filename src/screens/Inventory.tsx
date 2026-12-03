@@ -1,3 +1,4 @@
+import { MatIcon } from '../ui/ArtIcon';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { RARITY_COLORS } from '../game/core';
@@ -89,7 +90,7 @@ export function Inventory({ tab: initial }: { tab?: string }) {
             const m = materialOf(k);
             return (
               <div key={k} className="panel row">
-                <span style={{ width: 28, height: 28, flex: 'none', transform: 'rotate(45deg)', borderRadius: 4, border: '1px solid rgba(255,255,255,.5)', background: m?.color }} />
+                <MatIcon k={k} size={36} />
                 <span className="grow" style={{ marginLeft: 6 }}>{m?.name ?? k}</span>
                 <b>×{n}</b>
               </div>

@@ -1,3 +1,4 @@
+import { MatIcon } from '../ui/ArtIcon';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
@@ -28,10 +29,10 @@ export function TravellerPortrait({ k, size = 64 }: { k: string; size?: number }
   );
 }
 
-function Need({ label, have, need, color }: { label: string; have: number; need: number; color?: string }) {
+function Need({ label, have, need, mat }: { label: string; have: number; need: number; mat?: string }) {
   return (
     <div className="spread small">
-      <span className="row" style={{ gap: 8 }}>{color && <span style={{ width: 11, height: 11, transform: 'rotate(45deg)', borderRadius: 2, background: color, display: 'inline-block' }} />}{label}</span>
+      <span className="row" style={{ gap: 8 }}>{mat && <MatIcon k={mat} size={22} />}{label}</span>
       <b style={{ color: have >= need ? '#86d69c' : '#f2a36b' }}>{have} / {need}</b>
     </div>
   );
@@ -77,7 +78,7 @@ export function Visitors() {
             <div className="col" style={{ gap: 4 }}>
               <span className="label" style={{ color: '#cfe3ff' }}>Asks for</span>
               {Object.entries(v.favors).map(([g, n]) => <Need key={g} label={`${GROUPS[g as Group].name} Favors`} have={s.hero.favors[g as Group]} need={n ?? 0} />)}
-              {Object.entries(v.materials).map(([k, n]) => <Need key={k} label={materialOf(k)?.name ?? k} have={s.materials[k] ?? 0} need={n} color={materialOf(k)?.color} />)}
+              {Object.entries(v.materials).map(([k, n]) => <Need key={k} label={materialOf(k)?.name ?? k} have={s.materials[k] ?? 0} need={n} mat={k} />)}
             </div>
             <div className="col" style={{ gap: 2 }}>
               <span className="label" style={{ color: '#cfe3ff' }}>Offers</span>

@@ -296,7 +296,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
                 zIndex: Math.round(y), cursor: isTarget ? 'pointer' : undefined, opacity: u.ko && u.side === 'enemy' ? 0 : 1 }}>
               <div style={{ position: 'relative', filter: st?.flash ? 'brightness(2.2)' : u.ko && u.side === 'party' ? 'saturate(.5) brightness(.8)' : st?.dim ? 'grayscale(1) brightness(.6)' : undefined, transition: 'opacity .5s' }}>
                 {u.side === 'party' ? (
-                  <HeroSprite hero={u.sprite} pose={u.ko ? 'down' : st?.pose ?? 'idle'} breathe={!st && !u.ko} />
+                  <HeroSprite hero={u.sprite} pose={u.ko ? 'down' : (phase === 'won' || phase === 'cleared') ? 'victory' : st?.pose ?? 'idle'} breathe={!st && !u.ko && phase !== 'won' && phase !== 'cleared'} />
                 ) : (
                   <MonsterSprite id={u.sprite} breathe={!st} />
                 )}
