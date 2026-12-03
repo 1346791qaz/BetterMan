@@ -1,3 +1,4 @@
+import { MatIcon } from '../ui/ArtIcon';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { fx } from '../fx/fx';
@@ -15,6 +16,7 @@ import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
 import { Visitors } from './Visitors';
+import { Tip, useStepOnOpen } from '../ui/Tutorial';
 
 type Tab = 'stall' | 'catalog' | 'sell' | 'visitors';
 
@@ -29,6 +31,7 @@ function Price({ n, ok }: { n: number; ok: boolean }) {
 export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
   const s = useGame()!;
   const nav = useNav();
+  useStepOnOpen('bazaar');
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'stall');
   const [msg, setMsg] = useState('');
   const [got, setGot] = useState<Item | null>(null);
@@ -65,6 +68,7 @@ export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
 
   return (
     <Screen title="Bazaar" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
+      <Tip id="bazaar" />
       <div className="seg">
         <button className={tab === 'visitors' ? 'on' : ''} onClick={() => { fx.tap(); setTab('visitors'); setMsg(''); }}>Visitors{visitors ? ` · ${visitors}` : ''}</button>
         <button className={tab === 'stall' ? 'on' : ''} onClick={() => { fx.tap(); setTab('stall'); setMsg(''); }}>Stall</button>
@@ -164,7 +168,7 @@ export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
             const p = materialBuyPrice(m.key) * 5;
             return (
               <div key={m.key} className="panel row" style={{ padding: 10 }}>
-                <span style={{ width: 18, height: 18, transform: 'rotate(45deg)', borderRadius: 3, background: m.color, flex: 'none' }} />
+                <MatIcon k={m.key} size={30} />
                 <span className="grow col" style={{ gap: 1, marginLeft: 4 }}><b className="small">5 × {m.name}</b><span className="small muted">You have {s.materials[m.key] ?? 0}</span></span>
                 <button className="btn-gold" style={{ height: 40, padding: '0 12px' }} disabled={s.hero.crowns < p}
                   onClick={() => ask(`5 ${m.name}`, p, () => done(act((g) => buyMaterial(g, m.key, 5)), `Bought 5 ${m.name}.`))}>
@@ -202,7 +206,7 @@ export function Bazaar({ tab: initialTab }: { tab?: string } = {}) {
             const p = materialPrice(k);
             return (
               <div key={k} className="panel row" style={{ padding: 10 }}>
-                <span style={{ width: 18, height: 18, transform: 'rotate(45deg)', borderRadius: 3, background: m?.color, flex: 'none' }} />
+                <MatIcon k={k} size={30} />
                 <span className="grow col" style={{ gap: 1, marginLeft: 4 }}><b className="small">{m?.name} <span className="muted">× {n}</span></b><span className="small muted">{p} Crowns each</span></span>
                 <button className="btn-ghost" style={{ height: 40, padding: '0 10px' }} onClick={() => { const g = act((st) => sellMaterial(st, k, 1)); fx.tap(); saveNow(); setMsg(`+${g} Crowns`); }}>Sell 1</button>
                 <button className="btn-ghost" style={{ height: 40, padding: '0 10px' }} onClick={() => ask(`all ${n} ${m?.name}`, 0, () => { const g = act((st) => sellMaterial(st, k, n)); fx.reveal(0); saveNow(); setMsg(`+${g} Crowns`); })}>All</button>

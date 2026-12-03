@@ -5,7 +5,7 @@ import { fmt } from '../game/core';
 import { materialOf } from '../game/data';
 import { autoChoice, enemyAct, heroAct, nextTurn, unit, usable, type BattleEvent, type Unit } from './battle';
 import { CREATURES } from './data';
-import { fightLoot, isBossFight, nextFight, zoneOf, type Loot, type Run } from './run';
+import { fightLoot, isBossFight, nextFight, subOf, zoneOf, type Loot, type Run } from './run';
 import { saveRun } from '../store';
 import { bgUrl, EffectSprite, fxFrames, HeroSprite, MonsterSprite, type Pose } from './Sprites';
 
@@ -15,7 +15,9 @@ interface FxShow { id: number; uid: string; fx: string; frame: number }
 
 // Positions in % of the battlefield (anchor: bottom center of the sprite)
 const ENEMY_SPOTS = [[25, 58], [13, 80], [37, 91]];
+const ENEMY_SPOTS_4 = [[28, 50], [11, 68], [38, 76], [19, 95]];
 const BOSS_SPOT = [27, 90];
+const BOSS_ADDS = [[8, 58], [44, 54]];
 const HERO_SPOTS = [[60, 52], [71, 73], [81, 94]];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -205,7 +207,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
   useEffect(() => {
     if (phase !== 'intro') return;
     const fresh = b.round === 0;
-    setBanner(!fresh ? 'Back in the fight!' : isBossFight(run) ? `${zone.name}: the boss appears!` : `Encounter ${run.index + 1} of ${zone.encounters.length}`);
+    setBanner(!fresh ? 'Back in the fight!' : isBossFight(run) ? `${subOf(run).name}: the boss appears!` : `Encounter ${run.index + 1} of ${run.fights.length}`);
     const t = setTimeout(() => { setBanner(''); loop(); }, 1100);
     return () => clearTimeout(t);
   }, [phase, run.index]);
@@ -261,7 +263,9 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
 
   const spotOf = (u: Unit) => {
     if (u.side === 'party') return HERO_SPOTS[heroes.indexOf(u)] ?? HERO_SPOTS[0];
-    return boss && enemies.length === 1 ? BOSS_SPOT : ENEMY_SPOTS[enemies.indexOf(u)] ?? ENEMY_SPOTS[0];
+    const i = enemies.indexOf(u);
+    if (boss) return i === 0 ? BOSS_SPOT : BOSS_ADDS[i - 1] ?? BOSS_ADDS[0];
+    return (enemies.length >= 4 ? ENEMY_SPOTS_4 : ENEMY_SPOTS)[i] ?? ENEMY_SPOTS[0];
   };
 
   return (
@@ -269,8 +273,8 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       {/* Top bar */}
       <div className="row" style={{ padding: 'calc(8px + var(--safe-top)) 10px 6px', gap: 6 }}>
         <div className="grow col" style={{ gap: 0, minWidth: 0 }}>
-          <span className="serif" style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zone.name}</span>
-          <span className="small muted">{boss ? 'Boss' : `Fight ${run.index + 1} of ${zone.encounters.length}`} · Lv {run.level}</span>
+          <span className="serif" style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subOf(run).name}</span>
+          <span className="small muted">{boss ? 'Boss' : `Fight ${run.index + 1} of ${run.fights.length}`} · Lv {run.level}{run.party.some((u) => u.synced) ? ' · Level synced' : ''}</span>
         </div>
         {[1, 2, 3].map((n) => (
           <button key={n} onClick={() => setSpeed(n)} aria-pressed={speed === n} className="chip" style={{ minHeight: 34, padding: '0 10px', ...(speed === n ? { borderColor: 'var(--gold)', color: 'var(--gold-hi)', background: 'rgba(70,54,20,.65)' } : {}) }}>×{n}</button>
@@ -296,9 +300,9 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
                 zIndex: Math.round(y), cursor: isTarget ? 'pointer' : undefined, opacity: u.ko && u.side === 'enemy' ? 0 : 1 }}>
               <div style={{ position: 'relative', filter: st?.flash ? 'brightness(2.2)' : u.ko && u.side === 'party' ? 'saturate(.5) brightness(.8)' : st?.dim ? 'grayscale(1) brightness(.6)' : undefined, transition: 'opacity .5s' }}>
                 {u.side === 'party' ? (
-                  <HeroSprite hero={u.sprite} pose={u.ko ? 'down' : st?.pose ?? 'idle'} breathe={!st && !u.ko} />
+                  <HeroSprite hero={u.sprite} pose={u.ko ? 'down' : (phase === 'won' || phase === 'cleared') ? 'victory' : st?.pose ?? 'idle'} breathe={!st && !u.ko && phase !== 'won' && phase !== 'cleared'} />
                 ) : (
-                  <MonsterSprite id={u.sprite} breathe={!st} />
+                  <MonsterSprite id={u.sprite} breathe={!st} glow={u.elite} />
                 )}
                 {isActive && <motion.span animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.8 }}
                   style={{ position: 'absolute', top: -14, left: '50%', marginLeft: -6, width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: '9px solid #ffe27a' }} />}
@@ -358,15 +362,15 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
           <div className="ffwin" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6, padding: 8 }}>
             {activeUnit?.abilities?.map((a, i) => {
               const ok = usable(activeUnit, a);
-              const name = a.text.split(':')[0];
+              const name = a.name;
               const sel = pending === a.id;
               return (
                 <button key={a.id} onClick={() => (phase === 'target' ? (setPending(null), setPhase('input')) : choose(a.id))} disabled={!ok && phase === 'input'}
-                  style={{ minHeight: 52, textAlign: 'left', padding: '6px 10px', borderRadius: 6, border: `1px solid ${a.slot === 'limit' && ok ? '#ffe27a' : sel ? '#ffe27a' : 'rgba(255,255,255,.25)'}`,
-                    background: a.slot === 'limit' && ok ? 'linear-gradient(160deg,#6a4a10,#2a1a04)' : sel ? 'rgba(255,226,122,.15)' : 'rgba(255,255,255,.05)', color: ok ? '#fff' : '#7f8fb0', boxShadow: a.slot === 'limit' && ok ? '0 0 14px rgba(255,226,122,.5)' : undefined }}>
+                  style={{ minHeight: 52, textAlign: 'left', padding: '6px 10px', borderRadius: 6, border: `1px solid ${a.type === 'limit' && ok ? '#ffe27a' : sel ? '#ffe27a' : 'rgba(255,255,255,.25)'}`,
+                    background: a.type === 'limit' && ok ? 'linear-gradient(160deg,#6a4a10,#2a1a04)' : sel ? 'rgba(255,226,122,.15)' : 'rgba(255,255,255,.05)', color: ok ? '#fff' : '#7f8fb0', boxShadow: a.type === 'limit' && ok ? '0 0 14px rgba(255,226,122,.5)' : undefined }}>
                   <div style={{ fontWeight: 600, fontSize: 14 }}>{name}</div>
                   <div style={{ fontSize: 11, color: '#9fb8e0' }}>
-                    {a.slot === 'limit' ? (ok ? 'LIMIT READY' : `Limit ${Math.floor(activeUnit.limit)}%`) : a.mp ? `${a.mp} MP` : activeUnit.cooldowns[a.id] > 0 ? `Ready in ${activeUnit.cooldowns[a.id]}` : i === 0 ? 'Free' : `Cooldown ${a.cooldown}`}
+                    {a.type === 'limit' ? (ok ? 'LIMIT READY' : `Limit ${Math.floor(activeUnit.limit)}%`) : a.mp ? `${a.mp} MP` : activeUnit.cooldowns[a.id] > 0 ? `Ready in ${activeUnit.cooldowns[a.id]}` : i === 0 ? 'Free' : `Cooldown ${a.cooldown}`}
                   </div>
                 </button>
               );

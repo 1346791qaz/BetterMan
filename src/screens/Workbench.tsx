@@ -1,8 +1,9 @@
+import { MatIcon } from '../ui/ArtIcon';
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { fmt, jobLevel, newSeed, RARITY_COLORS, RARITY_NAMES } from '../game/core';
-import { ARMOR_SLOTS, ARMS_SLOTS, BREWS, canAfford, craftGear, gearCost, groupTopLevel, maxCraftTier, repairCost, repairItem, upgradeCost, upgradeItem, brew, type Cost, type RepairOutcome } from '../game/craft';
+import { ARMOR_SLOTS, ARMS_SLOTS, BREWS, canAfford, craftGear, gearCost, groupTopLevel, maxCraftTier, repairCost, repairItem, upgradeCost, upgradeItem, brew, imbueCost, imbueItem, type Cost, type RepairOutcome } from '../game/craft';
 import { crackChance, CRACKS_TO_SHATTER, durOf, isBroken, needsRepair } from '../game/wear';
 import { CONSUMABLES, GROUPS, materialOf, SLOTS, TIER_LEVELS, themeOf, traitDef } from '../game/data';
 import { jobById } from '../game/engine';
@@ -12,13 +13,16 @@ import { act, saveNow, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { ItemCard } from './JobDetail';
+import { ELEMENT_INFO, ELEMENTS, PIECE_RESIST, type Element } from '../adventure/elements';
+import { Tip, useStepOnOpen } from '../ui/Tutorial';
 
-type Bench = 'armor' | 'arms' | 'brew' | 'upgrade' | 'repair';
+type Bench = 'armor' | 'arms' | 'brew' | 'upgrade' | 'imbue' | 'repair';
 const BENCH: Record<Bench, { label: string; group: Group; blurb: string }> = {
   armor: { label: 'Armor', group: 'hearth', blurb: 'Hearth jobs forge head, body, hands, legs, feet and shields.' },
   arms: { label: 'Arms', group: 'craft', blurb: 'Craft jobs make weapons and jewelry.' },
   brew: { label: 'Brew', group: 'upkeep', blurb: 'Upkeep jobs brew consumables.' },
   upgrade: { label: 'Upgrade', group: 'craft', blurb: 'Craft jobs raise gear one rarity step. Pick one bonus to keep; the rest are rerolled.' },
+  imbue: { label: 'Imbue', group: 'craft', blurb: 'Craft jobs bind an element into gear with elemental shards. A weapon then attacks with that element; armor and jewelry resist it.' },
   repair: { label: 'Repair', group: 'hearth', blurb: 'Gear wears with every duty and adventure. Any job can repair, but each repair risks a crack, and the third crack shatters the piece.' },
 };
 
@@ -30,7 +34,7 @@ function CostList({ cost }: { cost: Cost }) {
         const have = s.materials[k] ?? 0;
         return (
           <div key={k} className="spread small">
-            <span className="row" style={{ gap: 8 }}><span style={{ width: 12, height: 12, transform: 'rotate(45deg)', borderRadius: 2, background: materialOf(k)?.color, display: 'inline-block' }} />{materialOf(k)?.name}</span>
+            <span className="row" style={{ gap: 8 }}><MatIcon k={k} size={22} />{materialOf(k)?.name}</span>
             <b style={{ color: have >= n ? '#86d69c' : '#f2a36b' }}>{have} / {n}</b>
           </div>
         );
@@ -43,6 +47,7 @@ function CostList({ cost }: { cost: Cost }) {
 export function Workbench() {
   const s = useGame()!;
   const nav = useNav();
+  useStepOnOpen('workbench');
   const [bench, setBench] = useState<Bench>('armor');
   const [jobId, setJobId] = useState(s.jobs[0]?.id ?? '');
   const [slot, setSlot] = useState<Slot>('body');
@@ -53,6 +58,9 @@ export function Workbench() {
   const [keep, setKeep] = useState(0);
   const [fixItem, setFixItem] = useState<string | null>(null);
   const [fixed, setFixed] = useState<RepairOutcome | null>(null);
+  const [craftEl, setCraftEl] = useState<Element | undefined>(undefined);
+  const [imbItem, setImbItem] = useState<string | null>(null);
+  const [imbEl, setImbEl] = useState<Element>('fire');
 
   const group = BENCH[bench].group;
   const top = groupTopLevel(s, group);
@@ -61,21 +69,24 @@ export function Workbench() {
   const slots = bench === 'armor' ? ARMOR_SLOTS : ARMS_SLOTS;
   const curSlot = slots.includes(slot) ? slot : slots[0];
   const curTier = Math.min(Math.max(1, tier), Math.max(1, maxTier));
-  const cost = gearCost(curSlot, curTier);
+  const cost = gearCost(curSlot, curTier, craftEl);
 
   const switchBench = (b: Bench) => { fx.tap(); setBench(b); setMsg(''); setUpItem(null); };
   const reveal = (it: Item) => { fx.reveal(it.rarity); setMade(it); saveNow(); };
 
   const doCraft = () => {
-    const res = act((g) => craftGear(g, jobId, curSlot, curTier, newSeed()));
+    const res = act((g) => craftGear(g, jobId, curSlot, curTier, newSeed(), craftEl));
     if (typeof res === 'string') { fx.error(); setMsg(res); return; }
     setMsg('');
     reveal(res);
   };
 
+  const equippedIds = new Set(Object.values(s.equipped).flatMap((e) => Object.values(e)));
+  const imbuable = s.items.filter((i) => i.tier <= maxCraftTier(s, 'craft')).sort((a, b) =>
+    Number(equippedIds.has(b.id)) - Number(equippedIds.has(a.id)) || b.ilvl - a.ilvl);
+  const imbSel = imbItem ? s.items.find((i) => i.id === imbItem) : undefined;
   const upgradable = s.items.filter((i) => i.rarity < 4 && i.tier <= maxCraftTier(s, 'craft')).sort((a, b) => b.ilvl - a.ilvl || b.rarity - a.rarity);
   const sel = upItem ? s.items.find((i) => i.id === upItem) : undefined;
-  const equippedIds = new Set(Object.values(s.equipped).flatMap((e) => Object.values(e)));
   const repairable = s.items.filter(needsRepair).sort((a, b) =>
     Number(equippedIds.has(b.id)) - Number(equippedIds.has(a.id)) || durOf(a) / (a.maxDur ?? 150) - durOf(b) / (b.maxDur ?? 150));
   const fixSel = fixItem ? s.items.find((i) => i.id === fixItem) : undefined;
@@ -83,6 +94,7 @@ export function Workbench() {
 
   return (
     <Screen title="Workbench" sub={`${fmt(s.hero.crowns)} Crowns`} onBack={nav.back}>
+      <Tip id="workbench" />
       <div className="seg">
         {(Object.keys(BENCH) as Bench[]).map((b) => <button key={b} className={bench === b ? 'on' : ''} style={{ position: 'relative' }} onClick={() => switchBench(b)}>
             {BENCH[b].label}
@@ -147,12 +159,26 @@ export function Workbench() {
               </span>
             )}
           </div>
+          <div className="field">
+            <span className="label">Element (optional)</span>
+            <ElementChips value={craftEl} onChange={setCraftEl} allowNone />
+            <span className="small muted">{craftEl ? (curSlot === 'main' ? `Attacks deal ${ELEMENT_INFO[craftEl].name} damage.` : `Resists ${ELEMENT_INFO[craftEl].name} damage.`) : 'Spend shards to forge an element in.'}</span>
+          </div>
           <div className="panel col" style={{ gap: 10 }}>
             <span className="label">Needs</span>
             <CostList cost={cost} />
             <span className="small muted">Always Uncommon or better. Fortune on your gear can raise it.</span>
             <GoldButton disabled={!canAfford(s, cost)} onClick={doCraft}>Craft</GoldButton>
           </div>
+        </>
+      ) : bench === 'imbue' ? (
+        <>
+          {!imbuable.length && <div className="empty">No gear within your Craft level's tier yet.</div>}
+          {imbuable.map((it) => (
+            <button key={it.id} style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left' }} onClick={() => { fx.tap(); setImbItem(it.id); setImbEl(it.el === 'fire' ? 'water' : 'fire'); setMsg(''); }}>
+              <ItemCard item={it} job={jobById(s, it.jobId)} equipped={equippedIds.has(it.id)} />
+            </button>
+          ))}
         </>
       ) : bench === 'brew' ? (
         BREWS.map((b) => {
@@ -215,6 +241,23 @@ export function Workbench() {
             }}>Upgrade</GoldButton>
           </Sheet>
         )}
+        {imbSel && (
+          <Sheet title="Imbue" onClose={() => setImbItem(null)}>
+            <ItemCard item={imbSel} job={jobById(s, imbSel.jobId)} />
+            <ElementChips value={imbEl} onChange={(e) => e && setImbEl(e)} />
+            <span className="small" style={{ color: '#c3cadb' }}>
+              {imbSel.slot === 'main' ? `Plain attacks and physical skills will deal ${ELEMENT_INFO[imbEl].name} damage.` : `Resists ${ELEMENT_INFO[imbEl].name} damage by ${Math.round(PIECE_RESIST[imbSel.rarity] * 100)}% (stacks across pieces, up to 50%).`}
+              {imbSel.el ? ` Replaces its ${ELEMENT_INFO[imbSel.el].name}.` : ''}
+            </span>
+            <CostList cost={imbueCost(imbSel, imbEl)} />
+            <GoldButton disabled={imbSel.el === imbEl || !canAfford(s, imbueCost(imbSel, imbEl))} onClick={() => {
+              const r = act((g) => imbueItem(g, imbSel.id, imbEl));
+              if (typeof r === 'string') { fx.error(); setMsg(r); return; }
+              setImbItem(null);
+              reveal(r);
+            }}>Imbue</GoldButton>
+          </Sheet>
+        )}
         {fixSel && (
           <Sheet title="Repair" onClose={() => setFixItem(null)}>
             <ItemCard item={fixSel} job={jobById(s, fixSel.jobId)} />
@@ -259,5 +302,18 @@ export function Workbench() {
         )}
       </AnimatePresence>
     </Screen>
+  );
+}
+
+function ElementChips({ value, onChange, allowNone }: { value?: Element; onChange: (e?: Element) => void; allowNone?: boolean }) {
+  return (
+    <div className="row wrap" style={{ gap: 6 }}>
+      {allowNone && <button className={`chip${!value ? ' on' : ''}`} onClick={() => { fx.tap(); onChange(undefined); }}>None</button>}
+      {ELEMENTS.map((e) => (
+        <button key={e} className={`chip${value === e ? ' on' : ''}`} style={{ color: value === e ? undefined : ELEMENT_INFO[e].color }} onClick={() => { fx.tap(); onChange(e); }}>
+          {ELEMENT_INFO[e].name}
+        </button>
+      ))}
+    </div>
   );
 }

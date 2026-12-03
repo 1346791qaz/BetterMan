@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_BOONS, STARTER_JOBS } from './data';
 import { repairCost, repairItem } from './craft';
-import { addDuty, bonuses, canBonus, canComplete, completeDuty, dutyStatus, equip, generateItem, newGame, processDays, todayProgress, undoCompletion } from './engine';
+import { addDuty, bonuses, canBonus, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, processDays, todayProgress, undoCompletion } from './engine';
 import { rng } from './core';
 import { CRACKS_TO_SHATTER, DUR_MAX, durOf, isBroken, maxDur, wearJob } from './wear';
 import type { Item } from './types';
@@ -40,6 +40,7 @@ describe('bonus completions (Upkeep only)', () => {
     completeDuty(s, d.id, at('2026-11-30'));
     completeDuty(s, d.id, at('2026-12-03'));
     processDays(s, at('2026-12-05'));
+    finalizeReview(s);
     expect(d.chain).toBe(0);
   });
 

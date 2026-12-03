@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, dayKey, jobLevel, rng, weekday, xpToNext } from './core';
 import { STARTER_BOONS, STARTER_JOBS } from './data';
 import {
-  addDuty, canComplete, completeDuty, dutyStatus, equip, generateItem, newGame, openCrate, processDays, todayProgress, undoCompletion,
+  addDuty, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, openCrate, processDays, reviewDuties, todayProgress, undoCompletion,
 } from './engine';
 import type { Rarity } from './types';
 
@@ -42,28 +42,52 @@ describe('duties and chains', () => {
     expect(r2.exp).toBe(144);
   });
 
-  it('breaks a chain on a missed day without a usable ward', () => {
+  it('breaks a chain on a missed day without a Ward', () => {
     const s = game();
     const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Dishes', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-01'));
     completeDuty(s, d.id, at('2026-12-02'));
+    s.hero.wards = 0;
     processDays(s, at('2026-12-04'));
+    finalizeReview(s);
     expect(s.duties[0].chain).toBe(0);
     expect(s.awayReport?.broken).toContain('Dishes');
-    expect(s.hero.wards).toBe(1); // chain < 3 does not spend a ward
   });
 
-  it('spends a ward to save a chain of 3+, not two days in a row', () => {
+  it('Auto-Ward spends one Ward per duty on any Chain, longest first, day after day', async () => {
+    const { autoWardPick } = await import('./engine');
     const s = game();
-    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
-    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) completeDuty(s, d.id, at(day));
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'AM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[0].id, name: 'PM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const c = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, a.id, at('2026-12-02'));
+    for (const day of ['2026-12-01', '2026-12-02']) { completeDuty(s, b.id, at(day)); completeDuty(s, c.id, at(day)); }
+    // missed all three on 12-03 (a ×1 Chain, b and c ×2); two Wards
     s.hero.wards = 2;
-    processDays(s, at('2026-12-05')); // missed 12-04
-    expect(s.duties[0].chain).toBe(3);
-    expect(s.hero.wards).toBe(1);
-    processDays(s, at('2026-12-06')); // missed 12-05 too: second day in a row breaks
-    expect(s.duties[0].chain).toBe(0);
-    expect(s.hero.wards).toBe(1);
+    processDays(s, at('2026-12-04'));
+    expect(autoWardPick(s, s.duties)).toEqual([b.id, c.id]);
+    finalizeReview(s);
+    expect(s.duties.map((x) => x.chain)).toEqual([0, 2, 2]);
+    expect(s.hero.wards).toBe(0);
+    expect(s.awayReport?.saved).toEqual(['PM teeth', 'Floss']);
+    // a Ward can protect the same duty again the next day
+    s.hero.wards = 1;
+    processDays(s, at('2026-12-05'));
+    finalizeReview(s, at('2026-12-05'), [c.id]);
+    expect(s.duties.map((x) => x.chain)).toEqual([0, 0, 2]);
+  });
+
+  it('the review uses the Wards the player picked, even on a ×1 Chain', () => {
+    const s = game();
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'New habit', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[0].id, name: 'Old habit', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, a.id, at('2026-12-02'));
+    for (const day of ['2026-12-01', '2026-12-02']) completeDuty(s, b.id, at(day));
+    s.hero.wards = 1;
+    processDays(s, at('2026-12-04'));
+    finalizeReview(s, at('2026-12-04'), [a.id]);
+    expect(s.duties.map((x) => x.chain)).toEqual([1, 0]);
+    expect(s.hero.wards).toBe(0);
   });
 
   it('weekly duties allow N completions and break at week end if short', () => {
@@ -74,6 +98,7 @@ describe('duties and chains', () => {
     expect(dutyStatus(s.duties[0], '2026-12-01')).toBe('open');
     completeDuty(s, d.id, at('2026-12-01'));
     expect(canComplete(s.duties[0], '2026-12-02')).toBe(false);
+    s.hero.wards = 0;
     processDays(s, at('2026-12-15')); // next week had 0 completions
     expect(s.duties[0].chain).toBe(0);
   });
@@ -140,8 +165,8 @@ describe('loot and gear', () => {
     const s = game();
     const job = s.jobs[5];
     const it = generateItem(rng(1), job, 1, 4 as Rarity, 'main', 1);
-    expect(it.name).toBe('Seedling Pruning Sickle');
-    expect(it.traits.length).toBe(4);
+    expect(it.name.startsWith('Seedling ')).toBe(true); // theme set name + item type
+    expect(it.traits.length).toBeGreaterThanOrEqual(4);
     const head = generateItem(rng(2), job, 3, 0, 'head', 1);
     s.items.push(head);
     expect(equip(s, head.id)).toBe(false); // job is level 1
@@ -181,6 +206,66 @@ describe('skipping', () => {
     expect((s.duties[0].cadence as { nextDue: string }).nextDue).toBe('2026-12-06');
     processDays(s, at('2026-12-03'));
     expect(s.awayReport).toBeUndefined();
+  });
+});
+
+describe("yesterday's review", () => {
+  it('holds yesterday open so a forgotten check-in still counts, Chain and all', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'PM teeth', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02']) completeDuty(s, d.id, at(day));
+    processDays(s, at('2026-12-04', 7)); // forgot 12-03
+    expect(s.pendingReview).toEqual({ day: '2026-12-03', dutyIds: [d.id] });
+    expect(s.duties[0].chain).toBe(2);
+    expect(s.awayReport).toBeUndefined();
+    const r = completeDuty(s, d.id, at('2026-12-04', 7), true)!;
+    expect(r.chain).toBe(3);
+    expect(s.completions.at(-1)!.day).toBe('2026-12-03');
+    expect(s.pendingReview).toBeUndefined();
+    expect(dutyStatus(s.duties[0], '2026-12-04')).toBe('due'); // today is still open
+    expect(completeDuty(s, d.id, at('2026-12-04', 8))!.chain).toBe(4);
+  });
+
+  it('finishing the review breaks what is left; a later day only reviews yesterday', () => {
+    const s = game();
+    const a = addDuty(s, { jobId: s.jobs[0].id, name: 'A', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    const b = addDuty(s, { jobId: s.jobs[1].id, name: 'B', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    for (const day of ['2026-12-01', '2026-12-02']) { completeDuty(s, a.id, at(day)); completeDuty(s, b.id, at(day)); }
+    s.hero.wards = 0;
+    processDays(s, at('2026-12-04'));
+    expect(reviewDuties(s).map((x) => x.name)).toEqual(['A', 'B']);
+    completeDuty(s, a.id, at('2026-12-04'), true);
+    expect(completeDuty(s, a.id, at('2026-12-04'), true)).toBeNull(); // only once
+    finalizeReview(s);
+    expect(s.duties.map((x) => x.chain)).toEqual([3, 0]);
+    expect(s.awayReport?.broken).toEqual(['B']);
+    // away three days: older days settle at once, only the last one is reviewable
+    processDays(s, at('2026-12-08'));
+    expect(s.duties[0].chain).toBe(0);
+    expect(s.pendingReview?.day).toBe('2026-12-07');
+  });
+
+  it("checking off today's duty closes an open review", () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-02'));
+    s.hero.wards = 0;
+    processDays(s, at('2026-12-04'));
+    expect(completeDuty(s, d.id, at('2026-12-04'))!.chain).toBe(1); // missed 12-03 broke it first
+    expect(s.pendingReview).toBeUndefined();
+  });
+
+  it('an unfinished review settles at the next rollover', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
+    completeDuty(s, d.id, at('2026-12-01'));
+    s.hero.wards = 0;
+    processDays(s, at('2026-12-03'));
+    expect(s.duties[0].chain).toBe(1);
+    processDays(s, at('2026-12-04'));
+    expect(s.duties[0].chain).toBe(0);
+    expect(s.pendingReview?.day).toBe('2026-12-03');
   });
 });
 
@@ -306,5 +391,20 @@ describe('home counter', () => {
     completeDuty(s, daily.id, at('2026-12-01'));
     completeDuty(s, early.id, at('2026-12-01')); // early: not counted
     expect(todayProgress(s, '2026-12-01')).toEqual({ total: 3, done: 1 });
+  });
+});
+
+describe('gear catalog', () => {
+  it('has about 30 types per slot across roles, opening up by tier', async () => {
+    const { KINDS, kindCount } = await import('./catalog');
+    expect(kindCount()).toBe(3 * 11 * 9);
+    const s = newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: new Date('2026-12-01T12:00:00') });
+    const job = s.jobs.find((j) => j.group === 'hearth')!;
+    const seen = new Set<string>();
+    for (let i = 1; i <= 300; i++) seen.add(generateItem(rng(i), job, 50, 2, 'body', 10).name.split(' ').slice(1).join(' '));
+    expect(seen.size).toBeGreaterThanOrEqual(9); // 9 types + the theme's own piece
+    const low = new Set<string>();
+    for (let i = 1; i <= 200; i++) low.add(generateItem(rng(i), job, 1, 0, 'body', 1).kind ?? 'sig');
+    expect([...low].every((k) => k === 'sig' || KINDS.hearth.body.find((x) => x.id === k)!.minTier <= 1)).toBe(true);
   });
 });

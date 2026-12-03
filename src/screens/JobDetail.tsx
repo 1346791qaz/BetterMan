@@ -1,3 +1,5 @@
+import { ELEMENT_INFO, PIECE_RESIST } from '../adventure/elements';
+import { kindById, LEAN_TEXT } from '../game/catalog';
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
@@ -10,11 +12,17 @@ import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Bar, GhostButton, GoldButton, JobBadge, Screen, Sheet } from '../ui/kit';
 import { DUR_MAX, durOf, isBroken, isWorn, maxDur } from '../game/wear';
+import { Tip, useStepOnOpen } from '../ui/Tutorial';
+import { SlotSheet, slotMatches } from './GearPicker';
+import { SkillsRow, SkillsSheet } from './SkillsSheet';
+import { GearIcon } from '../ui/ArtIcon';
 
 export function JobDetail({ id }: { id: string }) {
   const s = useGame()!;
   const nav = useNav();
+  useStepOnOpen('gear');
   const [slot, setSlot] = useState<Slot | null>(null);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const job = s.jobs.find((j) => j.id === id);
   if (!job) return <Screen title="Job" onBack={nav.back}><div className="empty">This job no longer exists.</div></Screen>;
   const lv = jobLevel(job.exp);
@@ -34,6 +42,7 @@ export function JobDetail({ id }: { id: string }) {
   return (
     <Screen onBack={nav.back} title={job.name} sub={`${g.name} · ${g.role} · ${theme.name} gear`}
       right={<button className="icon-btn" aria-label="Edit job" onClick={() => nav.push({ name: 'jobForm', id: job.id })}><Icon name="edit" /></button>}>
+      <Tip id="job" />
       <div className="row" style={{ gap: 14 }}>
         <JobBadge job={job} size={56} />
         <div className="grow col" style={{ gap: 5 }}>
@@ -61,10 +70,10 @@ export function JobDetail({ id }: { id: string }) {
           const hasUpgrade = !locked && s.items.some((x) => x.jobId === job.id && slotMatches(x.slot, sd.slot) && !isEquipped(s, x.id) && TIER_LEVELS[x.tier - 1] <= lv.level && (!it || itemScore(x) > itemScore(it)));
           return (
             <button key={sd.slot} disabled={locked} onClick={() => { fx.tap(); setSlot(sd.slot); }} aria-label={`${sd.label}${it ? `: ${it.name}` : locked ? `, unlocks at level ${sd.unlock}` : ', empty'}`}
-              style={{ position: 'relative', height: 66, borderRadius: 9, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 11, fontWeight: 600,
+              style={{ position: 'relative', height: 82, borderRadius: 9, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, fontSize: 11, fontWeight: 600,
                 border: locked ? '1.5px dashed rgba(170,210,255,.3)' : `1.5px solid ${it ? RARITY_COLORS[it.rarity] : 'rgba(170,210,255,.45)'}`,
                 background: locked ? 'rgba(10,24,60,.5)' : 'linear-gradient(180deg,rgba(80,120,200,.5),rgba(20,40,96,.85))', color: locked ? '#9fb8e0' : '#e6efff' }}>
-              {locked ? <Icon name="lock" size={16} /> : null}
+              {locked ? <Icon name="lock" size={16} /> : <GearIcon slot={sd.slot} theme={job.theme} size={34} dim={!it} />}
               {sd.label}
               <span style={{ fontSize: 9, fontWeight: 500, color: it && isBroken(it) ? '#f26b6b' : it && isWorn(it) ? '#f2a36b' : '#b9cdf0' }}>{locked ? `Lv ${sd.unlock}` : it ? (isBroken(it) ? 'BROKEN' : isWorn(it) ? 'worn' : `iLv ${it.ilvl}`) : 'empty'}</span>
               {hasUpgrade && <span className="badge" style={{ minWidth: 14, height: 14, padding: 0, top: -4, right: -4, background: '#ffe27a', borderColor: '#fff' }} />}
@@ -72,6 +81,8 @@ export function JobDetail({ id }: { id: string }) {
           );
         })}
       </div>
+
+      <SkillsRow job={job} onOpen={() => setSkillsOpen(true)} />
 
       <div className="panel row" style={{ borderStyle: 'dashed', background: 'var(--panel-2)' }}>
         <Icon name={nextTier ? 'lock' : 'star'} color="#9fb8e0" />
@@ -98,41 +109,9 @@ export function JobDetail({ id }: { id: string }) {
 
       <AnimatePresence>
         {slot && <SlotSheet job={job} slot={slot} onClose={() => setSlot(null)} />}
+        {skillsOpen && <SkillsSheet job={job} onClose={() => setSkillsOpen(false)} />}
       </AnimatePresence>
     </Screen>
-  );
-}
-
-const slotMatches = (a: Slot, b: Slot) => a === b || (a.startsWith('ring') && b.startsWith('ring'));
-
-function SlotSheet({ job, slot, onClose }: { job: Job; slot: Slot; onClose: () => void }) {
-  const s = useGame()!;
-  const lv = jobLevel(job.exp).level;
-  const eqId = s.equipped[job.id]?.[slot];
-  const current = s.items.find((x) => x.id === eqId);
-  const others = s.items.filter((x) => x.jobId === job.id && slotMatches(x.slot, slot) && x.id !== eqId).sort((a, b) => itemScore(b) - itemScore(a));
-  const label = SLOTS.find((x) => x.slot === slot)!.label;
-
-  return (
-    <Sheet title={`${job.name} · ${label}`} onClose={onClose}>
-      {current ? <ItemCard item={current} job={job} equipped /> : <div className="empty" style={{ padding: 10 }}>Nothing equipped.</div>}
-      {others.length > 0 && <span className="label">In your bags</span>}
-      {others.map((it) => {
-        const tooHigh = TIER_LEVELS[it.tier - 1] > lv;
-        return (
-          <div key={it.id} className="col" style={{ gap: 8 }}>
-            <ItemCard item={it} job={job} compare={current} />
-            <div className="row">
-              <GhostButton style={{ flex: 1 }} onClick={() => { act((g) => salvage(g, it.id)); fx.reveal(0); }}>Salvage +{salvageValue(it)}</GhostButton>
-              <GoldButton style={{ flex: 2 }} disabled={tooHigh} onClick={() => { act((g) => { equip(g, it.id); if (slot.startsWith('ring') && g.equipped[job.id]) { /* ring placement handled in equip */ } }); fx.reveal(it.rarity); onClose(); }}>
-                {tooHigh ? `Requires Lv ${TIER_LEVELS[it.tier - 1]}` : 'Equip'}
-              </GoldButton>
-            </div>
-          </div>
-        );
-      })}
-      {others.length === 0 && <span className="small muted">More {label.toLowerCase()} gear drops from {job.name} crates.</span>}
-    </Sheet>
   );
 }
 
@@ -157,13 +136,15 @@ export function Durability({ item }: { item: Item }) {
 }
 
 export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: Job; compare?: Item; equipped?: boolean }) {
+  const s = useGame();
+  const themeKey = (job ?? s?.jobs.find((j) => j.id === item.jobId))?.theme;
   const c = RARITY_COLORS[item.rarity];
   const label = SLOTS.find((x) => x.slot === item.slot)!.label;
   return (
     <div className="panel col" style={{ gap: 8, borderColor: c, borderWidth: 1.5, background: 'linear-gradient(170deg, rgba(28,62,130,.9), rgba(6,16,46,.95))', boxShadow: item.rarity >= 2 ? `0 0 18px ${c}33` : undefined }}>
       <div className="row" style={{ gap: 12 }}>
-        <span style={{ width: 46, height: 46, flex: 'none', borderRadius: 8, border: `1.5px solid ${c}`, background: '#0f2140', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={item.slot === 'main' ? 'sword' : item.slot === 'off' ? 'shield' : ['ears', 'neck', 'wrist', 'ring1', 'ring2'].includes(item.slot) ? 'gem' : 'shieldStar'} color={c} size={24} />
+        <span style={{ width: 52, height: 52, flex: 'none', borderRadius: 8, border: `1.5px solid ${c}`, background: `radial-gradient(circle, ${c}33, #0f2140 70%)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <GearIcon item={item} theme={themeKey} size={42} />
         </span>
         <div className="grow col" style={{ gap: 2 }}>
           <span className="serif" style={{ fontWeight: 600, fontSize: 16, color: c }}>{item.name}</span>
@@ -172,7 +153,8 @@ export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: J
       </div>
       <span className="small" style={{ color: '#9be3a8' }}>{job?.name ?? ''} Lv {TIER_LEVELS[item.tier - 1]}+</span>
       <Durability item={item} />
-      {Object.entries(item.stats).map(([k, v]) => {
+      {[...new Set([...Object.keys(item.stats), ...Object.keys(compare?.stats ?? {})])].map((k) => {
+        const v = item.stats[k] ?? 0;
         const d = compare ? v - (compare.stats[k] ?? 0) : 0;
         return (
           <div key={k} className="spread" style={{ fontSize: 13 }}>
@@ -181,6 +163,12 @@ export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: J
           </div>
         );
       })}
+      {kindById(item.kind) && <div className="small muted">{kindById(item.kind)!.name} · {LEAN_TEXT[kindById(item.kind)!.lean]}</div>}
+      {item.el && (
+        <div className="small" style={{ color: ELEMENT_INFO[item.el].color, fontWeight: 600 }}>
+          {item.slot === 'main' ? `${ELEMENT_INFO[item.el].name} weapon: attacks deal ${ELEMENT_INFO[item.el].name} damage` : `Resists ${ELEMENT_INFO[item.el].name} ${Math.round(PIECE_RESIST[item.rarity] * 100)}%`}
+        </div>
+      )}
       {item.traits.length > 0 && (
         <div className="col" style={{ gap: 4, borderTop: '1px solid rgba(170,210,255,.25)', paddingTop: 8 }}>
           {item.traits.map((t, i) => {

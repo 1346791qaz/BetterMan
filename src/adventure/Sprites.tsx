@@ -3,7 +3,7 @@ import meta from '../art/meta.json';
 import art from '../art/v2.json';
 import { CREATURES } from './data';
 
-export type Pose = 'idle' | 'attack' | 'down';
+export type Pose = 'idle' | 'attack' | 'down' | 'victory';
 const SCALE = 2; // whole-number scale keeps pixels crisp
 
 /** A hero sprite (generated art set). Anchor: bottom center. */
@@ -24,17 +24,21 @@ export const heroSize = (hero: string, pose: Pose = 'idle') => {
 };
 
 /** A monster sprite (generated art set). Anchor: bottom center. */
-export function MonsterSprite({ id, scale = SCALE, style, breathe }: { id: string; scale?: number; style?: CSSProperties; breathe?: boolean }) {
+export function MonsterSprite({ id, scale = SCALE, style, breathe, glow }: { id: string; scale?: number; style?: CSSProperties; breathe?: boolean; glow?: boolean }) {
   // New creatures may borrow another sprite with a color tint until their own art exists.
   const c = CREATURES[id];
   const own = (art.monsters as Record<string, { w: number; h: number }>)[id];
   const file = own ? id : c?.art ?? id;
   const m = (art.monsters as Record<string, { w: number; h: number }>)[file];
   if (!m) return null;
-  const tint = !own && c?.tint ? { filter: c.tint } : undefined;
+  // A borrowed sprite is resized to suit the creature: bosses tower, swarms are small.
+  const want = !own && c ? (c.rank === 'boss' ? 96 : c.rank === 'sub' ? 70 : c.role === 'swarm' ? 38 : c.role === 'brute' || c.role === 'tank' ? 54 : 0) : 0;
+  const k = want ? Math.max(0.6, Math.min(2, want / m.h)) : 1;
+  const filters = [!own && c?.tint, glow && 'drop-shadow(0 0 3px #ffd24a) drop-shadow(0 0 6px #ffb020)'].filter(Boolean).join(' ');
+  const tint = filters ? { filter: filters } : undefined;
   return (
     <img src={`./art/v2/monsters/${file}.png`} alt="" draggable={false} className={breathe ? 'breathe' : undefined}
-      style={{ width: m.w * scale, height: m.h * scale, imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...tint, ...style }} />
+      style={{ width: Math.round(m.w * scale * k), height: Math.round(m.h * scale * k), imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...tint, ...style }} />
   );
 }
 

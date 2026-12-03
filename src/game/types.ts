@@ -13,6 +13,7 @@ export interface Job {
   theme: string;
   exp: number;
   createdAt: number;
+  skills?: string[]; // chosen active skills for adventures (loadout)
 }
 
 export type Cadence =
@@ -54,6 +55,8 @@ export interface Item {
   name: string;
   stats: Record<string, number>;
   traits: TraitRoll[];
+  kind?: string; // catalog type id (see catalog.ts); missing = the theme's signature piece
+  el?: import('../adventure/elements').Element; // weapon: attacks take this element; other gear: resists it
   obtainedAt: number;
   dur?: number; // durability; missing = full
   maxDur?: number; // shrinks with each crack; missing = DUR_MAX
@@ -144,10 +147,17 @@ export interface GameState {
   pity: number;
   seq: number;
   awayReport?: AwayReport;
-  adventure?: { cleared: string[]; runs: number; wins: number; lastParty?: string[] };
-  gathering?: { zone: string; swings: number; found: Record<string, number> }; // a gather in progress
+  /** Yesterday's misses, held open until the review is finished so a forgotten check-in can be logged. */
+  pendingReview?: { day: string; dutyIds: string[] };
+  adventure?: { cleared: string[]; subCleared?: string[]; runs: number; wins: number; lastParty?: string[] };
+  gathering?: { // a gather in progress
+    zone: string; swings: number; found: Record<string, number>;
+    kind?: 'mine' | 'harvest'; charm?: 'prospectorCharm' | 'divinerCharm';
+    nodes?: (0 | 1 | 2 | 3)[]; looks?: number[]; picked?: number; // this round's nodes (hidden quality) and the pick
+  };
   bazaar?: { day: string; stall: StallItem[]; bought: string[] };
   travellers?: import('./travellers').TravellerState;
+  tutorial?: { steps: string[]; tips: string[]; finished?: boolean; finishSeen?: boolean };
 }
 
 export interface CompletionResult {

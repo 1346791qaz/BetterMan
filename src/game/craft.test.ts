@@ -8,7 +8,7 @@ const game = () => newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS
 const rich = () => {
   const s = game();
   s.hero.crowns = 99999;
-  for (const k of ['dewcap', 'briar', 'honeyamber', 'bristle', 'thornhide', 'heartseed']) s.materials[k] = 99;
+  for (const k of ['dewcap', 'briar', 'honeyamber', 'bristle', 'thornhide', 'heartseed', 'copperore', 'mossstone']) s.materials[k] = 99;
   return s;
 };
 

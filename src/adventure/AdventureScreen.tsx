@@ -10,10 +10,13 @@ import { Icon } from '../ui/Icon';
 import { GhostButton, GoldButton, Screen, Sheet } from '../ui/kit';
 import { BattleScreen } from './BattleScreen';
 import { GatherScreen } from './GatherScreen';
-import { gatherTable, startGather, topLevel, zoneOpenForGathering } from './gather';
-import { ZONES, outfitFor } from './data';
-import { defaultParty, finishRun, rebind, startRun, tokensLeft, type Run } from './run';
-import { bgUrl, heroSize, HeroSprite } from './Sprites';
+import { gatherTable, startGather, topLevel, zoneOpenForGathering, type Charm, type Discipline } from './gather';
+import { CREATURES, ZONES, outfitFor } from './data';
+import { CONSUMABLES } from '../game/data';
+import { creatureElement, ELEMENT_INFO, type Element } from './elements';
+import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, canJoin, minLevel, type Run } from './run';
+import { bgUrl, heroSize, HeroSprite, MonsterSprite } from './Sprites';
+import { Tip } from '../ui/Tutorial';
 
 export function AdventureScreen() {
   const s = useGame()!;
@@ -23,6 +26,7 @@ export function AdventureScreen() {
   const [run, setRun] = useState<Run | null>(null);
   const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean; broke?: string[] }>(null);
   const [mode, setMode] = useState<'battle' | 'gather'>('battle');
+  const [gCharm, setGCharm] = useState<Charm | undefined>(undefined);
   const runRef = useRef<Run | null>(null);
   runRef.current = run;
   const [backSignal, setBackSignal] = useState(0);
@@ -35,12 +39,17 @@ export function AdventureScreen() {
 
   // A run in progress (app closed, locked, or switched away) picks up where it left off.
   useEffect(() => {
-    loadRun<Run>().then((saved) => { if (saved && !runRef.current) setRun(rebind(saved)); });
+    loadRun<Run>().then((saved) => {
+      if (saved && !saved.fights) { saveRun(null); return; } // a run from before sub-areas: drop it
+      if (saved && !runRef.current) setRun(rebind(saved));
+    });
   }, []);
 
-  const begin = (zoneKey: string) => {
+  const [zonePick, setZonePick] = useState<string | null>(null);
+  const begin = (zoneKey: string, sub = 0) => {
     if (!party.length) return;
-    const r = act((g) => startRun(g, zoneKey, party));
+    setZonePick(null);
+    const r = act((g) => startRun(g, zoneKey, party, sub));
     if (!r) { fx.error(); return; }
     fx.milestone();
     saveNow();
@@ -66,28 +75,50 @@ export function AdventureScreen() {
 
   return (
     <Screen title="Adventure" sub={`${tokens} token${tokens === 1 ? '' : 's'} · ${free} free today`} onBack={nav.back}>
+      <Tip id={mode === 'gather' ? 'gather' : 'adventure'} />
       <div className="seg">
         <button className={mode === 'battle' ? 'on' : ''} onClick={() => { fx.tap(); setMode('battle'); }}>Battle · {tokens}</button>
         <button className={mode === 'gather' ? 'on' : ''} onClick={() => { fx.tap(); setMode('gather'); }}>Gather · {s.hero.tokens.gather}</button>
       </div>
       {mode === 'gather' && (
         <>
-          <span className="small" style={{ color: '#cfe3ff' }}>Spend a Gathering Token for three timed swings at a resource node. Duties earn Gathering Tokens. Higher zones open as your best job levels up.</span>
+          <span className="small" style={{ color: '#cfe3ff' }}>Spend a Gathering Token to mine or harvest. Each of three rounds, pick one of three nodes (they all look different, but what's inside is luck), then time your swing. Duties earn Gathering Tokens.</span>
+          {(s.consumables.prospectorCharm || s.consumables.divinerCharm) ? (
+            <div className="field">
+              <span className="label">Bring a charm</span>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <button className={`chip${!gCharm ? ' on' : ''}`} onClick={() => { fx.tap(); setGCharm(undefined); }}>None</button>
+                {(['prospectorCharm', 'divinerCharm'] as const).filter((k) => s.consumables[k]).map((k) => (
+                  <button key={k} className={`chip${gCharm === k ? ' on' : ''}`} onClick={() => { fx.tap(); setGCharm(k); }}>{CONSUMABLES[k].name} ×{s.consumables[k]}</button>
+                ))}
+              </div>
+              {gCharm && <span className="small muted">{CONSUMABLES[gCharm].text}</span>}
+            </div>
+          ) : null}
           {ZONES.map((z) => {
             const open = zoneOpenForGathering(s, z.key);
-            const t = gatherTable(z.key);
+            const go = (kind: Discipline) => {
+              const charm = gCharm && s.consumables[gCharm] ? gCharm : undefined;
+              if (act((g) => startGather(g, z.key, kind, charm))) { saveNow(); fx.milestone(); setGCharm(undefined); } else fx.error();
+            };
+            const line = (kind: Discipline) => {
+              const t = gatherTable(z.key, kind);
+              return <>{[...t.common, t.uncommon].map((k) => materialOf(k)?.name).join(', ')} · rare: {materialOf(t.rare)?.name}</>;
+            };
             return (
               <div key={z.key} className="panel col" style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: open ? 1 : 0.55 }}>
                 <div style={{ height: 80, backgroundImage: `url(${bgUrl(z.bg)})`, backgroundSize: 'cover', backgroundPosition: 'center 65%', imageRendering: 'pixelated' }} />
                 <div className="col" style={{ padding: '0 14px 14px', gap: 6 }}>
                   <div className="spread"><b className="serif" style={{ fontSize: 17 }}>{z.name}</b><span className="small muted">Lv {z.band[0]}+</span></div>
-                  <span className="small" style={{ color: '#c3cadb' }}>
-                    {[...t.common, t.uncommon].map((k) => materialOf(k)?.name).join(', ')} · rare: {materialOf(t.rare)?.name}
-                  </span>
+                  <span className="small" style={{ color: '#c3cadb' }}><b>Mining:</b> {line('mine')}</span>
+                  <span className="small" style={{ color: '#c3cadb' }}><b>Harvesting:</b> {line('harvest')}</span>
                   {open ? (
-                    <GoldButton disabled={s.hero.tokens.gather < 1} onClick={() => { if (act((g) => startGather(g, z.key))) { saveNow(); fx.milestone(); } else fx.error(); }}>
-                      {s.hero.tokens.gather < 1 ? 'No Gathering Tokens' : 'Gather · 1 token'}
-                    </GoldButton>
+                    s.hero.tokens.gather < 1 ? <GoldButton disabled>No Gathering Tokens</GoldButton> : (
+                      <div className="row" style={{ gap: 8 }}>
+                        <GoldButton style={{ flex: 1 }} onClick={() => go('mine')}>Mine · 1 token</GoldButton>
+                        <GoldButton style={{ flex: 1 }} onClick={() => go('harvest')}>Harvest · 1 token</GoldButton>
+                      </div>
+                    )
                   ) : (
                     <span className="small muted"><Icon name="lock" size={14} /> Opens when a job reaches Lv {z.band[0]} (best now: {topLevel(s)})</span>
                   )}
@@ -120,8 +151,9 @@ export function AdventureScreen() {
       </div>
 
       {ZONES.map((z) => {
-        const cleared = s.adventure?.cleared.includes(z.key);
-        const zOpen = zoneOpenForGathering(s, z.key);
+        const cleared = s.adventure?.cleared.includes(z.key) || subCleared(s, z.subs[4].key);
+        const zi = ZONES.indexOf(z);
+        const zOpen = subOpen(s, z.key, 0, topLevel(s));
         return (
           <motion.div key={z.key} whileTap={zOpen ? { scale: 0.98 } : undefined} className="panel col"
             style={{ gap: 8, padding: 0, overflow: 'hidden', opacity: zOpen ? 1 : 0.55 }}>
@@ -132,9 +164,9 @@ export function AdventureScreen() {
               <div className="spread"><b className="serif" style={{ fontSize: 17 }}>{z.name}</b><span className="small muted">Lv {z.band[0]}-{z.band[1]}</span></div>
               <span className="small" style={{ color: '#c3cadb' }}>{z.blurb}</span>
               {zOpen ? (
-                <GoldButton disabled={!tokens || !party.length} onClick={() => begin(z.key)}>{tokens ? `Enter · 1 token` : 'No tokens left'}</GoldButton>
+                <GoldButton disabled={!party.length} onClick={() => { fx.tap(); setZonePick(z.key); }}>Explore · {z.subs.filter((x) => subCleared(s, x.key)).length}/5 cleared</GoldButton>
               ) : (
-                <span className="small muted"><Icon name="lock" size={14} /> Opens when a job reaches Lv {z.band[0]}</span>
+                <span className="small muted"><Icon name="lock" size={14} /> Clear {ZONES[zi - 1]?.subs[4].name} to open, or reach Lv {z.subs[0].hi + 1}</span>
               )}
             </div>
           </motion.div>
@@ -144,6 +176,52 @@ export function AdventureScreen() {
       </>}
 
       <AnimatePresence>
+        {zonePick && (() => {
+          const z = ZONES.find((x) => x.key === zonePick)!;
+          const best = topLevel(s);
+          const pl = party.map((id) => s.jobs.find((j) => j.id === id)).filter(Boolean).map((j) => jobLevel(j!.exp).level);
+          const avg = pl.length ? Math.round(pl.reduce((a, b) => a + b, 0) / pl.length) : 1;
+          return (
+            <Sheet title={z.name} onClose={() => setZonePick(null)}>
+              <span className="small muted">Your party averages Lv {avg}. Jobs must be within 2 levels of an area's top level to enter; stronger jobs are synced down. Each area is 5 random fights and a boss. Clear an area to open the next.</span>
+              {z.subs.map((sub) => {
+                const open = subOpen(s, z.key, sub.index, best);
+                const done = subCleared(s, sub.key);
+                const cap = sub.hi + SYNC_OVER;
+                const low = party.map((id) => s.jobs.find((j) => j.id === id)).filter((j) => j && !canJoin(j, z.key, sub.index)).map((j) => j!.name);
+                const synced = pl.some((l) => l > cap);
+                const savg = pl.length ? Math.round(pl.reduce((a, b) => a + Math.min(b, cap), 0) / pl.length) : 1;
+                const gap = savg - sub.hi;
+                const hint = gap <= -3 ? ['Deadly', '#f26b6b'] : gap <= -1 ? ['Tough', '#f2a36b'] : gap >= 3 ? ['Easy', '#86d69c'] : ['Fair fight', '#cfe3ff'];
+                return (
+                  <div key={sub.key} className="panel col" style={{ gap: 8, opacity: open ? 1 : 0.55, borderColor: done ? '#ffe27a' : undefined }}>
+                    <div className="spread">
+                      <b className="serif" style={{ fontSize: 16 }}>{sub.name}</b>
+                      <span className="small" style={{ color: '#cfe3ff' }}>Lv {sub.lo}-{sub.hi}</span>
+                    </div>
+                    {open && low.length > 0 && <span className="small" style={{ color: '#f2a36b' }}>Too low for this area: {low.join(', ')}. Every job must be Lv {minLevel(z.key, sub.index)} or higher. Swap them out on the party list.</span>}
+                    {synced && open && <span className="small" style={{ color: '#9fd0ff' }}>Level sync: jobs above Lv {cap} fight at Lv {cap}, with gear and skills to match.</span>}
+                    <div className="row" style={{ gap: 4, alignItems: 'flex-end', minHeight: 44, overflow: 'hidden' }}>
+                      {sub.pool.map((k) => <MonsterSprite key={k} id={k} scale={0.75} style={{ maxHeight: 44, width: 'auto' }} />)}
+                      <span className="grow" />
+                      <span className="col" style={{ alignItems: 'center', gap: 2 }}>
+                        <MonsterSprite id={sub.boss} scale={0.75} style={{ maxHeight: 52, width: 'auto' }} />
+                      </span>
+                    </div>
+                    <span className="small muted">Boss: {CREATURES[sub.boss].name}{done ? ' · Cleared' : ''}</span>
+                    <ElementLine keys={[...sub.pool, sub.boss]} />
+                    {open ? (
+                      <div className="row" style={{ gap: 10 }}>
+                        <span className="small" style={{ color: hint[1], flex: 'none' }}>{hint[0]}</span>
+                        <GoldButton style={{ flex: 1 }} disabled={!tokens || !party.length || low.length > 0} onClick={() => begin(z.key, sub.index)}>{low.length ? `Needs Lv ${minLevel(z.key, sub.index)}+` : tokens ? 'Enter · 1 token' : 'No tokens left'}</GoldButton>
+                      </div>
+                    ) : <span className="small muted"><Icon name="lock" size={14} /> Clear {z.subs[sub.index - 1]?.name ?? 'the previous world'} first</span>}
+                  </div>
+                );
+              })}
+            </Sheet>
+          );
+        })()}
         {picking && (
           <Sheet title="Choose up to 3 jobs" onClose={() => setPicking(false)}>
             {s.jobs.map((j) => {
@@ -164,7 +242,7 @@ export function AdventureScreen() {
           </Sheet>
         )}
         {summary && (
-          <Sheet title={summary.outcome === 'gather' ? 'Gathering done' : summary.outcome === 'win' ? 'Zone cleared!' : summary.outcome === 'lose' ? 'Defeated' : 'Retreated'} onClose={() => setSummary(null)}>
+          <Sheet title={summary.outcome === 'gather' ? 'Gathering done' : summary.outcome === 'win' ? 'Area cleared!' : summary.outcome === 'lose' ? 'Defeated' : 'Retreated'} onClose={() => setSummary(null)}>
             <div className="col" style={{ gap: 6 }}>
               {summary.outcome !== 'gather' && <span>+{fmt(summary.crowns)} Crowns</span>}
               {summary.outcome === 'gather' && !Object.keys(summary.materials).length && <span>Nothing this time. Aim for the gold ring.</span>}
@@ -181,5 +259,22 @@ export function AdventureScreen() {
         )}
       </AnimatePresence>
     </Screen>
+  );
+}
+
+/** "Weak to Fire, Light · Resists Water" for a set of creatures, most common first. */
+function ElementLine({ keys }: { keys: string[] }) {
+  const count = (pick: (k: string) => Element | undefined) => {
+    const n: Partial<Record<Element, number>> = {};
+    for (const k of keys) { const e = pick(k); if (e) n[e] = (n[e] ?? 0) + 1; }
+    return (Object.entries(n) as [Element, number][]).sort((a, b) => b[1] - a[1]).map(([e]) => e);
+  };
+  const weak = count((k) => creatureElement(k).weak).slice(0, 2);
+  const res = count((k) => creatureElement(k).resist).slice(0, 2);
+  const tag = (e: Element) => <b key={e} style={{ color: ELEMENT_INFO[e].color }}>{ELEMENT_INFO[e].name}</b>;
+  return (
+    <span className="small" style={{ color: '#c3cadb' }}>
+      Weak to {weak.map((e, i) => [i ? ', ' : '', tag(e)])}{res.length ? <> · Resists {res.map((e, i) => [i ? ', ' : '', tag(e)])}</> : null}
+    </span>
   );
 }

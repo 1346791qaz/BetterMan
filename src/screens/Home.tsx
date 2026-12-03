@@ -1,8 +1,9 @@
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { fx } from '../fx/fx';
 import { CONSUMABLES } from '../game/data';
 import { heroLevel } from '../game/core';
-import { canComplete, dutyStatus, jobById, today, todayProgress, totalExp, wardCap } from '../game/engine';
+import { autoWardPick, canComplete, completeDuty, dutyStatus, finalizeReview, jobById, reviewDuties, today, todayProgress, totalExp, wardCap } from '../game/engine';
+import type { GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, loadRun, signOut, useGame, useProfiles } from '../store';
 import { useEffect, useState } from 'react';
@@ -11,7 +12,9 @@ import { tokensLeft } from '../adventure/run';
 import { travellerDef } from '../game/travellers';
 import { applyUpdate, useUpdate } from '../updater';
 import { Icon } from '../ui/Icon';
-import { Crystal, WardPips } from '../ui/kit';
+import { Crystal, GhostButton, GoldButton, JobBadge, Sheet, WardPips } from '../ui/kit';
+import { FirstStepsCard } from '../ui/Tutorial';
+import { currentStep } from '../game/tutorial';
 
 export function Home() {
   const s = useGame()!;
@@ -31,7 +34,10 @@ export function Home() {
   const visitors = s.travellers?.present.filter((v) => !v.done) ?? [];
   const newcomer = visitors.find((v) => v.arrived === today(s));
   const [runWaiting, setRunWaiting] = useState(false);
+  const showSteps = !!currentStep(s) || (!!s.tutorial?.finished && !s.tutorial.finishSeen);
   useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
+  const review = reviewDuties(s);
+  const [reviewHidden, setReviewHidden] = useState(false);
 
   const tiles = [
     { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
@@ -105,6 +111,12 @@ export function Home() {
             <span className="grow" style={{ fontSize: 14 }}>v{update.version} needs a new app install. Tap to download.</span>
           </a>
         )}
+        {review.length > 0 && reviewHidden && (
+          <button className="glass row" onClick={() => { fx.tap(); setReviewHidden(false); }} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
+            <Icon name="scroll" color="#f0d48e" />
+            <span className="grow" style={{ fontSize: 14 }}>Yesterday's review: {review.length} unchecked. Tap to finish it.</span>
+          </button>
+        )}
         {report ? (
           <div className="glass row" style={{ padding: '12px 14px', borderRadius: 16, marginBottom: 14 }}>
             <Icon name="crystal" color="#9fe0ff" />
@@ -115,6 +127,8 @@ export function Home() {
             </div>
             <button className="icon-btn" aria-label="Dismiss" onClick={() => { fx.tap(); act((g) => { g.awayReport = undefined; }); }}><Icon name="close" /></button>
           </div>
+        ) : showSteps ? (
+          <FirstStepsCard />
         ) : (
           <button className="glass row" style={{ padding: '12px 16px', borderRadius: 16, marginBottom: 14, textAlign: 'left', minHeight: 68 }}
             onClick={() => (next ? nav.push({ name: 'duties', honey: next.cadence.type === 'honeydo' }) : nav.push({ name: 'dutyForm' }))}>
@@ -175,6 +189,87 @@ export function Home() {
           </motion.button>
         </div>
       </div>
+      <AnimatePresence>
+        {review.length > 0 && !reviewHidden && <ReviewSheet s={s} onLater={() => setReviewHidden(true)} />}
+      </AnimatePresence>
     </div>
+  );
+}
+
+/** A Ward slot: hollow outline when empty, filled crystal when a Ward is placed. */
+function WardSlot({ on, disabled, onClick, label }: { on: boolean; disabled: boolean; onClick: () => void; label: string }) {
+  return (
+    <button onClick={onClick} disabled={disabled} aria-pressed={on} aria-label={label}
+      style={{ width: 44, height: 44, flex: 'none', display: 'grid', placeItems: 'center', borderRadius: 12, border: 0,
+        background: on ? 'rgba(120,200,255,.18)' : 'transparent', opacity: disabled ? 0.35 : 1 }}>
+      <svg width="22" height="28" viewBox="0 0 14 18" aria-hidden="true" style={{ filter: on ? 'drop-shadow(0 0 6px rgba(150,220,255,.9))' : undefined }}>
+        <path d="M7 0.8l5.4 5.4L7 17 1.6 6.2z" fill={on ? '#9fe0ff' : 'none'} stroke={on ? '#e8f8ff' : '#8fb0e0'} strokeWidth="1.1" strokeDasharray={on ? undefined : '2 1.4'} />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * Yesterday's review: check off anything you did, place Wards on Chains you want to keep, then Finish.
+ * The longest Chains start with Wards on them (Auto-Ward); tap a slot to move them.
+ */
+function ReviewSheet({ s, onLater }: { s: GameState; onLater: () => void }) {
+  const nav = useNav();
+  const list = reviewDuties(s);
+  const [warded, setWarded] = useState<string[]>(() => autoWardPick(s, list));
+  const ward = warded.filter((id) => list.some((d) => d.id === id && d.chain > 0));
+  const left = s.hero.wards - ward.length;
+  const breaking = list.filter((d) => d.chain > 0 && !ward.includes(d.id));
+  const toggle = (id: string) => {
+    fx.tap();
+    setWarded((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
+  };
+  const did = (id: string) => {
+    fx.tap();
+    setWarded((w) => w.filter((x) => x !== id));
+    const res = act((g) => completeDuty(g, id, new Date(), true));
+    if (res) setTimeout(() => nav.showReward(res), 300);
+  };
+  const finish = () => {
+    fx.ward();
+    act((g) => { finalizeReview(g, new Date(), ward); });
+  };
+  return (
+    <Sheet title="Yesterday's review" onClose={onLater}>
+      <p className="small muted" style={{ margin: '0 0 10px' }}>
+        Missed yesterday. Tap I did it for anything you actually did. Tap a Ward slot to protect a Chain. Anything left breaks when you finish.
+      </p>
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+        <span className="small" style={{ letterSpacing: '.12em', color: '#cfe3ff' }}>WARDS LEFT</span>
+        <WardPips wards={Math.max(0, left)} cap={wardCap(s)} />
+      </div>
+      <div className="col" style={{ gap: 8, marginBottom: 14 }}>
+        {list.map((d) => {
+          const job = jobById(s, d.jobId);
+          const on = ward.includes(d.id);
+          const status = d.chain === 0 ? 'No Chain yet' : on ? `Chain ×${d.chain} protected` : `Chain ×${d.chain} breaks`;
+          return (
+            <div key={d.id} className="panel row" style={{ padding: '8px 10px', gap: 8, borderColor: on ? 'rgba(150,220,255,.6)' : undefined }}>
+              {d.chain > 0
+                ? <WardSlot on={on} disabled={!on && left <= 0} onClick={() => toggle(d.id)} label={on ? `Remove Ward from ${d.name}` : `Use a Ward on ${d.name}`} />
+                : <span style={{ width: 44, flex: 'none' }} />}
+              <div className="grow col" style={{ gap: 2, minWidth: 0 }}>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>{d.name}</span>
+                <span className="small" style={{ color: d.chain === 0 ? '#cfe3ff' : on ? '#9fe0ff' : '#ffd2c8' }}>{job?.name} · {status}</span>
+              </div>
+              <GoldButton onClick={() => did(d.id)} style={{ padding: '8px 12px', fontSize: 13 }}>I did it</GoldButton>
+            </div>
+          );
+        })}
+      </div>
+      <div className="col" style={{ gap: 8 }}>
+        <GhostButton onClick={finish} danger={breaking.length > 0}>
+          {ward.length ? `Use ${ward.length} Ward${ward.length > 1 ? 's' : ''} and finish` : 'Finish review'}
+          {breaking.length ? ` (${breaking.length} Chain${breaking.length > 1 ? 's' : ''} break${breaking.length > 1 ? '' : 's'})` : ''}
+        </GhostButton>
+        <GhostButton onClick={onLater}>Decide later</GhostButton>
+      </div>
+      <p className="small muted" style={{ margin: '10px 0 0' }}>Checking off a duty for today also closes this review, using Auto-Ward.</p>
+    </Sheet>
   );
 }

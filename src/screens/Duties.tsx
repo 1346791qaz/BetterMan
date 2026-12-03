@@ -9,6 +9,7 @@ import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
 import { Divider, JobBadge, Screen } from '../ui/kit';
+import { Tip } from '../ui/Tutorial';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -81,6 +82,7 @@ export function Duties({ honey }: { honey?: boolean }) {
   return (
     <Screen title={mode === 'honey' ? 'Honey-Do Quests' : 'Duty Board'} sub={WEEKDAYS[weekday(day)]} onBack={nav.back}
       right={<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button>}>
+      <Tip id={mode === 'honey' ? 'honey' : 'duties'} />
       <div className="seg">
         <button className={mode === 'duties' ? 'on' : ''} onClick={() => { fx.tap(); setMode('duties'); }}>Duties</button>
         <button className={mode === 'honey' ? 'on' : ''} onClick={() => { fx.tap(); setMode('honey'); }}>Honey-Do</button>

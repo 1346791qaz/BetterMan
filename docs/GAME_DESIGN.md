@@ -150,12 +150,14 @@ They always award a crate (rarity by effort: Quick = Uncommon, Standard = Rare, 
 - Done early: it rests until the window closes, then the next N-day window opens. Early completion never allows extra completions.
 - Window missed: counts as one missed day for its Chain (Ward rules apply), then a new N-day window starts.
 
+**Yesterday's review.** Misses from the day just ended don't break Chains at the reset. They wait in a review that opens on Home the first time the app is opened after the reset. Each missed duty has "I did it", which logs it for yesterday: the Chain grows as if it was on time, rewards count toward today's caps, and the daily-clear crate is not awarded retroactively. "Finish review" spends a Ward on each warded duty and breaks the rest. The review also closes on its own if a duty is checked off for today, or at the next reset. Only yesterday is reviewable; older missed days settle at once.
+
 ### 6.3 Wards (streak savers)
 
 - Hold maximum **3**. Start with **1**.
 - **Recharge:** +1 Ward per **7 completed duties** (any job). Also a rare crate drop and a craftable item.
-- At reset, if a Chain of 3+ would break and a Ward is held, the app asks (or auto-applies, per setting). One Ward protects every duty missed that day.
-- A Ward can't be used two days in a row on the same duty. Saving a streak still costs effort.
+- One Ward protects one missed duty's Chain, of any length (starting a Chain is the hard part, so ×1 is worth saving).
+- In yesterday's review each missed duty with a Chain has a Ward slot. Auto-Ward pre-fills the longest Chains up to the Wards held; the player can move them before finishing. Days settled without a review (away more than a day, or the review never finished) use Auto-Ward the same way.
 
 ### 6.3a Skipping
 
@@ -638,6 +640,48 @@ Bonus completions (Upkeep jobs only):
 - Full rewards: base EXP plus the current Chain bonus, crates, favors, tokens, ward progress.
 - It never extends the Chain, never moves due dates or weekly counts, and doesn't count in the Home "due today" total. Undo restores everything.
 
+## 17c3. Onboarding templates and tutorial (built)
+
+Positioning: **BetterMan, the habit RPG for dads and dudes.**
+
+Onboarding: name and optional PIN, then "What's on your plate?" with six life templates (Family Man, New Dad, Homeowner, Iron Body, Own Place, Sharp Mind). Each brings jobs plus 2 to 5 ready-made duties; picking several merges them. A review screen lets you untick any job or duty and add the classic starter jobs. Then Boons. Skipping templates gives the classic six jobs with no duties.
+
+Tutorial:
+- **First Steps** card on Home, one step at a time: finish a real duty, open the welcome crate, check a job's gear, go on an adventure, visit the Workbench, meet a traveller. +50 Crowns per step; all six give a Rare crate and the title "Squire of the House".
+- **Screen tips:** a one-time explainer card the first time each major screen opens (Duty Board, Honey-Do, Crates, Hero, Job, Boons, Inventory, Adventure, Gathering, Workbench, Bazaar).
+- **Glossary** in Settings, plus "Show screen tips again".
+- Saves from before this existed skip it all (treated as finished).
+
+## 17c4. Areas, bestiary, skills and balance (built)
+
+**Areas.** Each world has 5 areas of 2 levels each (World 1: 1-2, 3-4, 5-6, 7-8, 9-10; World 2: 11-12 and so on). Explore opens a picker; a run costs 1 token and is 5 random fights plus the area boss (the last area holds the world boss). Areas open in order, or skip ahead when your best job is past the area's level. First clear gives an Uncommon crate (Rare for a world boss), repeats a Common.
+
+**Encounters.** Each area draws from a pool of 4 creatures, with a 20% chance per pick of a creature from the previous area. Fights are built on a budget (swarm 1, skirmisher 2, support 2, tank 3, brute 3; budget 4, +1 late in the run and in the harder areas), up to 4 enemies, at most 1 support, never the same line-up twice in a run. From fight 2 on, 15% of fights hold a glowing elite (1.7x stats, double Crowns, guaranteed material).
+
+**Bestiary.** 85 creatures: per world, 12 regulars, 4 area bosses and 1 world boss. Roles: swarm, skirmisher, support, tank, brute. Moves can stun, weaken, harden, rally or hit several times. New creatures borrow a recolored original sprite until their own art arrives (prompts in ART_PROMPTS.md, "Bestiary pack").
+
+**Skills.** Each job group has 19 skills: a basic attack, a limit break, about 10 actives and 7 passives, unlocking automatically at levels 1, 4, 7 and so on up to 48. The player picks 4 actives for the loadout on the job page; passives are always on. Battle kit: basic + 4 actives + limit.
+
+**Balance target.** About 75% clear rate at the area's top level with average gear, bosses doing most of the killing. Each area has a difficulty multiplier (src/adventure/difficulty.ts) calibrated by simulation over a mix of party shapes. Measured: Tank/Healer/DPS about 90%, Tank/DPS/DPS about 75%, DPS/DPS/Healer about 57%; two levels under is a real fight (35-60%), three over is easy. Rerun with `CAL=1 npx vitest run balance.calibrate` after changing numbers.
+
+## 17c5. Elements, level rules, gear catalog, crates and gathering (built)
+
+**Elements.** Fire, Water, Earth, Storm, Light, Arcane. Each job theme has one (Ember and Tinker fire; Tidewarden and Wellspring water; Guardian, Woodwright and Verdant earth; Pilgrim, Bard and Shepherd storm; Vowkeeper, Purifier and Sage light; Scholar and Steward arcane). Every creature attacks with an element, is weak to one and usually resists one; worlds lean one way (World 1 weak to fire and resists nothing, World 3 weak to water, World 4 mostly fire with ghosts weak to light, World 5 split between earth and light). Weak hits deal 1.75x, resisted 0.5x. Elemental skills carry a rider (fire burns, water weakens, earth may stun, storm exposes, light heals the user, arcane poisons).
+
+**Skills.** Each job learns 23: the role's 19 plus 4 from its theme (an elemental attack at Lv 1, a utility skill at Lv 3, an elemental passive at Lv 8, a signature move at Lv 20). Role skills unlock sooner (Lv 2, 5, 6, 9, 11, then every 3-5 levels to 45), so the loadout is a real choice from Lv 3. The default loadout brings the role's two starters plus the theme's elemental skills.
+
+**Level rules.** A job may enter an area only if it is at most 2 levels under the area's top level. Jobs more than 2 over are synced down: level, skills, passives, and gear above the synced item level all scale to match.
+
+**Elemental gear.** Weapons with an element turn plain attacks into it; other pieces resist their element (6-15% per piece by rarity, capped at 50%). Creatures drop shards of their element. Elements roll on loot (10-40% by rarity), can be chosen when forging (costs shards) or imbued later at the Workbench's Imbue bench.
+
+**Gear catalog.** 297 item types: for each of 11 slots, 9 per role (heavy for Tanks, cloth for Healers, leather and tools for DPS) plus each theme's signature piece, so about 30 per slot. Types open up by tier, lean their stats differently (balanced, main stat, second stat, extra Haste, extra Fortune) and late ones carry a signature bonus. Names read "<theme set> <type>".
+
+**Crates.** Opening takes 3 fast taps per crate level (Common 3, Legendary 15); the bar drains if you pause.
+
+**Gathering.** Pick Mining or Harvesting in a world; each world has two tables. Three rounds; each deals three nodes that look different but hide their quality (poor 35%, fair 40%, rich 20%, bountiful 5%). Pick one, then time the swing. Prospector's Charm marks the worst node each round, Diviner's Charm the best. Armor and weapon recipes use mined ore.
+
+**Hero looks (planned).** Layered sprites: a bare hero per pose plus weapon, headgear and shield layers placed at measured hand and head anchors, with body outfits by type. Pilot prompts in ART_PROMPTS.md round 5C.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).
@@ -660,3 +704,10 @@ Bonus completions (Upkeep jobs only):
 - The app always opens at the hero picker.
 - Android over-the-air updates: web code is published to GitHub Pages with bundle.json; the app downloads newer versions into private storage and switches its WebView to them. A version is made permanent only after it boots; a version that fails to boot is dropped and never retried. Before anyone signs in, the app checks for updates and installs them (offline: lets you in). Changes to the Android shell (android/ or capacitor.config.json) raise the minimum native build and require a new APK, which the app links to.
 - Reminders: player-editable list (default 7:00, 12:00, 17:00, 22:00), each with on/off; optional quiet mode when nothing is due. Body is a compact due list, soonest first. Delivered by the native Android app (Capacitor + local notifications): the next 7 days of reminders are re-planned after every change, each listing what will still be due at its moment.
+
+### 17c4. Polish pack art (round 3)
+- Heroes re-drawn at 336 px with a shared baseline; the Hygienist is now male. Each hero has a victory pose, shown on the battle screen after a win.
+- Painted icons in `public/art/v2/icons/` (crate, emblem, gear, weapon, mat), loaded through `src/ui/ArtIcon.tsx`. Missing files fall back to the old line icons or color swatches.
+- Job badges show the theme's emblem; the job form's icon picker is replaced by emblems on the theme list. Main-hand gear shows the theme's weapon; other slots show the slot's picture.
+- Brand: app icon (Android mipmaps, adaptive foreground on #00029A, PWA icons), splash from the title art, logo on the title, onboarding and profile screens.
+- Onboarding warns when the chosen jobs leave the party without a Tank, Healer or DPS, with a one-tap fix.

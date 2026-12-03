@@ -3,16 +3,23 @@ import { MATERIALS } from '../game/data';
 import { ADV_FREE, equippedItems, jobById } from '../game/engine';
 import type { Crate, GameState, Job, Rarity } from '../game/types';
 import { isBroken, runWear, wearJob } from '../game/wear';
+import { markStep } from '../game/tutorial';
 import { makeEnemy, makeHero, newBattle, recover, type Battle, type Unit } from './battle';
-import { ZONES, type Zone } from './data';
+import { CREATURES, ZONES, type Zone } from './data';
+import { ROLE_COST } from './bestiary';
+import { SUB_DIFF } from './difficulty';
+import { PIECE_RESIST, RESIST_CAP, shardOf, type Element } from './elements';
 
 export interface Loot { crowns: number; materials: Record<string, number> }
+export interface Fight { keys: string[]; level: number; elite?: number; boss?: boolean; diff?: number }
 export interface Run {
   zone: string;
+  sub: number; // sub-area index
+  fights: Fight[]; // planned when the run starts
   index: number; // current encounter
   party: Unit[];
   battle: Battle;
-  level: number; // enemy level
+  level: number; // enemy level of the current fight
   loot: Loot;
   seed: number;
   pendingActor?: string; // a hero whose turn is waiting for the player (kept across app restarts)
@@ -34,13 +41,37 @@ function spendToken(s: GameState) {
   return true;
 }
 
-export function heroFromJob(s: GameState, job: Job, idx: number) {
+/** Level sync (like FF14 dungeons): an area allows heroes up to its top level + SYNC_OVER. */
+export const SYNC_OVER = 2;
+export const syncCap = (zoneKey: string, subIdx: number) => zoneOf(zoneKey).subs[subIdx].hi + SYNC_OVER;
+/** Item level a synced hero's gear is capped at: about an Epic of the level's gear tier. */
+export const syncIlvl = (level: number) => level + 4;
+const ilvlBudget = (ilvl: number) => 4 + 1.2 * ilvl;
+
+/** Lowest job level allowed into an area: no more than SYNC_OVER below its top level. */
+export const minLevel = (zoneKey: string, subIdx: number) => Math.max(1, zoneOf(zoneKey).subs[subIdx].hi - SYNC_OVER);
+export const canJoin = (job: Job, zoneKey: string, subIdx: number) => jobLevel(job.exp).level >= minLevel(zoneKey, subIdx);
+
+/** The level a job fights at under a sync cap. */
+export const syncedLevel = (job: Job, cap?: number) => Math.min(jobLevel(job.exp).level, cap ?? Infinity);
+
+export function heroFromJob(s: GameState, job: Job, idx: number, cap?: number) {
+  const real = jobLevel(job.exp).level;
+  const level = syncedLevel(job, cap);
   const stats: Record<string, number> = {};
+  let wel: Element | undefined;
+  const res: Partial<Record<Element, number>> = {};
   for (const it of equippedItems(s, job.id)) {
     if (isBroken(it)) continue; // broken gear gives nothing
-    for (const [k, v] of Object.entries(it.stats)) stats[k] = (stats[k] ?? 0) + v;
+    if (it.el && it.slot === 'main') wel = it.el;
+    else if (it.el) res[it.el] = Math.min(RESIST_CAP, (res[it.el] ?? 0) + PIECE_RESIST[it.rarity]);
+    // Synced heroes keep their gear, but gear above the cap is scaled down to it.
+    const k = level < real && it.ilvl > syncIlvl(level) ? ilvlBudget(syncIlvl(level)) / ilvlBudget(it.ilvl) : 1;
+    for (const [key, v] of Object.entries(it.stats)) stats[key] = (stats[key] ?? 0) + Math.max(v > 0 ? 1 : 0, Math.round(v * k));
   }
-  return makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level: jobLevel(job.exp).level, stats }, idx);
+  const hero = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level, stats, skills: job.skills, wel, res }, idx);
+  if (level < real) hero.synced = real;
+  return hero;
 }
 
 /** Default party: the strongest job of each group, topped up by level. */
@@ -56,32 +87,76 @@ export function defaultParty(s: GameState): string[] {
   return last?.length ? last.slice(0, 3) : pick.slice(0, 3);
 }
 
-function enemyLevel(z: Zone, party: Unit[]) {
-  const avg = party.reduce((a, u) => a + u.level, 0) / party.length;
-  return Math.max(z.band[0], Math.min(z.band[1], Math.round(avg)));
+/** Plan a run: 5 random fights from the sub-area's pool (never the same line-up twice), then its boss. */
+export function planRun(z: Zone, subIdx: number, seed: number): Fight[] {
+  const r = rng(seed ^ 0x5bd1e995);
+  const sub = z.subs[subIdx];
+  const prev = subIdx > 0 ? z.subs[subIdx - 1].pool : [];
+  const fights: Fight[] = [];
+  const seen = new Set<string>();
+  const cost = (k: string) => ROLE_COST[CREATURES[k].role];
+  for (let i = 0; i < 5; i++) {
+    const budget = 4 + (i >= 3 ? 1 : 0) + (subIdx >= 3 ? 1 : 0);
+    let keys: string[] = [];
+    for (let attempt = 0; attempt < 8; attempt++) {
+      keys = [];
+      let left = budget;
+      while (keys.length < 4 && left >= 1) {
+        const from = prev.length && r.chance(0.2) ? prev : sub.pool;
+        const ok = from.filter((k) => cost(k) <= left && !(CREATURES[k].role === 'support' && keys.some((x) => CREATURES[x].role === 'support')));
+        if (!ok.length) break;
+        const k = r.pick(ok);
+        keys.push(k);
+        left -= cost(k);
+      }
+      const sig = [...keys].sort().join();
+      if (!seen.has(sig) || attempt === 7) { seen.add(sig); break; }
+    }
+    // tanks and brutes stand in front
+    keys.sort((a, b) => cost(b) - cost(a));
+    fights.push({ keys, level: i < 3 ? sub.lo : sub.hi, diff: SUB_DIFF[sub.key] ?? 1, elite: i > 0 && r.chance(0.15) ? r.int(0, keys.length - 1) : undefined });
+  }
+  const adds = sub.pool.filter((k) => ['swarm', 'skirmisher', 'support'].includes(CREATURES[k].role));
+  const bossAdds = subIdx === 4 ? 2 : 1;
+  fights.push({ keys: [sub.boss, ...Array.from({ length: bossAdds }, () => r.pick(adds.length ? adds : sub.pool))], level: sub.hi, boss: true, diff: SUB_DIFF[sub.key] ?? 1 });
+  return fights;
 }
 
+/** Sub-areas open in order: clear one to open the next. Players already past a sub-area's level skip ahead. */
+export function subOpen(s: GameState, zoneKey: string, i: number, bestLevel: number): boolean {
+  const zi = ZONES.findIndex((z) => z.key === zoneKey);
+  const z = ZONES[zi];
+  const adv = s.adventure;
+  if (adv?.cleared.includes(zoneKey)) return true;
+  if (bestLevel > z.subs[i].hi) return true;
+  if (i === 0) return zi === 0 || !!adv?.cleared.includes(ZONES[zi - 1].key) || !!adv?.subCleared?.includes(ZONES[zi - 1].subs[4].key);
+  return !!adv?.subCleared?.includes(z.subs[i - 1].key);
+}
+export const subCleared = (s: GameState, key: string) => !!s.adventure?.subCleared?.includes(key);
+
 /** Spend a token and set up the first fight. Returns null if no token is left. */
-export function startRun(s: GameState, zoneKey: string, jobIds: string[]): Run | null {
+export function startRun(s: GameState, zoneKey: string, jobIds: string[], subIdx = 0): Run | null {
   if (!spendToken(s)) return null;
   const z = zoneOf(zoneKey);
-  const party = jobIds.map((id, i) => heroFromJob(s, jobById(s, id)!, i));
-  s.adventure = { cleared: s.adventure?.cleared ?? [], runs: (s.adventure?.runs ?? 0) + 1, wins: s.adventure?.wins ?? 0, lastParty: jobIds };
-  const level = enemyLevel(z, party);
+  const cap = syncCap(zoneKey, subIdx);
+  const party = jobIds.map((id, i) => heroFromJob(s, jobById(s, id)!, i, cap));
+  s.adventure = { ...s.adventure, cleared: s.adventure?.cleared ?? [], runs: (s.adventure?.runs ?? 0) + 1, wins: s.adventure?.wins ?? 0, lastParty: jobIds };
   const seed = newSeed();
-  const run: Run = { zone: zoneKey, index: 0, party, level, loot: { crowns: 0, materials: {} }, seed, battle: newBattle([], [], seed) };
+  const fights = planRun(z, subIdx, seed);
+  const run: Run = { zone: zoneKey, sub: subIdx, fights, index: 0, party, level: fights[0].level, loot: { crowns: 0, materials: {} }, seed, battle: newBattle([], [], seed) };
   setupFight(run);
   return run;
 }
 
 function setupFight(run: Run) {
-  const z = zoneOf(run.zone);
-  const last = run.index === z.encounters.length - 1;
-  const enemies = z.encounters[run.index].map((k, i) => makeEnemy(k, run.level, i, last));
+  const f = run.fights[run.index];
+  run.level = f.level;
+  const enemies = f.keys.map((k, i) => makeEnemy(k, f.level, i, !!f.boss && i === 0, f.elite === i, f.diff));
   run.battle = newBattle(run.party, enemies, (run.seed + run.index * 7919) >>> 0);
 }
 
-export const isBossFight = (run: Run) => run.index === zoneOf(run.zone).encounters.length - 1;
+export const isBossFight = (run: Run) => !!run.fights[run.index]?.boss;
+export const subOf = (run: Run) => zoneOf(run.zone).subs[run.sub];
 
 /** After a won fight: roll loot for it. Returns what dropped, for the victory banner. */
 export function fightLoot(run: Run): Loot {
@@ -90,8 +165,12 @@ export function fightLoot(run: Run): Loot {
   const r = rng((run.seed ^ (run.index * 104729)) >>> 0);
   const got: Loot = { crowns: 0, materials: {} };
   for (const e of run.battle.units.filter((u) => u.side === 'enemy')) {
-    got.crowns += r.int(6, 14) + run.level * 2;
-    if (r.chance(0.45)) {
+    got.crowns += (r.int(6, 14) + run.level * 2) * (e.elite ? 2 : 1);
+    if (e.el && r.chance(e.elite || e.creature && CREATURES[e.creature].boss ? 0.6 : 0.12)) {
+      const k = shardOf(e.el);
+      got.materials[k] = (got.materials[k] ?? 0) + 1;
+    }
+    if (r.chance(e.elite ? 1 : 0.45)) {
       const pool = MATERIALS.filter((m) => z.materials.includes(m.key) && m.rarity <= (isBossFight(run) ? 2 : 1));
       const m = r.pick(pool);
       got.materials[m.key] = (got.materials[m.key] ?? 0) + r.int(1, 2);
@@ -111,8 +190,7 @@ export function fightLoot(run: Run): Loot {
 
 /** Move to the next fight (party catches its breath). Returns false if that was the last. */
 export function nextFight(run: Run) {
-  const z = zoneOf(run.zone);
-  if (run.index >= z.encounters.length - 1) return false;
+  if (run.index >= run.fights.length - 1) return false;
   run.index++;
   run.party.forEach(recover);
   setupFight(run);
@@ -133,18 +211,23 @@ export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'ret
   let crate: Crate | undefined;
   const adv = (s.adventure ??= { cleared: [], runs: 0, wins: 0 });
   const z = zoneOf(run.zone);
+  const sub = z.subs[run.sub ?? 0];
   if (outcome === 'win') {
     adv.wins++;
-    const first = !adv.cleared.includes(run.zone);
-    if (first) adv.cleared.push(run.zone);
-    crate = { id: uid(), tier: (first ? 2 : 1) as Rarity, jobId: run.party[0].jobId!, source: `${z.name} cleared${first ? ' (first time)' : ''}`, seed: newSeed(), at: Date.now() };
+    adv.subCleared ??= [];
+    const first = !adv.subCleared.includes(sub.key);
+    if (first) adv.subCleared.push(sub.key);
+    if (sub.index === 4 && !adv.cleared.includes(run.zone)) adv.cleared.push(run.zone);
+    const tier = first ? (sub.index === 4 ? 3 : 2) : 1;
+    crate = { id: uid(), tier: tier as Rarity, jobId: run.party[0].jobId!, source: `${sub.name} cleared${first ? ' (first time)' : ''}`, seed: newSeed(), at: Date.now() };
     s.crates.push(crate);
   }
   // Gear wear for everyone who fought
   const wear = runWear(run.index + 1);
   const broke = [...new Set(run.party.map((u) => u.jobId!))].flatMap((id) => wearJob(s, id, wear));
+  markStep(s, 'battle');
   const verb = outcome === 'win' ? 'Cleared' : outcome === 'lose' ? 'Fell in' : 'Retreated from';
-  s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${z.name}. +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
+  s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${sub.name} (${z.name}). +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
   return { crowns, materials, crate, broke };
 }
 

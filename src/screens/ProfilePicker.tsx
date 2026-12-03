@@ -4,7 +4,7 @@ import { applyUpdate, useUpdate } from '../updater';
 import { fx } from '../fx/fx';
 import { MAX_PROFILES, signIn, useProfiles, type Profile } from '../store';
 import { Icon } from '../ui/Icon';
-import { Crystal, Sheet } from '../ui/kit';
+import { Sheet } from '../ui/kit';
 import { PinPad } from '../ui/PinPad';
 
 export function ProfilePicker({ onNew }: { onNew: () => void }) {
@@ -28,7 +28,7 @@ export function ProfilePicker({ onNew }: { onNew: () => void }) {
   return (
     <div className="screen">
       <div className="screen-body" style={{ paddingTop: 40, alignItems: 'center', gap: 22 }}>
-        <Crystal size={60} style={{ filter: 'drop-shadow(0 0 18px rgba(150,215,255,.8))' }} />
+        <img src="./art/brand/logo.png" alt="BetterMan" style={{ width: 'min(80%, 300px)', height: 'auto' }} />
         <h1 style={{ fontSize: 26, textAlign: 'center' }}>Who's playing?</h1>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14, width: '100%' }}>
           {sorted.map((p, i) => (

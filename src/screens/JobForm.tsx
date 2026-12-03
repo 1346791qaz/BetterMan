@@ -1,3 +1,4 @@
+import { ArtIcon } from '../ui/ArtIcon';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { GROUPS, THEMES } from '../game/data';
@@ -52,26 +53,16 @@ export function JobForm({ id }: { id?: string }) {
         <span className="small muted">Hearth jobs protect, Upkeep jobs heal, Craft jobs strike. This sets gear stats and adventure abilities.</span>
       </div>
       <div className="field">
-        <span className="label">Icon</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 8 }}>
-          {JOB_ICONS.map((ic) => (
-            <button key={ic} aria-label={ic} aria-pressed={icon === ic} onClick={() => { fx.tap(); setIcon(ic); }}
-              style={{ height: 48, borderRadius: 10, border: `${icon === ic ? 2 : 1}px solid ${icon === ic ? 'var(--gold)' : 'var(--line)'}`, background: icon === ic ? 'rgba(70,54,20,.6)' : 'var(--panel-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={ic} size={24} color="#e6efff" />
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <span className="label">Gear theme</span>
+        <span className="label">Theme (badge and gear)</span>
         <div className="col" style={{ gap: 6 }}>
           {THEMES.map((t) => (
-            <button key={t.key} className={`chip${theme === t.key ? ' on' : ''}`} style={{ justifyContent: 'space-between', padding: '8px 12px', textAlign: 'left' }} onClick={() => { fx.tap(); setTheme(t.key); }}>
-              <span className="col" style={{ gap: 1 }}>
+            <button key={t.key} className={`chip${theme === t.key ? ' on' : ''}`} style={{ justifyContent: 'space-between', gap: 10, padding: '8px 12px', textAlign: 'left' }} onClick={() => { fx.tap(); setTheme(t.key); }}>
+              <ArtIcon kind="emblem" k={t.key} size={36} />
+              <span className="col grow" style={{ gap: 1 }}>
                 <b>{t.name}</b>
                 <span style={{ fontSize: 11, opacity: 0.8 }}>{t.blurb}</span>
               </span>
-              <span style={{ fontSize: 11, opacity: 0.75, textAlign: 'right' }}>{t.sets[0]} {t.nouns.main}</span>
+              <span className="col" style={{ fontSize: 11, opacity: 0.75, textAlign: 'right', alignItems: 'flex-end', gap: 2 }}><ArtIcon kind="weapon" k={t.key} size={26} />{t.nouns.main}</span>
             </button>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { ArtIcon, hasArt } from './ArtIcon';
 import { motion } from 'motion/react';
 import type { CSSProperties, ReactNode } from 'react';
 import { fx } from '../fx/fx';
@@ -50,8 +51,16 @@ export function GhostButton({ children, onClick, style, danger }: { children: Re
   );
 }
 
-export function JobBadge({ job, size = 46, selected }: { job: Pick<Job, 'group' | 'icon'>; size?: number; selected?: boolean }) {
+export function JobBadge({ job, size = 46, selected }: { job: Pick<Job, 'group' | 'icon'> & { theme?: string }; size?: number; selected?: boolean }) {
   const g = GROUPS[job.group];
+  if (job.theme && hasArt('emblem', job.theme)) {
+    return (
+      <span style={{ width: size, height: size, flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', position: 'relative',
+        filter: selected ? 'drop-shadow(0 0 6px #ffe27a)' : 'drop-shadow(0 2px 3px rgba(0,0,0,.45))' }}>
+        <ArtIcon kind="emblem" k={job.theme} size={size} />
+      </span>
+    );
+  }
   return (
     <span className="job-badge" style={{
       width: size, height: size,

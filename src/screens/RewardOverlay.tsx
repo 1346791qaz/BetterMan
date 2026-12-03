@@ -1,3 +1,4 @@
+import { CrateIcon } from '../ui/ArtIcon';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { fx } from '../fx/fx';
@@ -121,7 +122,7 @@ export function RewardOverlay({ result, onClose }: { result: CompletionResult; o
           {result.crates.map((c, i) => (
             <motion.div key={c.id} className="panel row" initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.26, type: 'spring', stiffness: 300, damping: 15 }}
               style={{ borderColor: RARITY_COLORS[c.tier], boxShadow: `0 0 22px ${RARITY_COLORS[c.tier]}44` }}>
-              <Icon name="chest" size={34} color={RARITY_COLORS[c.tier]} />
+              <CrateIcon tier={c.tier} size={48} />
               <div className="grow col" style={{ gap: 2 }}>
                 <span className="small" style={{ letterSpacing: '.14em', color: RARITY_COLORS[c.tier] }}>SPOILS · {c.source.toUpperCase()}</span>
                 <b className="serif">{RARITY_NAMES[c.tier]} Crate</b>

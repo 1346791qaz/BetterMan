@@ -11,6 +11,7 @@ For every sprite:
 Backgrounds are scaled to 256 px and quantized the same way.
 
 Usage: python3 scripts/ingest_art.py <art-pack-dir>
+       python3 scripts/ingest_art.py <art-pack-dir> --icons-only   (icons only, merged into the existing manifest)
 """
 import json, os, sys
 from PIL import Image
@@ -21,16 +22,97 @@ OUT = os.path.join(ROOT, 'public', 'art', 'v2')
 
 HEROES = ['husband', 'father', 'janitor', 'hygienist', 'carpenter', 'gardener', 'hearth', 'upkeep', 'craft']
 HERO_IDLE_H = 60  # pixels tall at 1x (shown at 2x)
-MONSTERS = {  # key -> pixel height at 1x
-    'mossback_toad': 46, 'bramble_cub': 40, 'briar_coyote': 46, 'thistle_wasp': 40, 'puffcap': 40,
-    'thistle_sprite': 42, 'lantern_eater': 54, 'burrow_brute': 66, 'thornmaw_treant': 96,
-    # Later zones (optional: until a file exists the game borrows a tinted sprite)
-    'glasscrab': 40, 'brine_wisp': 40, 'tidecaller_gull': 42, 'kelp_strangler': 50, 'barnacle_golem': 68, 'drowned_bellringer': 96,
-    'cinderling': 38, 'rockjaw_mole': 44, 'slagback_lizard': 44, 'ash_wraith': 50, 'foreman_golem': 70, 'magmaw': 96,
-    'gloam_moth': 42, 'hollow_stag': 68, 'mirewood_spider': 42, 'wisp_lantern': 44, 'sleepless_knight': 70, 'night_gardener': 98,
-    'voidglass_sentinel': 54, 'shardwing': 42, 'echo_of_regret': 50, 'prism_hound': 46, 'unmade_archivist': 70, 'fractured_sovereign': 100,
+MONSTERS = {  # key -> pixel height at 1x, by size class (optional: until a file exists the game borrows a tinted sprite)
+    'thistle_wasp': 38,
+    'mossback_toad': 56,
+    'puffcap': 44,
+    'acorn_imp': 38,
+    'bramble_cub': 56,
+    'dewdrop_slime': 44,
+    'briar_coyote': 44,
+    'bramble_crow': 44,
+    'thistle_sprite': 44,
+    'hedge_boar': 56,
+    'root_snapper': 56,
+    'lantern_eater': 56,
+    'thistle_queen': 72,
+    'old_mossback': 72,
+    'briar_alpha': 72,
+    'burrow_brute': 72,
+    'thornmaw_treant': 98,
+    'sand_skitter': 38,
+    'glasscrab': 56,
+    'brine_wisp': 44,
+    'tidecaller_gull': 44,
+    'urchin_roller': 56,
+    'kelp_strangler': 44,
+    'salt_sprite': 44,
+    'tidepool_eel': 44,
+    'pearl_oyster': 44,
+    'hermit_knight': 56,
+    'driftwood_mimic': 56,
+    'reef_siren': 44,
+    'saltshell_matriarch': 72,
+    'stormbeak': 72,
+    'barnacle_golem': 72,
+    'anchor_wraith': 72,
+    'drowned_bellringer': 98,
+    'ember_beetle': 38,
+    'pebble_golem': 38,
+    'cinderling': 44,
+    'soot_bat': 44,
+    'rockjaw_mole': 56,
+    'ash_wraith': 44,
+    'clinker_turtle': 56,
+    'slagback_lizard': 56,
+    'magma_slug': 44,
+    'pickaxe_ghoul': 44,
+    'bellows_imp': 44,
+    'runaway_minecart': 56,
+    'crucible_hound': 72,
+    'foreman_golem': 72,
+    'slagmother': 72,
+    'overseer': 72,
+    'magmaw': 98,
+    'dreamcap': 38,
+    'gloam_moth': 38,
+    'wisp_lantern': 44,
+    'hush_owl': 44,
+    'mirewood_spider': 44,
+    'gloam_wolf': 44,
+    'hollow_stag': 56,
+    'mossguard': 56,
+    'bog_lurker': 56,
+    'widow_vine': 44,
+    'candle_wraith': 44,
+    'lullaby_shade': 44,
+    'mother_of_moths': 72,
+    'hollow_king': 72,
+    'sleepless_knight': 72,
+    'granny_bogwort': 72,
+    'night_gardener': 98,
+    'glass_mite': 38,
+    'shardwing': 44,
+    'crown_shard': 38,
+    'echo_of_regret': 44,
+    'prism_hound': 44,
+    'null_wisp': 44,
+    'voidglass_sentinel': 56,
+    'doubt_shade': 44,
+    'rift_stalker': 44,
+    'mirror_knight': 56,
+    'shard_seraph': 44,
+    'star_eater': 56,
+    'prism_colossus': 72,
+    'gate_warden': 72,
+    'unmade_archivist': 72,
+    'last_herald': 72,
+    'fractured_sovereign': 98,
 }
-FLIP = {'hollow_stag'}  # drawn facing left; monsters must face right
+FLIP = set()  # round 4 art all faces right
+# Victory poses were drawn at slightly different sizes; nudge them to match the idle pose (judged by eye).
+POSE_FIX = {('carpenter', 'victory'): 1.16, ('gardener', 'victory'): 1.16, ('hearth', 'victory'): 1.18,
+            ('craft', 'victory'): 1.18, ('hygienist', 'victory'): 0.88, ('janitor', 'victory'): 1.04, ('upkeep', 'victory'): 1.08}  # drawn facing left; monsters must face right
 BACKGROUNDS = ['briarhollow', 'saltglass_shore', 'ashen_quarry', 'gloamwood', 'shattered_spire']
 
 
@@ -101,14 +183,46 @@ def save(img, *parts):
     return {'w': img.width, 'h': img.height}
 
 
+def icons(meta):
+    # UI icons (optional): crates, job emblems, gear (by slot or by catalog kind), weapons by theme, materials, gathering nodes.
+    for f in sorted(os.listdir(SRC)):
+        kind = f.split('_')[0]
+        if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat', 'node') or not f.endswith('.png'):
+            continue
+        key = f[len(kind) + 1:-4]
+        size = 128 if f == 'crate_open_burst.png' else 96 if kind in ('crate', 'node') else 64
+        img = Image.open(os.path.join(SRC, f)).convert('RGBA')
+        img = img.crop(img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+        side = max(img.size)
+        sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+        sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+        out = sq.resize((size, size), Image.LANCZOS)
+        if f != 'crate_open_burst.png':
+            out.putalpha(out.getchannel('A').point(lambda v: 255 if v > 100 else 0))
+        save(out, 'icons', kind, f'{key}.png')
+        keys = meta['icons'].setdefault(kind, [])
+        if key not in keys:
+            keys.append(key)
+
+
+MANIFEST = os.path.join(ROOT, 'src', 'art', 'v2.json')
+
+
 def main():
+    if '--icons-only' in sys.argv:
+        meta = json.load(open(MANIFEST))
+        meta.setdefault('icons', {})
+        icons(meta)
+        json.dump(meta, open(MANIFEST, 'w'), indent=1)
+        print(json.dumps({k: len(v) for k, v in meta['icons'].items()}))
+        return
     meta = {'heroes': {}, 'monsters': {}, 'bg': {}, 'travellers': {}}
     for key in HEROES:
         idle = clean(Image.open(os.path.join(SRC, f'hero_{key}_idle.png')))
         ib = idle.getchannel('A').getbbox()
         scale = HERO_IDLE_H / (ib[3] - ib[1])
         poses = {}
-        for pose in ('idle', 'attack', 'cast', 'down'):
+        for pose in ('idle', 'attack', 'cast', 'down', 'victory'):
             f = os.path.join(SRC, f'hero_{key}_{pose}.png')
             if not os.path.exists(f):
                 continue
@@ -117,7 +231,7 @@ def main():
             if pose != 'idle' and img.size != Image.open(os.path.join(SRC, f'hero_{key}_idle.png')).size:
                 s = img.size[0] / Image.open(os.path.join(SRC, f'hero_{key}_idle.png')).size[0]
                 img = img.resize((round(img.width / s), round(img.height / s)), Image.LANCZOS)
-            poses['attack' if pose == 'cast' else pose] = save(fit(img, scale), 'heroes', f'{key}_{"attack" if pose == "cast" else pose}.png')
+            poses['attack' if pose == 'cast' else pose] = save(fit(img, scale * POSE_FIX.get((key, pose), 1)), 'heroes', f'{key}_{"attack" if pose == "cast" else pose}.png')
         meta['heroes'][key] = poses
     for key, target in MONSTERS.items():
         if not os.path.exists(os.path.join(SRC, f'monster_{key}.png')):
@@ -139,6 +253,8 @@ def main():
         x0, y0, x1, y1 = img.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox()
         img = img.crop((x0 + 1, y0, x1 - 2, y1))
         meta['travellers'][f[len('traveller_'):-4]] = save(img, 'travellers', f[len('traveller_'):])
+    meta['icons'] = {}
+    icons(meta)
     json.dump(meta, open(os.path.join(ROOT, 'src', 'art', 'v2.json'), 'w'), indent=1)
     print(json.dumps({k: len(v) for k, v in meta.items()}))
 
