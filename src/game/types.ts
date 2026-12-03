@@ -55,6 +55,7 @@ export interface Item {
   name: string;
   stats: Record<string, number>;
   traits: TraitRoll[];
+  kind?: string; // catalog type id (see catalog.ts); missing = the theme's signature piece
   el?: import('../adventure/elements').Element; // weapon: attacks take this element; other gear: resists it
   obtainedAt: number;
   dur?: number; // durability; missing = full

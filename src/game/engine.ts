@@ -1,5 +1,6 @@
 import { skillsUnlockedAt } from '../adventure/skills';
 import { ELEMENT_DROP, ELEMENTS } from '../adventure/elements';
+import { KINDS, LEAN_SPLIT } from './catalog';
 import {
   addDays, dueByDate, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, newSeed, rng, uid, weekKey, weekday,
   RARITY_NAMES, type Rng,
@@ -629,11 +630,15 @@ export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, sl
   const ilvl = TIER_LEVELS[t - 1] + [0, 2, 4, 6, 8][rarity];
   const budget = Math.round((4 + 1.2 * ilvl) * sd.weight);
   const g = GROUPS[job.group];
-  const sec = r.chance(0.5) ? 'Haste' : 'Fortune';
+  // Item type: the theme's signature piece, or one of the role's catalog types open at this tier.
+  const kinds = KINDS[job.group][sd.base].filter((k) => k.minTier <= t);
+  const kind = r.chance(0.25) || !kinds.length ? undefined : r.pick(kinds);
+  const [wa, wb, ws] = LEAN_SPLIT[kind?.lean ?? 'balanced'];
+  const sec = kind?.lean === 'swift' ? 'Haste' : kind?.lean === 'lucky' ? 'Fortune' : r.chance(0.5) ? 'Haste' : 'Fortune';
   const stats: Record<string, number> = {
-    [g.primaryA]: Math.max(1, Math.round(budget * 0.6)),
-    [g.primaryB]: Math.max(1, Math.round(budget * 0.3)),
-    [sec]: Math.max(1, Math.round(budget * 0.1)),
+    [g.primaryA]: Math.max(1, Math.round(budget * wa)),
+    [g.primaryB]: Math.max(1, Math.round(budget * wb)),
+    [sec]: Math.max(1, Math.round(budget * ws)),
   };
   const traits: Item['traits'] = [];
   const normalCount = rarity === 4 ? 3 : rarity;
@@ -644,6 +649,10 @@ export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, sl
     if (traits.some((x) => x.key === td.key)) continue;
     traits.push({ key: td.key, value: rollTrait(r, td.min, td.max, scale) });
   }
+  if (kind?.sig && !traits.some((x) => x.key === kind.sig)) {
+    const td = TRAITS.find((x) => x.key === kind.sig)!;
+    traits.unshift({ key: td.key, value: rollTrait(r, td.min, td.max, scale) }); // the type's signature bonus
+  }
   if (rarity === 4) {
     const td = r.pick(TRAITS.filter((x) => x.legendary));
     traits.push({ key: td.key, value: td.min });
@@ -652,8 +661,8 @@ export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, sl
   const el = r.chance(ELEMENT_DROP[rarity]) ? r.pick(ELEMENTS) : undefined;
   return {
     id: uid(), jobId: job.id, slot: sd.slot, tier: t, rarity, ilvl,
-    name: `${theme.sets[t - 1]} ${theme.nouns[sd.base]}`,
-    stats, traits, obtainedAt: at, ...(el ? { el } : {}),
+    name: `${theme.sets[t - 1]} ${kind?.name ?? theme.nouns[sd.base]}`,
+    stats, traits, obtainedAt: at, ...(el ? { el } : {}), ...(kind ? { kind: kind.id } : {}),
   };
 }
 

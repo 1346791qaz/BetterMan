@@ -92,7 +92,8 @@ export const TIPS: Record<string, { title: string; body: string[] }> = {
     'In battle: tap an ability, or switch to Auto. When an enemy warns of a big attack, Guard, Taunt or stun it. Glowing enemies are elites: tougher, with double loot. The flag retreats and keeps half your loot.',
   ] },
   gather: { title: 'Gathering', body: [
-    'Spend a Gathering Token for three swings at a resource node. Tap when the ring hits gold for double materials.',
+    'Spend a Gathering Token to mine or harvest. Each round, pick one of three nodes: what is inside is luck, unless a charm shows you.',
+    'Then tap when the ring hits gold for double materials.',
     'Duties earn Gathering Tokens. Materials feed the Workbench and Travellers.',
   ] },
   workbench: { title: 'The Workbench', body: [
@@ -121,5 +122,8 @@ export const GLOSSARY: { term: string; text: string }[] = [
   { term: 'Relic', text: 'A permanent bonus. Equip up to 5 on the Hero screen.' },
   { term: 'Durability', text: 'Gear wears with duties and battles. At 0 it is Broken. Repairs can crack it; three cracks shatter it.' },
   { term: 'Adventure / Gathering Token', text: 'Spent to start a battle run or a gathering trip. Earned from duties.' },
+  { term: 'Element', text: 'Fire, Water, Earth, Storm, Light or Arcane. Your job theme sets your element; enemies weak to it take 75% more from elemental skills, and resisting enemies take half.' },
+  { term: 'Level sync', text: 'Jobs more than 2 levels above an area fight at its cap. Jobs more than 2 levels below its top level cannot enter.' },
+  { term: 'Imbue', text: 'Bind an element into gear at the Workbench with shards. Weapons attack with it; armor resists it.' },
   { term: 'Telegraph', text: 'An enemy announcing a big attack one turn early. Guard or Taunt to soften it.' },
 ];

@@ -140,8 +140,8 @@ describe('loot and gear', () => {
     const s = game();
     const job = s.jobs[5];
     const it = generateItem(rng(1), job, 1, 4 as Rarity, 'main', 1);
-    expect(it.name).toBe('Seedling Pruning Sickle');
-    expect(it.traits.length).toBe(4);
+    expect(it.name.startsWith('Seedling ')).toBe(true); // theme set name + item type
+    expect(it.traits.length).toBeGreaterThanOrEqual(4);
     const head = generateItem(rng(2), job, 3, 0, 'head', 1);
     s.items.push(head);
     expect(equip(s, head.id)).toBe(false); // job is level 1
@@ -306,5 +306,20 @@ describe('home counter', () => {
     completeDuty(s, daily.id, at('2026-12-01'));
     completeDuty(s, early.id, at('2026-12-01')); // early: not counted
     expect(todayProgress(s, '2026-12-01')).toEqual({ total: 3, done: 1 });
+  });
+});
+
+describe('gear catalog', () => {
+  it('has about 30 types per slot across roles, opening up by tier', async () => {
+    const { KINDS, kindCount } = await import('./catalog');
+    expect(kindCount()).toBe(3 * 11 * 9);
+    const s = newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: new Date('2026-12-01T12:00:00') });
+    const job = s.jobs.find((j) => j.group === 'hearth')!;
+    const seen = new Set<string>();
+    for (let i = 1; i <= 300; i++) seen.add(generateItem(rng(i), job, 50, 2, 'body', 10).name.split(' ').slice(1).join(' '));
+    expect(seen.size).toBeGreaterThanOrEqual(9); // 9 types + the theme's own piece
+    const low = new Set<string>();
+    for (let i = 1; i <= 200; i++) low.add(generateItem(rng(i), job, 1, 0, 'body', 1).kind ?? 'sig');
+    expect([...low].every((k) => k === 'sig' || KINDS.hearth.body.find((x) => x.id === k)!.minTier <= 1)).toBe(true);
   });
 });

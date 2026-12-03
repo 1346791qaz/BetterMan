@@ -192,8 +192,9 @@ export function themeSkills(group: Group, theme?: string): Skill[] {
   const sig = (theme && SIGNATURE[theme]) || `${W} Burst`;
   const heart = S({ id: 'el_heart', group, type: 'passive', unlock: 8, name: `${W} Heart`, el, text: `+20% ${ELEMENT_INFO[el].name} damage, and take 20% less ${ELEMENT_INFO[el].name} damage.` });
   const riderText = `${ELEMENT_INFO[el].name}: ${ELEMENT_INFO[el].rider}.`;
+  const an = (w: string) => (/^[aeiou]/i.test(w) ? 'An' : 'A');
   if (group === 'hearth') return [
-    S({ id: 'el_1', group, type: 'active', unlock: 1, name: `${W} Slam`, mp: 5, target: 'enemy', anim: 'slash', fx, el, dmg: { power: 0.9 }, ...r, text: `A ${ELEMENT_INFO[el].name.toLowerCase()} blow. ${riderText}` }),
+    S({ id: 'el_1', group, type: 'active', unlock: 1, name: `${W} Slam`, mp: 5, target: 'enemy', anim: 'slash', fx, el, dmg: { power: 0.9 }, ...r, text: `${an(el)} ${ELEMENT_INFO[el].name.toLowerCase()} blow. ${riderText}` }),
     S({ id: 'el_2', group, type: 'active', unlock: 3, name: `${W} Bastion`, mp: 8, cooldown: 3, fx, el, ally: { taunt: 3, barrier: 2 }, text: 'Taunt, and raise a barrier on yourself.' }),
     heart,
     S({ id: 'el_3', group, type: 'active', unlock: 20, name: sig, mp: 14, cooldown: 4, target: 'enemies', anim: 'slash', fx, el, dmg: { power: 1.2 }, ...r, text: `Your signature move: ${ELEMENT_INFO[el].name} damage to every enemy. ${riderText}` }),
@@ -205,7 +206,7 @@ export function themeSkills(group: Group, theme?: string): Skill[] {
     S({ id: 'el_3', group, type: 'active', unlock: 20, name: sig, mp: 16, cooldown: 4, target: 'enemies', fx, el, dmg: { power: 1.2, stat: 'mag' }, ...r, text: `Your signature move: ${ELEMENT_INFO[el].name} magic on every enemy. ${riderText}` }),
   ];
   return [
-    S({ id: 'el_1', group, type: 'active', unlock: 1, name: `${W} Edge`, mp: 4, target: 'enemy', anim: 'slash', fx, el, dmg: { power: 1.2 }, ...r, text: `A ${ELEMENT_INFO[el].name.toLowerCase()} strike. ${riderText}` }),
+    S({ id: 'el_1', group, type: 'active', unlock: 1, name: `${W} Edge`, mp: 4, target: 'enemy', anim: 'slash', fx, el, dmg: { power: 1.2 }, ...r, text: `${an(el)} ${ELEMENT_INFO[el].name.toLowerCase()} strike. ${riderText}` }),
     S({ id: 'el_2', group, type: 'active', unlock: 3, name: `${W} Sweep`, mp: 8, cooldown: 2, target: 'enemies', anim: 'slash', fx, el, dmg: { power: 0.7 }, ...r, text: `${ELEMENT_INFO[el].name} damage to every enemy. ${riderText}` }),
     heart,
     S({ id: 'el_3', group, type: 'active', unlock: 20, name: sig, mp: 14, cooldown: 4, target: 'enemy', anim: 'slash', fx, el, dmg: { power: 2.6 }, ...r, text: `Your signature move: a huge ${ELEMENT_INFO[el].name.toLowerCase()} hit. ${riderText}` }),

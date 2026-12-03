@@ -27,7 +27,8 @@ export function gearArt(slot: Slot, theme?: string): [ArtKind, string] {
 }
 
 export function GearIcon({ item, slot, theme, size = 32, dim }: { item?: Item; slot?: Slot; theme?: string; size?: number; dim?: boolean }) {
-  const [kind, k] = gearArt(item?.slot ?? slot!, theme);
+  // Each catalog type gets its own painted icon when the art exists; otherwise the slot's (or theme weapon's) picture.
+  const [kind, k] = item?.kind && hasArt('gear', item.kind) ? ['gear' as ArtKind, item.kind] : gearArt(item?.slot ?? slot!, theme);
   return <ArtIcon kind={kind} k={k} size={size} dim={dim} />;
 }
 

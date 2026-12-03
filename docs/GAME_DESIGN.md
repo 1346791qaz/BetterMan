@@ -662,6 +662,24 @@ Tutorial:
 
 **Balance target.** About 75% clear rate at the area's top level with average gear, bosses doing most of the killing. Each area has a difficulty multiplier (src/adventure/difficulty.ts) calibrated by simulation over a mix of party shapes. Measured: Tank/Healer/DPS about 90%, Tank/DPS/DPS about 75%, DPS/DPS/Healer about 57%; two levels under is a real fight (35-60%), three over is easy. Rerun with `CAL=1 npx vitest run balance.calibrate` after changing numbers.
 
+## 17c5. Elements, level rules, gear catalog, crates and gathering (built)
+
+**Elements.** Fire, Water, Earth, Storm, Light, Arcane. Each job theme has one (Ember and Tinker fire; Tidewarden and Wellspring water; Guardian, Woodwright and Verdant earth; Pilgrim, Bard and Shepherd storm; Vowkeeper, Purifier and Sage light; Scholar and Steward arcane). Every creature attacks with an element, is weak to one and usually resists one; worlds lean one way (World 1 weak to fire and resists nothing, World 3 weak to water, World 4 mostly fire with ghosts weak to light, World 5 split between earth and light). Weak hits deal 1.75x, resisted 0.5x. Elemental skills carry a rider (fire burns, water weakens, earth may stun, storm exposes, light heals the user, arcane poisons).
+
+**Skills.** Each job learns 23: the role's 19 plus 4 from its theme (an elemental attack at Lv 1, a utility skill at Lv 3, an elemental passive at Lv 8, a signature move at Lv 20). Role skills unlock sooner (Lv 2, 5, 6, 9, 11, then every 3-5 levels to 45), so the loadout is a real choice from Lv 3. The default loadout brings the role's two starters plus the theme's elemental skills.
+
+**Level rules.** A job may enter an area only if it is at most 2 levels under the area's top level. Jobs more than 2 over are synced down: level, skills, passives, and gear above the synced item level all scale to match.
+
+**Elemental gear.** Weapons with an element turn plain attacks into it; other pieces resist their element (6-15% per piece by rarity, capped at 50%). Creatures drop shards of their element. Elements roll on loot (10-40% by rarity), can be chosen when forging (costs shards) or imbued later at the Workbench's Imbue bench.
+
+**Gear catalog.** 297 item types: for each of 11 slots, 9 per role (heavy for Tanks, cloth for Healers, leather and tools for DPS) plus each theme's signature piece, so about 30 per slot. Types open up by tier, lean their stats differently (balanced, main stat, second stat, extra Haste, extra Fortune) and late ones carry a signature bonus. Names read "<theme set> <type>".
+
+**Crates.** Opening takes 3 fast taps per crate level (Common 3, Legendary 15); the bar drains if you pause.
+
+**Gathering.** Pick Mining or Harvesting in a world; each world has two tables. Three rounds; each deals three nodes that look different but hide their quality (poor 35%, fair 40%, rich 20%, bountiful 5%). Pick one, then time the swing. Prospector's Charm marks the worst node each round, Diviner's Charm the best. Armor and weapon recipes use mined ore.
+
+**Hero looks (planned).** Layered sprites: a bare hero per pose plus weapon, headgear and shield layers placed at measured hand and head anchors, with body outfits by type. Pilot prompts in ART_PROMPTS.md round 5C.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).

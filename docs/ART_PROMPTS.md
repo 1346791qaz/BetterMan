@@ -408,3 +408,430 @@ monster_unmade_archivist.png [BIG] (area boss): The Unmade Archivist, a tall rob
 monster_last_herald.png [BIG] (area boss): The Last Herald, a tall gaunt herald in tattered royal robes of starry void, blowing a long cracked crystal horn, a broken halo floating behind it.
 monster_fractured_sovereign.png [HUGE] (world boss): The Fractured Sovereign, a regal colossus of cracked violet and white crystal wearing a broken crown, holding a crystal scepter, light spilling from its fractures, robes of starry void.
 ```
+
+# Gear and gathering pack (round 5)
+
+Same workflow as the bestiary: one ChatGPT chat, attach an existing gear icon (for example `gear_body.png` from round 3) as the style reference, send the icon style block once, then one batch per message. Zip of individual transparent PNGs, named exactly as listed.
+
+## A. Gear type icons (297 icons, 9 batches)
+
+Every item type in the game gets its own icon. The game falls back to the old slot icon for any type without one, so batches can arrive in any order. Draw each as a plain, generic version of the type (no set colors; the game names sets separately). Keep each role's look consistent across its batches.
+
+### Tank (Hearth) 1/3 (36 icons)
+
+Send: `Make these 36 icons. Materials and colors: heavy steel and iron, sturdy, blue cloth and brass accents.` then the list, then the icon style block.
+
+```
+gear_hearth_main_1.png: Longsword (weapon)
+gear_hearth_main_2.png: Warhammer (weapon)
+gear_hearth_main_3.png: Mace (weapon)
+gear_hearth_main_4.png: Flail (weapon)
+gear_hearth_main_5.png: Halberd (weapon)
+gear_hearth_main_6.png: Bastard Sword (weapon)
+gear_hearth_main_7.png: Morning Star (weapon)
+gear_hearth_main_8.png: War Axe (weapon)
+gear_hearth_main_9.png: Greatsword (weapon)
+gear_hearth_off_1.png: Kite Shield (off-hand)
+gear_hearth_off_2.png: Buckler (off-hand)
+gear_hearth_off_3.png: Round Shield (off-hand)
+gear_hearth_off_4.png: Heater Shield (off-hand)
+gear_hearth_off_5.png: Tower Shield (off-hand)
+gear_hearth_off_6.png: Spiked Shield (off-hand)
+gear_hearth_off_7.png: Pavise (off-hand)
+gear_hearth_off_8.png: Lantern Shield (off-hand)
+gear_hearth_off_9.png: Aegis (off-hand)
+gear_hearth_head_1.png: Nasal Helm (headgear)
+gear_hearth_head_2.png: Sallet (headgear)
+gear_hearth_head_3.png: Bascinet (headgear)
+gear_hearth_head_4.png: Barbute (headgear)
+gear_hearth_head_5.png: Visored Helm (headgear)
+gear_hearth_head_6.png: Armet (headgear)
+gear_hearth_head_7.png: Horned Helm (headgear)
+gear_hearth_head_8.png: Great Helm (headgear)
+gear_hearth_head_9.png: Crowned Helm (headgear)
+gear_hearth_body_1.png: Hauberk (body armor)
+gear_hearth_body_2.png: Gambeson (body armor)
+gear_hearth_body_3.png: Scale Mail (body armor)
+gear_hearth_body_4.png: Brigandine (body armor)
+gear_hearth_body_5.png: Lamellar (body armor)
+gear_hearth_body_6.png: Splint Mail (body armor)
+gear_hearth_body_7.png: Cuirass (body armor)
+gear_hearth_body_8.png: Coat of Plates (body armor)
+gear_hearth_body_9.png: Full Plate (body armor)
+```
+
+### Tank (Hearth) 2/3 (27 icons)
+
+Send: `Make these 27 icons. Materials and colors: heavy steel and iron, sturdy, blue cloth and brass accents.` then the list, then the icon style block.
+
+```
+gear_hearth_hands_1.png: Mailed Mitts (gloves)
+gear_hearth_hands_2.png: Plated Gloves (gloves)
+gear_hearth_hands_3.png: Gauntlets (gloves)
+gear_hearth_hands_4.png: Bracered Gloves (gloves)
+gear_hearth_hands_5.png: Iron Fists (gloves)
+gear_hearth_hands_6.png: Spiked Gauntlets (gloves)
+gear_hearth_hands_7.png: Hourglass Gauntlets (gloves)
+gear_hearth_hands_8.png: Lobster Gauntlets (gloves)
+gear_hearth_hands_9.png: Warden Gauntlets (gloves)
+gear_hearth_legs_1.png: Chausses (leg armor)
+gear_hearth_legs_2.png: Mail Leggings (leg armor)
+gear_hearth_legs_3.png: Greaves (leg armor)
+gear_hearth_legs_4.png: Cuisses (leg armor)
+gear_hearth_legs_5.png: Faulds (leg armor)
+gear_hearth_legs_6.png: Splinted Greaves (leg armor)
+gear_hearth_legs_7.png: Plated Tassets (leg armor)
+gear_hearth_legs_8.png: Legplates (leg armor)
+gear_hearth_legs_9.png: Warden Greaves (leg armor)
+gear_hearth_feet_1.png: Mail Boots (footwear)
+gear_hearth_feet_2.png: Iron Boots (footwear)
+gear_hearth_feet_3.png: Riveted Boots (footwear)
+gear_hearth_feet_4.png: Spurred Boots (footwear)
+gear_hearth_feet_5.png: Plated Boots (footwear)
+gear_hearth_feet_6.png: Stompers (footwear)
+gear_hearth_feet_7.png: War Treads (footwear)
+gear_hearth_feet_8.png: Sabatons (footwear)
+gear_hearth_feet_9.png: Warden Sabatons (footwear)
+```
+
+### Tank (Hearth) 3/3 (36 icons)
+
+Send: `Make these 36 icons. Materials and colors: heavy steel and iron, sturdy, blue cloth and brass accents.` then the list, then the icon style block.
+
+```
+gear_hearth_ears_1.png: Iron Studs (earrings)
+gear_hearth_ears_2.png: Bronze Cuffs (earrings)
+gear_hearth_ears_3.png: Bell Earrings (earrings)
+gear_hearth_ears_4.png: Steel Earrings (earrings)
+gear_hearth_ears_5.png: Shield Hoops (earrings)
+gear_hearth_ears_6.png: Oath Studs (earrings)
+gear_hearth_ears_7.png: Crest Studs (earrings)
+gear_hearth_ears_8.png: Lion Earrings (earrings)
+gear_hearth_ears_9.png: Garnet Drops (earrings)
+gear_hearth_neck_1.png: Iron Choker (necklace)
+gear_hearth_neck_2.png: Torque (necklace)
+gear_hearth_neck_3.png: Shield Pendant (necklace)
+gear_hearth_neck_4.png: Gorget (necklace)
+gear_hearth_neck_5.png: Oath Medallion (necklace)
+gear_hearth_neck_6.png: Lion Amulet (necklace)
+gear_hearth_neck_7.png: Bastion Locket (necklace)
+gear_hearth_neck_8.png: Heraldic Chain (necklace)
+gear_hearth_neck_9.png: Chain of Office (necklace)
+gear_hearth_wrist_1.png: Iron Bangle (bracelet)
+gear_hearth_wrist_2.png: Riveted Band (bracelet)
+gear_hearth_wrist_3.png: Bracers (bracelet)
+gear_hearth_wrist_4.png: Chain Cuff (bracelet)
+gear_hearth_wrist_5.png: Shield Cuffs (bracelet)
+gear_hearth_wrist_6.png: Oath Bracelet (bracelet)
+gear_hearth_wrist_7.png: Vambraces (bracelet)
+gear_hearth_wrist_8.png: Lion Bracer (bracelet)
+gear_hearth_wrist_9.png: Bastion Band (bracelet)
+gear_hearth_ring_1.png: Iron Band (ring)
+gear_hearth_ring_2.png: Signet (ring)
+gear_hearth_ring_3.png: Shield Ring (ring)
+gear_hearth_ring_4.png: Crest Ring (ring)
+gear_hearth_ring_5.png: Oath Ring (ring)
+gear_hearth_ring_6.png: Garnet Ring (ring)
+gear_hearth_ring_7.png: Lion Ring (ring)
+gear_hearth_ring_8.png: Bastion Ring (ring)
+gear_hearth_ring_9.png: Warden's Band (ring)
+```
+
+### Healer (Upkeep) 1/3 (36 icons)
+
+Send: `Make these 36 icons. Materials and colors: cloth, linen, wood and silver, soft white and green accents.` then the list, then the icon style block.
+
+```
+gear_upkeep_main_1.png: Wand (weapon)
+gear_upkeep_main_2.png: Staff (weapon)
+gear_upkeep_main_3.png: Rod (weapon)
+gear_upkeep_main_4.png: Cane (weapon)
+gear_upkeep_main_5.png: Crook (weapon)
+gear_upkeep_main_6.png: Scepter (weapon)
+gear_upkeep_main_7.png: Orb Staff (weapon)
+gear_upkeep_main_8.png: Censer Staff (weapon)
+gear_upkeep_main_9.png: Aspergillum (weapon)
+gear_upkeep_off_1.png: Prayer Book (off-hand)
+gear_upkeep_off_2.png: Lantern (off-hand)
+gear_upkeep_off_3.png: Herb Satchel (off-hand)
+gear_upkeep_off_4.png: Basin (off-hand)
+gear_upkeep_off_5.png: Censer (off-hand)
+gear_upkeep_off_6.png: Tome (off-hand)
+gear_upkeep_off_7.png: Chalice (off-hand)
+gear_upkeep_off_8.png: Crystal Orb (off-hand)
+gear_upkeep_off_9.png: Hymnal (off-hand)
+gear_upkeep_head_1.png: Hood (headgear)
+gear_upkeep_head_2.png: Coif (headgear)
+gear_upkeep_head_3.png: Cowl (headgear)
+gear_upkeep_head_4.png: Circlet (headgear)
+gear_upkeep_head_5.png: Veil (headgear)
+gear_upkeep_head_6.png: Turban (headgear)
+gear_upkeep_head_7.png: Wimple (headgear)
+gear_upkeep_head_8.png: Mitre (headgear)
+gear_upkeep_head_9.png: Diadem (headgear)
+gear_upkeep_body_1.png: Robe (body armor)
+gear_upkeep_body_2.png: Habit (body armor)
+gear_upkeep_body_3.png: Tunic Dress (body armor)
+gear_upkeep_body_4.png: Cassock (body armor)
+gear_upkeep_body_5.png: Shawl Robe (body armor)
+gear_upkeep_body_6.png: Surplice (body armor)
+gear_upkeep_body_7.png: Dalmatic (body armor)
+gear_upkeep_body_8.png: Vestments (body armor)
+gear_upkeep_body_9.png: Cope (body armor)
+```
+
+### Healer (Upkeep) 2/3 (27 icons)
+
+Send: `Make these 27 icons. Materials and colors: cloth, linen, wood and silver, soft white and green accents.` then the list, then the icon style block.
+
+```
+gear_upkeep_hands_1.png: Wraps (gloves)
+gear_upkeep_hands_2.png: Gloves (gloves)
+gear_upkeep_hands_3.png: Mitts (gloves)
+gear_upkeep_hands_4.png: Linen Wraps (gloves)
+gear_upkeep_hands_5.png: Silk Gloves (gloves)
+gear_upkeep_hands_6.png: Cuffed Gloves (gloves)
+gear_upkeep_hands_7.png: Healer's Mitts (gloves)
+gear_upkeep_hands_8.png: Lace Gloves (gloves)
+gear_upkeep_hands_9.png: Prayer Wraps (gloves)
+gear_upkeep_legs_1.png: Trousers (leg armor)
+gear_upkeep_legs_2.png: Skirt (leg armor)
+gear_upkeep_legs_3.png: Slops (leg armor)
+gear_upkeep_legs_4.png: Linen Breeches (leg armor)
+gear_upkeep_legs_5.png: Wrap Skirt (leg armor)
+gear_upkeep_legs_6.png: Pantaloons (leg armor)
+gear_upkeep_legs_7.png: Kilt (leg armor)
+gear_upkeep_legs_8.png: Long Skirt (leg armor)
+gear_upkeep_legs_9.png: Robe Leggings (leg armor)
+gear_upkeep_feet_1.png: Sandals (footwear)
+gear_upkeep_feet_2.png: Slippers (footwear)
+gear_upkeep_feet_3.png: Clogs (footwear)
+gear_upkeep_feet_4.png: Soft Shoes (footwear)
+gear_upkeep_feet_5.png: Moccasins (footwear)
+gear_upkeep_feet_6.png: Felt Shoes (footwear)
+gear_upkeep_feet_7.png: Linen Boots (footwear)
+gear_upkeep_feet_8.png: Pilgrim Sandals (footwear)
+gear_upkeep_feet_9.png: Temple Slippers (footwear)
+```
+
+### Healer (Upkeep) 3/3 (36 icons)
+
+Send: `Make these 36 icons. Materials and colors: cloth, linen, wood and silver, soft white and green accents.` then the list, then the icon style block.
+
+```
+gear_upkeep_ears_1.png: Silver Hoops (earrings)
+gear_upkeep_ears_2.png: Dew Studs (earrings)
+gear_upkeep_ears_3.png: Pearl Drops (earrings)
+gear_upkeep_ears_4.png: Feather Earrings (earrings)
+gear_upkeep_ears_5.png: Moonstone Studs (earrings)
+gear_upkeep_ears_6.png: Lotus Earrings (earrings)
+gear_upkeep_ears_7.png: Bellflower Drops (earrings)
+gear_upkeep_ears_8.png: Opal Studs (earrings)
+gear_upkeep_ears_9.png: Crystal Drops (earrings)
+gear_upkeep_neck_1.png: Prayer Beads (necklace)
+gear_upkeep_neck_2.png: Amulet (necklace)
+gear_upkeep_neck_3.png: Vial Pendant (necklace)
+gear_upkeep_neck_4.png: Moon Pendant (necklace)
+gear_upkeep_neck_5.png: Rosary (necklace)
+gear_upkeep_neck_6.png: Healer's Locket (necklace)
+gear_upkeep_neck_7.png: Lotus Necklace (necklace)
+gear_upkeep_neck_8.png: Crystal Pendant (necklace)
+gear_upkeep_neck_9.png: Star Choker (necklace)
+gear_upkeep_wrist_1.png: Bead Bracelet (bracelet)
+gear_upkeep_wrist_2.png: Bangle (bracelet)
+gear_upkeep_wrist_3.png: Ribbon Wrap (bracelet)
+gear_upkeep_wrist_4.png: Silver Cuff (bracelet)
+gear_upkeep_wrist_5.png: Prayer Bracelet (bracelet)
+gear_upkeep_wrist_6.png: Charm Bracelet (bracelet)
+gear_upkeep_wrist_7.png: Lotus Band (bracelet)
+gear_upkeep_wrist_8.png: Moonstone Bangle (bracelet)
+gear_upkeep_wrist_9.png: Crystal Cuff (bracelet)
+gear_upkeep_ring_1.png: Silver Band (ring)
+gear_upkeep_ring_2.png: Dewdrop Ring (ring)
+gear_upkeep_ring_3.png: Pearl Ring (ring)
+gear_upkeep_ring_4.png: Moonstone Ring (ring)
+gear_upkeep_ring_5.png: Lotus Ring (ring)
+gear_upkeep_ring_6.png: Healer's Ring (ring)
+gear_upkeep_ring_7.png: Opal Ring (ring)
+gear_upkeep_ring_8.png: Crystal Ring (ring)
+gear_upkeep_ring_9.png: Star Ring (ring)
+```
+
+### DPS (Craft) 1/3 (36 icons)
+
+Send: `Make these 36 icons. Materials and colors: leather, brass, steel and tools, warm brown and red accents.` then the list, then the icon style block.
+
+```
+gear_craft_main_1.png: Dagger (weapon)
+gear_craft_main_2.png: Hand Axe (weapon)
+gear_craft_main_3.png: Hammer (weapon)
+gear_craft_main_4.png: Short Sword (weapon)
+gear_craft_main_5.png: Spear (weapon)
+gear_craft_main_6.png: Saber (weapon)
+gear_craft_main_7.png: Shortbow (weapon)
+gear_craft_main_8.png: Scimitar (weapon)
+gear_craft_main_9.png: Katar (weapon)
+gear_craft_off_1.png: Toolbelt (off-hand)
+gear_craft_off_2.png: Throwing Knives (off-hand)
+gear_craft_off_3.png: Chisel Set (off-hand)
+gear_craft_off_4.png: Quiver (off-hand)
+gear_craft_off_5.png: Parrying Dagger (off-hand)
+gear_craft_off_6.png: Spare Hammer (off-hand)
+gear_craft_off_7.png: Grapple Hook (off-hand)
+gear_craft_off_8.png: Bracer Blade (off-hand)
+gear_craft_off_9.png: Main Gauche (off-hand)
+gear_craft_head_1.png: Cap (headgear)
+gear_craft_head_2.png: Bandana (headgear)
+gear_craft_head_3.png: Headband (headgear)
+gear_craft_head_4.png: Leather Hood (headgear)
+gear_craft_head_5.png: Skullcap (headgear)
+gear_craft_head_6.png: Goggles (headgear)
+gear_craft_head_7.png: Tricorn (headgear)
+gear_craft_head_8.png: Feathered Hat (headgear)
+gear_craft_head_9.png: Mask (headgear)
+gear_craft_body_1.png: Jerkin (body armor)
+gear_craft_body_2.png: Work Coat (body armor)
+gear_craft_body_3.png: Leather Vest (body armor)
+gear_craft_body_4.png: Hide Armor (body armor)
+gear_craft_body_5.png: Doublet (body armor)
+gear_craft_body_6.png: Studded Leather (body armor)
+gear_craft_body_7.png: Duster (body armor)
+gear_craft_body_8.png: Brigand Coat (body armor)
+gear_craft_body_9.png: Longcoat (body armor)
+```
+
+### DPS (Craft) 2/3 (27 icons)
+
+Send: `Make these 27 icons. Materials and colors: leather, brass, steel and tools, warm brown and red accents.` then the list, then the icon style block.
+
+```
+gear_craft_hands_1.png: Work Gloves (gloves)
+gear_craft_hands_2.png: Grips (gloves)
+gear_craft_hands_3.png: Leather Gloves (gloves)
+gear_craft_hands_4.png: Fingerless Gloves (gloves)
+gear_craft_hands_5.png: Riding Gloves (gloves)
+gear_craft_hands_6.png: Studded Gloves (gloves)
+gear_craft_hands_7.png: Archer's Gloves (gloves)
+gear_craft_hands_8.png: Bracers (gloves)
+gear_craft_hands_9.png: Gauntlets of Craft (gloves)
+gear_craft_legs_1.png: Work Pants (leg armor)
+gear_craft_legs_2.png: Breeches (leg armor)
+gear_craft_legs_3.png: Leather Trousers (leg armor)
+gear_craft_legs_4.png: Cargo Trousers (leg armor)
+gear_craft_legs_5.png: Hide Leggings (leg armor)
+gear_craft_legs_6.png: Chaps (leg armor)
+gear_craft_legs_7.png: Riding Pants (leg armor)
+gear_craft_legs_8.png: Studded Breeches (leg armor)
+gear_craft_legs_9.png: Leg Wraps (leg armor)
+gear_craft_feet_1.png: Work Boots (footwear)
+gear_craft_feet_2.png: Boots (footwear)
+gear_craft_feet_3.png: Soft Boots (footwear)
+gear_craft_feet_4.png: Trail Boots (footwear)
+gear_craft_feet_5.png: Buckled Boots (footwear)
+gear_craft_feet_6.png: Riding Boots (footwear)
+gear_craft_feet_7.png: Steel-toe Boots (footwear)
+gear_craft_feet_8.png: Hunter's Boots (footwear)
+gear_craft_feet_9.png: Treads (footwear)
+```
+
+### DPS (Craft) 3/3 (36 icons)
+
+Send: `Make these 36 icons. Materials and colors: leather, brass, steel and tools, warm brown and red accents.` then the list, then the icon style block.
+
+```
+gear_craft_ears_1.png: Copper Cuff (earrings)
+gear_craft_ears_2.png: Steel Studs (earrings)
+gear_craft_ears_3.png: Hoop (earrings)
+gear_craft_ears_4.png: Bolt Studs (earrings)
+gear_craft_ears_5.png: Fang Earring (earrings)
+gear_craft_ears_6.png: Gear Earring (earrings)
+gear_craft_ears_7.png: Feather Hoop (earrings)
+gear_craft_ears_8.png: Flint Drops (earrings)
+gear_craft_ears_9.png: Ruby Studs (earrings)
+gear_craft_neck_1.png: Leather Cord (necklace)
+gear_craft_neck_2.png: Whistle (necklace)
+gear_craft_neck_3.png: Tooth Charm (necklace)
+gear_craft_neck_4.png: Key Chain (necklace)
+gear_craft_neck_5.png: Cog Pendant (necklace)
+gear_craft_neck_6.png: Fang Necklace (necklace)
+gear_craft_neck_7.png: Compass Pendant (necklace)
+gear_craft_neck_8.png: Talisman (necklace)
+gear_craft_neck_9.png: Ruby Pendant (necklace)
+gear_craft_wrist_1.png: Tape Wrap (bracelet)
+gear_craft_wrist_2.png: Cord Bracelet (bracelet)
+gear_craft_wrist_3.png: Leather Bracer (bracelet)
+gear_craft_wrist_4.png: Rope Bracelet (bracelet)
+gear_craft_wrist_5.png: Copper Bangle (bracelet)
+gear_craft_wrist_6.png: Studded Band (bracelet)
+gear_craft_wrist_7.png: Wristguard (bracelet)
+gear_craft_wrist_8.png: Gear Cuff (bracelet)
+gear_craft_wrist_9.png: Ruby Cuff (bracelet)
+gear_craft_ring_1.png: Copper Band (ring)
+gear_craft_ring_2.png: Steel Ring (ring)
+gear_craft_ring_3.png: Knot Ring (ring)
+gear_craft_ring_4.png: Flint Ring (ring)
+gear_craft_ring_5.png: Gear Ring (ring)
+gear_craft_ring_6.png: Spur Ring (ring)
+gear_craft_ring_7.png: Fang Ring (ring)
+gear_craft_ring_8.png: Hunter's Band (ring)
+gear_craft_ring_9.png: Ruby Ring (ring)
+```
+
+## B. Gathering nodes (30 sprites, 1 batch per 2 worlds or all at once)
+
+Three looks per discipline per world. The looks are only for variety: they never hint at quality, so draw all three at the same size and level of richness.
+
+Send: `Make these gathering-node sprites, each a single object on a transparent background, three-quarter view, sitting on the ground:` then the list, then the icon style block.
+
+```
+node_1_mine_1.png: Briarhollow Thicket (bright forest) mining node, a rock outcrop with a visible vein of copper ore and mossy stone, pale quartz
+node_1_mine_2.png: Briarhollow Thicket (bright forest) mining node, a cluster of crystals of copper ore and mossy stone, pale quartz growing from stone
+node_1_mine_3.png: Briarhollow Thicket (bright forest) mining node, a cracked boulder with copper ore and mossy stone, pale quartz glinting in the cracks
+node_1_harvest_1.png: Briarhollow Thicket (bright forest) harvesting node, a round bush heavy with dewcap herbs, briar twigs, honey-amber
+node_1_harvest_2.png: Briarhollow Thicket (bright forest) harvesting node, a patch of tall plants and flowers: dewcap herbs, briar twigs, honey-amber
+node_1_harvest_3.png: Briarhollow Thicket (bright forest) harvesting node, a fallen mossy log with dewcap herbs, briar twigs, honey-amber growing on it
+node_2_mine_1.png: Saltglass Shore (beach and tidepools) mining node, a rock outcrop with a visible vein of sea salt crust, sea-green tideglass, brine
+node_2_mine_2.png: Saltglass Shore (beach and tidepools) mining node, a cluster of crystals of sea salt crust, sea-green tideglass, brine growing from stone
+node_2_mine_3.png: Saltglass Shore (beach and tidepools) mining node, a cracked boulder with sea salt crust, sea-green tideglass, brine glinting in the cracks
+node_2_harvest_1.png: Saltglass Shore (beach and tidepools) harvesting node, a round bush heavy with driftwood, sea kelp, pearls
+node_2_harvest_2.png: Saltglass Shore (beach and tidepools) harvesting node, a patch of tall plants and flowers: driftwood, sea kelp, pearls
+node_2_harvest_3.png: Saltglass Shore (beach and tidepools) harvesting node, a fallen mossy log with driftwood, sea kelp, pearls growing on it
+node_3_mine_1.png: Ashen Quarry (fire, slag and machines) mining node, a rock outcrop with a visible vein of glimmer ore, gray quarrystone, glowing emberstone
+node_3_mine_2.png: Ashen Quarry (fire, slag and machines) mining node, a cluster of crystals of glimmer ore, gray quarrystone, glowing emberstone growing from stone
+node_3_mine_3.png: Ashen Quarry (fire, slag and machines) mining node, a cracked boulder with glimmer ore, gray quarrystone, glowing emberstone glinting in the cracks
+node_3_harvest_1.png: Ashen Quarry (fire, slag and machines) harvesting node, a round bush heavy with ash-gray blooms, cinders, glowing emberroot
+node_3_harvest_2.png: Ashen Quarry (fire, slag and machines) harvesting node, a patch of tall plants and flowers: ash-gray blooms, cinders, glowing emberroot
+node_3_harvest_3.png: Ashen Quarry (fire, slag and machines) harvesting node, a fallen mossy log with ash-gray blooms, cinders, glowing emberroot growing on it
+node_4_mine_1.png: Gloamwood (moonlit haunted forest) mining node, a rock outcrop with a visible vein of dark bog iron, violet duskstone, pale moonquartz
+node_4_mine_2.png: Gloamwood (moonlit haunted forest) mining node, a cluster of crystals of dark bog iron, violet duskstone, pale moonquartz growing from stone
+node_4_mine_3.png: Gloamwood (moonlit haunted forest) mining node, a cracked boulder with dark bog iron, violet duskstone, pale moonquartz glinting in the cracks
+node_4_harvest_1.png: Gloamwood (moonlit haunted forest) harvesting node, a round bush heavy with purple gloamcap mushrooms, ironwood, moonsilk
+node_4_harvest_2.png: Gloamwood (moonlit haunted forest) harvesting node, a patch of tall plants and flowers: purple gloamcap mushrooms, ironwood, moonsilk
+node_4_harvest_3.png: Gloamwood (moonlit haunted forest) harvesting node, a fallen mossy log with purple gloamcap mushrooms, ironwood, moonsilk growing on it
+node_5_mine_1.png: Shattered Spire (crystal and starry void) mining node, a rock outcrop with a visible vein of sky-blue glass, prism sand, starcrystal
+node_5_mine_2.png: Shattered Spire (crystal and starry void) mining node, a cluster of crystals of sky-blue glass, prism sand, starcrystal growing from stone
+node_5_mine_3.png: Shattered Spire (crystal and starry void) mining node, a cracked boulder with sky-blue glass, prism sand, starcrystal glinting in the cracks
+node_5_harvest_1.png: Shattered Spire (crystal and starry void) harvesting node, a round bush heavy with pale starbloom flowers, dark voidmoss, violet rift petals
+node_5_harvest_2.png: Shattered Spire (crystal and starry void) harvesting node, a patch of tall plants and flowers: pale starbloom flowers, dark voidmoss, violet rift petals
+node_5_harvest_3.png: Shattered Spire (crystal and starry void) harvesting node, a fallen mossy log with pale starbloom flowers, dark voidmoss, violet rift petals growing on it
+```
+
+## C. Heroes who wear their gear (pilot, 9 images)
+
+Goal: equipped gear shows on your hero in battle. A whole sprite per gear combination is impossible (thousands), so the plan is layers: a bare hero, plus a separate weapon and helmet the game places in the hero's hand and on their head for each pose. ChatGPT may struggle to line layers up, so this pilot tests it on one hero before we commit to the full set. If it works, round 6 covers every hero, all weapon types, headgear and body outfits.
+
+Attach `hero_father_idle.png` and `hero_father_attack.png` as reference. Send each line as its own message, ending with the hero style block from the top of this file.
+
+```
+hero_father_base_idle.png: the same father knight, same pose and size as the attached idle sprite, but EMPTY-HANDED (no sword, no shield) and BAREHEADED (no helmet, short brown hair visible). Right hand closed in a loose fist where the sword grip was. Facing left.
+hero_father_base_attack.png: the same father knight, same pose and size as the attached attack sprite, EMPTY-HANDED and BAREHEADED, fist where the sword grip was. Facing left.
+held_hearth_main_1.png: a steel longsword ALONE, no hand, drawn at the same scale it would be in the hero's hand, pointing straight UP, grip at the exact center of the image.
+held_hearth_main_2.png: a steel warhammer ALONE, same scale, pointing straight UP, grip at the exact center of the image.
+held_hearth_main_5.png: a steel halberd ALONE, same scale, pointing straight UP, grip at the exact center of the image.
+helm_hearth_head_1.png: a steel nasal helm ALONE, sized to fit the hero's head, seen from the same three-quarter angle as the hero, facing left, centered.
+helm_hearth_head_3.png: a steel bascinet with open face ALONE, same size and angle, centered.
+helm_hearth_head_8.png: a great helm ALONE, same size and angle, centered.
+shield_hearth_off_1.png: a kite shield ALONE, same scale as in the hero's hand, front facing left, centered.
+```
+
+Send me the zip. I'll measure where the hand and head sit in each pose, assemble the layers, and show you screenshots before we commit to the full set.
