@@ -16,7 +16,7 @@ export function ArtIcon({ kind, k, size = 24, style, dim }: { kind: ArtKind; k: 
   if (!hasArt(kind, k)) return null;
   return (
     <img src={artUrl(kind, k)} alt="" draggable={false} width={size} height={size}
-      style={{ width: size, height: size, flex: 'none', display: 'block', objectFit: 'contain', imageRendering: size >= 64 ? 'pixelated' : 'auto', filter: dim ? 'grayscale(1) brightness(.6)' : undefined, ...style }} />
+      style={{ width: size, height: size, flex: 'none', display: 'block', objectFit: 'contain', filter: dim ? 'grayscale(1) brightness(.6)' : undefined, ...style }} />
   );
 }
 

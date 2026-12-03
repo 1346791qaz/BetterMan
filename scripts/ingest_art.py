@@ -22,7 +22,10 @@ ROOT = os.path.join(os.path.dirname(__file__), '..')
 OUT = os.path.join(ROOT, 'public', 'art', 'v2')
 
 HEROES = ['husband', 'father', 'janitor', 'hygienist', 'carpenter', 'gardener', 'hearth', 'upkeep', 'craft']
-HERO_IDLE_H = 60  # pixels tall at 1x (shown at 2x)
+HERO_IDLE_H = 60  # display height in CSS pixels at 1x (shown at 2x)
+# Sprites are stored at RES x their 1x size and drawn smoothly, so the painted detail survives on phone screens.
+# The manifest keeps 1x sizes, so layout is unchanged.
+RES = 3
 MONSTERS = {  # key -> pixel height at 1x, by size class (optional: until a file exists the game borrows a tinted sprite)
     'thistle_wasp': 38,
     'mossback_toad': 56,
@@ -164,6 +167,18 @@ def clean(img, strict=False):
 
 
 def fit(img, scale):
+    """Crop and scale to RES x the 1x size. Smooth (Lanczos) with full colour and soft edges; no palette crush."""
+    bbox = img.getchannel('A').getbbox()
+    img = img.crop(bbox)
+    w, h = max(1, round(img.width * scale * RES)), max(1, round(img.height * scale * RES))
+    if (w, h) != img.size:
+        img = img.resize((w, h), Image.LANCZOS)
+    a = img.getchannel('A').point(lambda v: 0 if v < 24 else v)
+    img.putalpha(a)
+    return img
+
+
+def fit_pixel(img, scale):
     bbox = img.getchannel('A').getbbox()
     img = img.crop(bbox)
     w, h = max(1, round(img.width * scale)), max(1, round(img.height * scale))
@@ -177,11 +192,14 @@ def fit(img, scale):
     return out
 
 
-def save(img, *parts):
+def save(img, *parts, res=1):
     p = os.path.join(OUT, *parts)
     os.makedirs(os.path.dirname(p), exist_ok=True)
+    w, h = img.size
+    if img.mode == 'RGBA':  # 256-colour palette with alpha: near-lossless, a fraction of the size
+        img = img.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     img.save(p, optimize=True)
-    return {'w': img.width, 'h': img.height}
+    return {'w': round(w / res), 'h': round(h / res)}
 
 
 def icons(meta):
@@ -191,15 +209,14 @@ def icons(meta):
         if kind not in ('crate', 'emblem', 'gear', 'weapon', 'mat', 'node') or not f.endswith('.png'):
             continue
         key = f[len(kind) + 1:-4]
-        size = 128 if f == 'crate_open_burst.png' else 96 if kind in ('crate', 'node') else 64
+        size = 2 * (128 if f == 'crate_open_burst.png' else 96 if kind in ('crate', 'node') else 64)  # 2x for sharp phone screens
         img = Image.open(os.path.join(SRC, f)).convert('RGBA')
         img = img.crop(img.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
         side = max(img.size)
         sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
         sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
         out = sq.resize((size, size), Image.LANCZOS)
-        if f != 'crate_open_burst.png':
-            out.putalpha(out.getchannel('A').point(lambda v: 255 if v > 100 else 0))
+        out.putalpha(out.getchannel('A').point(lambda v: 0 if v < 24 else v))
         save(out, 'icons', kind, f'{key}.png')
         keys = meta['icons'].setdefault(kind, [])
         if key not in keys:
@@ -233,7 +250,7 @@ def looks(meta):
             if k != key or t == 't3':
                 continue
             pose = 'attack' if pose == 'cast' else pose
-            meta['heroes'].setdefault(f'{key}_{t}', {})[pose] = save(fit(clean(padded(os.path.join(SRC, f))), scale), 'heroes', f'{key}_{t}_{pose}.png')
+            meta['heroes'].setdefault(f'{key}_{t}', {})[pose] = save(fit(clean(padded(os.path.join(SRC, f))), scale), 'heroes', f'{key}_{t}_{pose}.png', res=RES)
 
 
 def main():
@@ -265,7 +282,7 @@ def main():
             if pose != 'idle' and img.size != Image.open(os.path.join(SRC, f'hero_{key}_idle.png')).size:
                 s = img.size[0] / Image.open(os.path.join(SRC, f'hero_{key}_idle.png')).size[0]
                 img = img.resize((round(img.width / s), round(img.height / s)), Image.LANCZOS)
-            poses['attack' if pose == 'cast' else pose] = save(fit(img, scale * POSE_FIX.get((key, pose), 1)), 'heroes', f'{key}_{"attack" if pose == "cast" else pose}.png')
+            poses['attack' if pose == 'cast' else pose] = save(fit(img, scale * POSE_FIX.get((key, pose), 1)), 'heroes', f'{key}_{"attack" if pose == "cast" else pose}.png', res=RES)
         meta['heroes'][key] = poses
     for key, target in MONSTERS.items():
         if not os.path.exists(os.path.join(SRC, f'monster_{key}.png')):
@@ -274,7 +291,7 @@ def main():
         if key in FLIP:
             img = img.transpose(Image.FLIP_LEFT_RIGHT)
         b = img.getchannel('A').getbbox()
-        meta['monsters'][key] = save(fit(img, target / (b[3] - b[1])), 'monsters', f'{key}.png')
+        meta['monsters'][key] = save(fit(img, target / (b[3] - b[1])), 'monsters', f'{key}.png', res=RES)
     for key in BACKGROUNDS:
         img = Image.open(os.path.join(SRC, f'bg_{key}.png')).convert('RGB').resize((256, 256), Image.BOX)
         img = img.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')

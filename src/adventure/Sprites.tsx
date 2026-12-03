@@ -8,7 +8,7 @@ type PoseMap = Partial<Record<Pose, { w: number; h: number }>>;
 const HEROES = art.heroes as Record<string, PoseMap>;
 /** The sprite set to use: the exact look if its art exists, else the hero's original look, else the Tank. */
 const heroKey = (hero: string) => (hero in HEROES ? hero : hero.replace(/_t\d$/, '') in HEROES ? hero.replace(/_t\d$/, '') : 'hearth');
-const SCALE = 2; // whole-number scale keeps pixels crisp
+const SCALE = 2; // sprite sizes in the manifest are 1x; files are stored at higher resolution and drawn smoothly
 
 /** A hero sprite (generated art set). Anchor: bottom center. */
 export function HeroSprite({ hero, pose, scale = SCALE, style, breathe }: { hero: string; pose: Pose; scale?: number; style?: CSSProperties; breathe?: boolean }) {
@@ -21,7 +21,7 @@ export function HeroSprite({ hero, pose, scale = SCALE, style, breathe }: { hero
   return (
     <img src={`./art/v2/heroes/${key}_${file}.png`} alt="" draggable={false}
       className={breathe && pose === 'idle' ? 'breathe' : undefined}
-      style={{ width: p.w * scale, height: p.h * scale, imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...style }} />
+      style={{ width: p.w * scale, height: p.h * scale, imageRendering: 'auto', display: 'block', transformOrigin: 'bottom center', ...style }} />
   );
 }
 
@@ -45,7 +45,7 @@ export function MonsterSprite({ id, scale = SCALE, style, breathe, glow }: { id:
   const tint = filters ? { filter: filters } : undefined;
   return (
     <img src={`./art/v2/monsters/${file}.png`} alt="" draggable={false} className={breathe ? 'breathe' : undefined}
-      style={{ width: Math.round(m.w * scale * k), height: Math.round(m.h * scale * k), imageRendering: 'pixelated', display: 'block', transformOrigin: 'bottom center', ...tint, ...style }} />
+      style={{ width: Math.round(m.w * scale * k), height: Math.round(m.h * scale * k), imageRendering: 'auto', display: 'block', transformOrigin: 'bottom center', ...tint, ...style }} />
   );
 }
 

@@ -437,7 +437,7 @@
    "h": 44
   },
   "lullaby_shade": {
-   "w": 38,
+   "w": 39,
    "h": 44
   },
   "mother_of_moths": {
@@ -634,15 +634,6 @@
   ],
   "gear": [
    "body",
-   "ears",
-   "feet",
-   "hands",
-   "head",
-   "legs",
-   "neck",
-   "off",
-   "ring",
-   "wrist",
    "craft_body_1",
    "craft_body_2",
    "craft_body_3",
@@ -742,6 +733,10 @@
    "craft_wrist_7",
    "craft_wrist_8",
    "craft_wrist_9",
+   "ears",
+   "feet",
+   "hands",
+   "head",
    "hearth_body_1",
    "hearth_body_2",
    "hearth_body_3",
@@ -841,6 +836,10 @@
    "hearth_wrist_7",
    "hearth_wrist_8",
    "hearth_wrist_9",
+   "legs",
+   "neck",
+   "off",
+   "ring",
    "upkeep_body_1",
    "upkeep_body_2",
    "upkeep_body_3",
@@ -939,7 +938,8 @@
    "upkeep_wrist_6",
    "upkeep_wrist_7",
    "upkeep_wrist_8",
-   "upkeep_wrist_9"
+   "upkeep_wrist_9",
+   "wrist"
   ],
   "mat": [
    "antler",
@@ -973,23 +973,6 @@
    "thornhide",
    "voidglass"
   ],
-  "weapon": [
-   "bard",
-   "ember",
-   "guardian",
-   "pilgrim",
-   "purifier",
-   "sage",
-   "scholar",
-   "shepherd",
-   "steward",
-   "tidewarden",
-   "tinker",
-   "verdant",
-   "vowkeeper",
-   "wellspring",
-   "woodwright"
-  ],
   "node": [
    "1_harvest_1",
    "1_harvest_2",
@@ -1021,6 +1004,23 @@
    "5_mine_1",
    "5_mine_2",
    "5_mine_3"
+  ],
+  "weapon": [
+   "bard",
+   "ember",
+   "guardian",
+   "pilgrim",
+   "purifier",
+   "sage",
+   "scholar",
+   "shepherd",
+   "steward",
+   "tidewarden",
+   "tinker",
+   "verdant",
+   "vowkeeper",
+   "wellspring",
+   "woodwright"
   ]
  }
 }
