@@ -186,6 +186,13 @@ export const MATERIALS: { key: string; name: string; band: number; rarity: numbe
   { key: 'voidglass', name: 'Voidglass', band: 5, rarity: 0, color: '#6050a0' },
   { key: 'echo', name: 'Echo Fragment', band: 5, rarity: 1, color: '#a0a0d0' },
   { key: 'sovtear', name: "Sovereign's Tear", band: 5, rarity: 2, color: '#7fd3ff' },
+  // Elemental shards (band 0: no world of their own). Dropped by creatures of that element; used to imbue gear.
+  { key: 'shard_fire', name: 'Ember Shard', band: 0, rarity: 1, color: '#ff8a4c' },
+  { key: 'shard_water', name: 'Tide Shard', band: 0, rarity: 1, color: '#5ab8ff' },
+  { key: 'shard_earth', name: 'Stone Shard', band: 0, rarity: 1, color: '#c9a36a' },
+  { key: 'shard_storm', name: 'Gale Shard', band: 0, rarity: 1, color: '#e6e15a' },
+  { key: 'shard_light', name: 'Dawn Shard', band: 0, rarity: 1, color: '#fff2b0' },
+  { key: 'shard_arcane', name: 'Rune Shard', band: 0, rarity: 1, color: '#b78cff' },
 ];
 export const materialOf = (k: string) => MATERIALS.find((m) => m.key === k);
 

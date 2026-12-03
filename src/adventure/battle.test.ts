@@ -151,3 +151,27 @@ describe('level sync', () => {
     expect(synced.mag + synced.maxMp).toBeLessThan(raw.mag + raw.maxMp);
   });
 });
+
+describe('elemental gear', () => {
+  it('imbued weapons attack with the element and imbued armor resists it', async () => {
+    const { newGame, generateItem } = await import('../game/engine');
+    const { STARTER_JOBS, STARTER_BOONS } = await import('../game/data');
+    const { imbueItem } = await import('../game/craft');
+    const { heroFromJob } = await import('./run');
+    const { rng } = await import('../game/core');
+    const s = newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: new Date('2026-12-01T12:00:00') });
+    const job = s.jobs.find((j) => j.group === 'craft')!;
+    job.exp = 5000;
+    const w = generateItem(rng(2), job, 1, 1, 'main', 1); delete w.el;
+    const b = generateItem(rng(3), job, 1, 4, 'body', 1); delete b.el;
+    s.items.push(w, b);
+    s.equipped[job.id] = { main: w.id, body: b.id };
+    expect(typeof imbueItem(s, w.id, 'water')).toBe('string'); // no shards yet
+    s.materials.shard_water = 10; s.materials.shard_fire = 10; s.materials.dewcap = 5; s.materials.briar = 5; s.materials.honeyamber = 5; s.hero.crowns = 1000;
+    expect(imbueItem(s, w.id, 'water')).not.toBeTypeOf('string');
+    expect(imbueItem(s, b.id, 'fire')).not.toBeTypeOf('string');
+    const h = heroFromJob(s, job, 0);
+    expect(h.wel).toBe('water');
+    expect(h.res?.fire).toBeCloseTo(0.15);
+  });
+});

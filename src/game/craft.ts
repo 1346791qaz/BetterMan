@@ -2,6 +2,7 @@ import { clampRarity, jobLevel, rng, RARITY_NAMES } from './core';
 import { CONSUMABLES, MATERIALS, TIER_LEVELS, tierForLevel, TRAITS } from './data';
 import { bonuses, fortuneUpgradeChance, generateItem, jobById } from './engine';
 import type { GameState, Group, Item, Rarity, Slot } from './types';
+import { ELEMENT_INFO, shardOf, type Element } from '../adventure/elements';
 import { crackChance, CRACKS_TO_SHATTER, DUR_MAX, maxDur, needsRepair } from './wear';
 
 /**
@@ -34,13 +35,14 @@ const bandMats = (tier: number) => {
   return MATERIALS.filter((m) => m.band === band).map((m) => m.key);
 };
 
-export function gearCost(slot: Slot, tier: number): Cost {
+export function gearCost(slot: Slot, tier: number, el?: Element): Cost {
   const m = bandMats(tier);
   const half = Math.ceil(tier / 2);
-  if (benchGroup(slot) === 'hearth') {
-    return { materials: { [m[0]]: 2 + half, [m[3]]: 2, [m[2]]: tier >= 3 ? 2 : 1 }, crowns: 25 + 25 * tier };
-  }
-  return { materials: { [m[1]]: 2 + half, [m[4]]: 1, [m[2]]: 1 }, crowns: 30 + 30 * tier };
+  const c: Cost = benchGroup(slot) === 'hearth'
+    ? { materials: { [m[0]]: 2 + half, [m[3]]: 2, [m[2]]: tier >= 3 ? 2 : 1 }, crowns: 25 + 25 * tier }
+    : { materials: { [m[1]]: 2 + half, [m[4]]: 1, [m[2]]: 1 }, crowns: 30 + 30 * tier };
+  if (el) c.materials[shardOf(el)] = 2 + half; // forging an element in costs shards of it
+  return c;
 }
 
 export function upgradeCost(it: Item): Cost {
@@ -68,18 +70,19 @@ function pay(s: GameState, c: Cost) {
 const log = (s: GameState, text: string) => s.journal.unshift({ at: Date.now(), kind: 'craft', text });
 
 /** Craft a piece of gear for a job. Crafted gear is always Uncommon or better. */
-export function craftGear(s: GameState, jobId: string, slot: Slot, tier: number, seed: number): Item | string {
+export function craftGear(s: GameState, jobId: string, slot: Slot, tier: number, seed: number, el?: Element): Item | string {
   const job = jobById(s, jobId);
   if (!job) return 'Unknown job.';
   const g = benchGroup(slot);
   if (tier < 1 || tier > maxCraftTier(s, g)) return 'Your workshop cannot craft that tier yet.';
-  const cost = gearCost(slot, tier);
+  const cost = gearCost(slot, tier, el);
   if (!canAfford(s, cost)) return 'Not enough materials or Crowns.';
   pay(s, cost);
   const r = rng(seed);
   let rarity = r.weighted<Rarity>([[1, 60], [2, 30], [3, 9], [4, 1]]);
   if (rarity < 4 && r.chance(fortuneUpgradeChance(bonuses(s).fortune))) rarity = clampRarity(rarity + 1);
   const it = generateItem(r, job, TIER_LEVELS[tier - 1], rarity, slot, tier);
+  if (el) it.el = el;
   s.items.push(it);
   log(s, `Crafted ${it.name} (${RARITY_NAMES[it.rarity]}) for ${job.name}.`);
   return it;
@@ -109,6 +112,23 @@ export function upgradeItem(s: GameState, itemId: string, keepTrait: number, see
   }
   Object.assign(it, { rarity: fresh.rarity, ilvl: fresh.ilvl, stats: fresh.stats, traits: fresh.traits });
   log(s, `Upgraded ${it.name} to ${RARITY_NAMES[it.rarity]}.`);
+  return it;
+}
+
+/** Imbue gear with an element (replacing any it has). Weapons then attack with it; other gear resists it. */
+export function imbueCost(it: Item, el: Element): Cost {
+  return { materials: { [shardOf(el)]: 2 + it.rarity, [bandMats(it.tier)[2]]: 1 }, crowns: 40 * it.tier };
+}
+export function imbueItem(s: GameState, itemId: string, el: Element): Item | string {
+  const it = s.items.find((x) => x.id === itemId);
+  if (!it) return 'Item not found.';
+  if (it.el === el) return `Already ${ELEMENT_INFO[el].name}.`;
+  if (maxCraftTier(s, 'craft') < it.tier) return 'A Craft job needs a higher level to imbue this.';
+  const cost = imbueCost(it, el);
+  if (!canAfford(s, cost)) return 'Not enough materials or Crowns.';
+  pay(s, cost);
+  it.el = el;
+  log(s, `Imbued ${it.name} with ${ELEMENT_INFO[el].name}.`);
   return it;
 }
 

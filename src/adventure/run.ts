@@ -8,6 +8,7 @@ import { makeEnemy, makeHero, newBattle, recover, type Battle, type Unit } from 
 import { CREATURES, ZONES, type Zone } from './data';
 import { ROLE_COST } from './bestiary';
 import { SUB_DIFF } from './difficulty';
+import { PIECE_RESIST, RESIST_CAP, shardOf, type Element } from './elements';
 
 export interface Loot { crowns: number; materials: Record<string, number> }
 export interface Fight { keys: string[]; level: number; elite?: number; boss?: boolean; diff?: number }
@@ -58,13 +59,17 @@ export function heroFromJob(s: GameState, job: Job, idx: number, cap?: number) {
   const real = jobLevel(job.exp).level;
   const level = syncedLevel(job, cap);
   const stats: Record<string, number> = {};
+  let wel: Element | undefined;
+  const res: Partial<Record<Element, number>> = {};
   for (const it of equippedItems(s, job.id)) {
     if (isBroken(it)) continue; // broken gear gives nothing
+    if (it.el && it.slot === 'main') wel = it.el;
+    else if (it.el) res[it.el] = Math.min(RESIST_CAP, (res[it.el] ?? 0) + PIECE_RESIST[it.rarity]);
     // Synced heroes keep their gear, but gear above the cap is scaled down to it.
     const k = level < real && it.ilvl > syncIlvl(level) ? ilvlBudget(syncIlvl(level)) / ilvlBudget(it.ilvl) : 1;
     for (const [key, v] of Object.entries(it.stats)) stats[key] = (stats[key] ?? 0) + Math.max(v > 0 ? 1 : 0, Math.round(v * k));
   }
-  const hero = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level, stats, skills: job.skills }, idx);
+  const hero = makeHero({ jobId: job.id, name: job.name, group: job.group, theme: job.theme, level, stats, skills: job.skills, wel, res }, idx);
   if (level < real) hero.synced = real;
   return hero;
 }
@@ -161,6 +166,10 @@ export function fightLoot(run: Run): Loot {
   const got: Loot = { crowns: 0, materials: {} };
   for (const e of run.battle.units.filter((u) => u.side === 'enemy')) {
     got.crowns += (r.int(6, 14) + run.level * 2) * (e.elite ? 2 : 1);
+    if (e.el && r.chance(e.elite || e.creature && CREATURES[e.creature].boss ? 0.6 : 0.12)) {
+      const k = shardOf(e.el);
+      got.materials[k] = (got.materials[k] ?? 0) + 1;
+    }
     if (r.chance(e.elite ? 1 : 0.45)) {
       const pool = MATERIALS.filter((m) => z.materials.includes(m.key) && m.rarity <= (isBossFight(run) ? 2 : 1));
       const m = r.pick(pool);

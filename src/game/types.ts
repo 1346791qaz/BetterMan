@@ -55,6 +55,7 @@ export interface Item {
   name: string;
   stats: Record<string, number>;
   traits: TraitRoll[];
+  el?: import('../adventure/elements').Element; // weapon: attacks take this element; other gear: resists it
   obtainedAt: number;
   dur?: number; // durability; missing = full
   maxDur?: number; // shrinks with each crack; missing = DUR_MAX

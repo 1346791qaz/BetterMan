@@ -1,4 +1,5 @@
 import { skillsUnlockedAt } from '../adventure/skills';
+import { ELEMENT_DROP, ELEMENTS } from '../adventure/elements';
 import {
   addDays, dueByDate, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, newSeed, rng, uid, weekKey, weekday,
   RARITY_NAMES, type Rng,
@@ -648,10 +649,11 @@ export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, sl
     traits.push({ key: td.key, value: td.min });
   }
   const theme = themeOf(job.theme);
+  const el = r.chance(ELEMENT_DROP[rarity]) ? r.pick(ELEMENTS) : undefined;
   return {
     id: uid(), jobId: job.id, slot: sd.slot, tier: t, rarity, ilvl,
     name: `${theme.sets[t - 1]} ${theme.nouns[sd.base]}`,
-    stats, traits, obtainedAt: at,
+    stats, traits, obtainedAt: at, ...(el ? { el } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { ELEMENT_INFO, PIECE_RESIST } from '../adventure/elements';
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
@@ -161,6 +162,11 @@ export function ItemCard({ item, job, compare, equipped }: { item: Item; job?: J
           </div>
         );
       })}
+      {item.el && (
+        <div className="small" style={{ color: ELEMENT_INFO[item.el].color, fontWeight: 600 }}>
+          {item.slot === 'main' ? `${ELEMENT_INFO[item.el].name} weapon: attacks deal ${ELEMENT_INFO[item.el].name} damage` : `Resists ${ELEMENT_INFO[item.el].name} ${Math.round(PIECE_RESIST[item.rarity] * 100)}%`}
+        </div>
+      )}
       {item.traits.length > 0 && (
         <div className="col" style={{ gap: 4, borderTop: '1px solid rgba(170,210,255,.25)', paddingTop: 8 }}>
           {item.traits.map((t, i) => {

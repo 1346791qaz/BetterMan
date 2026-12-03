@@ -1,3 +1,4 @@
+import { ELEMENT_INFO } from '../adventure/elements';
 import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { jobLevel, RARITY_COLORS } from '../game/core';
@@ -34,6 +35,7 @@ export function ItemTile({ item, theme, onClick, better, locked, equipped }: { i
       {locked && <span style={{ position: 'absolute', top: 3, right: 3, display: 'flex' }}><Icon name="lock" size={13} color="#f2a36b" /></span>}
       {isBroken(item) && <span style={{ position: 'absolute', top: 2, left: 4, fontSize: 9, fontWeight: 800, color: '#f26b6b', textShadow: '0 1px 2px #000' }}>BROKEN</span>}
       {equipped && <span style={{ position: 'absolute', top: 2, left: 4, fontSize: 9, fontWeight: 800, color: '#ffe27a', textShadow: '0 1px 2px #000' }}>ON</span>}
+      {item.el && <span title={ELEMENT_INFO[item.el].name} style={{ position: 'absolute', bottom: 4, left: 4, width: 9, height: 9, borderRadius: 5, background: ELEMENT_INFO[item.el].color, boxShadow: '0 0 4px #000' }} />}
     </button>
   );
 }

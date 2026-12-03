@@ -73,3 +73,10 @@ export function setWorldOf(key: string, world: number) {
   affinity[key] = OVERRIDE[key] ?? WORLD[world];
 }
 export const creatureElement = (key: string): Aff => affinity[key] ?? WORLD[0];
+
+export const shardOf = (el: Element) => `shard_${el}`;
+/** Resistance one armor piece of this rarity gives against its element. */
+export const PIECE_RESIST = [0.06, 0.08, 0.1, 0.12, 0.15];
+export const RESIST_CAP = 0.5;
+/** Chance a freshly generated item comes with an element, by rarity. */
+export const ELEMENT_DROP = [0.1, 0.15, 0.2, 0.3, 0.4];
