@@ -245,12 +245,14 @@ def looks(meta):
             ref = next(os.path.join(SRC, f) for f in files if f.startswith(f'hero_{key}_') and f.endswith('_idle.png'))
         rb = clean(padded(ref)).getchannel('A').getbbox()
         scale = HERO_IDLE_H / (rb[3] - rb[1])
+        # Poses drawn in a different image may be at another size: scale.json maps a file to how much larger it is.
+        sizes = json.load(open(os.path.join(SRC, 'scale.json'))) if os.path.exists(os.path.join(SRC, 'scale.json')) else {}
         for f in files:
             _, k, t, pose = f[:-4].split('_')
             if k != key or t == 't3':
                 continue
             pose = 'attack' if pose == 'cast' else pose
-            meta['heroes'].setdefault(f'{key}_{t}', {})[pose] = save(fit(clean(padded(os.path.join(SRC, f))), scale), 'heroes', f'{key}_{t}_{pose}.png', res=RES)
+            meta['heroes'].setdefault(f'{key}_{t}', {})[pose] = save(fit(clean(padded(os.path.join(SRC, f))), scale / sizes.get(f, 1)), 'heroes', f'{key}_{t}_{pose}.png', res=RES)
 
 
 def main():
