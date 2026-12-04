@@ -864,3 +864,320 @@ hero_father_t5_attack.png  hero_father_t5_down.png  hero_father_t5_victory.png
 ```
 
 Fixes if it drifts: "Keep his face exactly like the reference." / "Same height as the reference, feet at the same level." / "Raise the visor so his face shows."
+
+## E. Tier looks for the other 8 heroes
+
+Two prompts per hero, in order. Each is one image.
+
+1. **Lineup:** attach that hero's current idle sprite (sent with this file, e.g. `hero_husband_idle.png`).
+2. **Grid:** attach the lineup image ChatGPT just made.
+
+Use a new ChatGPT chat per hero. Send me each hero's two images when done (any order, any time). If anything overlaps, reply: "more space between the sprites, nothing touching."
+
+Last, one small fix-up for the Father so his attacks get the combat flash too.
+
+## Husband
+
+**Prompt 1 (attach `hero_husband_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a devoted young husband turned swordsman. Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Promise: an untucked plain linen shirt, patched brown trousers, worn shoes, a simple iron short sword.
+Look 2, Steadfast: a linen shirt under a brown leather vest, leather bracers, gray trousers, sturdy boots, a steel short sword, a small red rose pin.
+Look 3, current outfit: crisp white shirt with rolled cuffs, charcoal trousers, polished black boots, red rose pin, slim steel arming sword (keep exactly as the attached reference)
+Look 4, Devoted: a tailored crimson long coat with gold buttons over the white shirt, rose embroidery on the lapels, a short black cape, an engraved arming sword with a rose-gold guard.
+Look 5, Eternal Vow: a white-and-gold dress uniform with a red sash, a rose-gold shoulder guard, a long crimson cape patterned with roses, a radiant sword with a rose-gold guard glowing softly, the rose pin now glowing.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK: lunging to the left mid-swing, sword slashing forward toward an enemy on the left, with a bold combat flash: a big solid white-and-pale-blue slash arc sweeping in front of the sword, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Janitor
+
+**Prompt 1 (attach `hero_janitor_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a cheerful janitor turned cleric. Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Scrubber's: a plain gray tunic, a cleaning rag tucked in a rope belt, rolled pants, an old wooden broom with a tiny dim crystal chip tied on.
+Look 2, Sweeper's: a blue apron with pockets over a gray tunic, yellow rubber gloves, blue bandana, a broom-staff with a small pale blue crystal.
+Look 3, current outfit: blue work apron over gray tunic, blue bandana, charcoal pants, tall broom-staff with a glowing pale blue crystal (keep exactly as the attached reference)
+Look 4, Lustrous: a polished white-and-blue cleric coat with silver trim, the apron now a tabard with a sparkle crest, a silver-bound broom-staff with a larger glowing crystal.
+Look 5, Immaculate: radiant white-and-gold robes, a gleaming circlet over the bandana, tiny sparkles around him, the broom-staff now a gleaming crystal scepter with a large radiant crystal.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK (casting): stepping toward the left, staff thrust forward at an enemy on the left, with a bold combat flash: a big solid burst of pale light and sparkles bursting from the staff tip toward the enemy, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Hygienist
+
+**Prompt 1 (attach `hero_hygienist_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a calm healer of clean water. Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Rinsing: a plain undyed linen robe, a towel over one shoulder, simple sandals, a wooden staff with a small water-drop crystal.
+Look 2, Minted: a white robe with mint-green trim and a green sash, a slender staff with a small blue crystal.
+Look 3, current outfit: flowing white robe with sky-blue trim and a blue sash, sandals, slender staff topped with a floating blue water crystal trailing droplets (keep exactly as the attached reference)
+Look 4, Pearlescent: layered white-and-blue robes strung with pearls, a silver circlet, a taller staff with a larger crystal and a ribbon of flowing water around it.
+Look 5, Font of Purity: shimmering blue-and-silver robes with flowing water patterns, a moonstone diadem, a staff topped with a glowing crystal orb inside a swirling ring of water.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK (casting): stepping toward the left, staff thrust forward at an enemy on the left, with a bold combat flash: a big solid burst of pale light and sparkles bursting from the staff tip toward the enemy, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Carpenter
+
+**Prompt 1 (attach `hero_carpenter_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a sturdy carpenter warrior. Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Apprentice's: a plain work shirt under a stained canvas apron, a cloth cap, a small wooden mallet.
+Look 2, Joiner's: a canvas apron over a white shirt, leather work gloves, a tool pouch, a steel claw hammer.
+Look 3, current outfit: brown canvas overalls over a white sleeveless shirt, red bandana, leather tool belt with chisels and a folding ruler, work boots, large iron framing hammer (keep exactly as the attached reference)
+Look 4, Ironwood: reinforced leather work armor with riveted iron plates, an oak-plank shoulder guard, heavy gloves, a big iron-banded hammer.
+Look 5, Worldframe: masterwork armor of carved oak and bronze, a short work cape, a huge ornate war hammer with gold inlay and softly glowing runes.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK: lunging to the left mid-swing, hammer slashing forward toward an enemy on the left, with a bold combat flash: a big solid white-and-pale-blue slash arc sweeping in front of the hammer, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Gardener
+
+**Prompt 1 (attach `hero_gardener_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a nimble gardener ranger. Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Seedling: a plain cream shirt, rolled trousers, a wide straw hat, a small hand trowel used like a dagger.
+Look 2, Sprout: a light green vest over a cream shirt, a soft cap with a sprout tucked in, a small curved pruning knife.
+Look 3, current outfit: forest-green vest over cream shirt with rolled sleeves, tan breeches, brown boots, green feathered cap with a leaf, curved steel pruning sickle (keep exactly as the attached reference)
+Look 4, Grovekeeper's: leaf-pattern leather armor, a hooded green cloak, vine bracers, a sickle with a carved wooden handle.
+Look 5, Worldroot: armor of bark and leaves with small blooming flowers, a crown of branches and blossoms, a long flowing leaf cloak, a crescent sickle glowing soft green.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK: lunging to the left mid-swing, sickle slashing forward toward an enemy on the left, with a bold combat flash: a big solid white-and-pale-blue slash arc sweeping in front of the sickle, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Defender
+
+**Prompt 1 (attach `hero_hearth_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a stalwart defender (the all-round Tank hero). Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Recruit: a quilted cloth tunic, a plank shield, a dull short sword.
+Look 2, Watchman: studded leather armor, a round wooden shield with an iron rim, a short sword.
+Look 3, current outfit: leather and chainmail, round wooden shield, short sword (keep exactly as the attached reference)
+Look 4, Knight: steel half-plate over chainmail with a red tabard, a steel heater shield, an arming sword.
+Look 5, Champion: ornate silver full plate with crimson trim and a crimson cape, a tall shield with a golden lion, a softly glowing broadsword.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK: lunging to the left mid-swing, sword and shield slashing forward toward an enemy on the left, with a bold combat flash: a big solid white-and-pale-blue slash arc sweeping in front of the sword, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Cleric
+
+**Prompt 1 (attach `hero_upkeep_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a gentle robed cleric (the all-round Healer hero). Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Novice: a plain undyed robe with a rope belt, a walking stick with a fresh green sprig.
+Look 2, Acolyte: simple moss-green robes with a hood down, a wooden staff with a small leaf.
+Look 3, current outfit: moss-green robes, wooden staff topped by a small glowing leaf (keep exactly as the attached reference)
+Look 4, Elder: layered green-and-white robes with gold leaf embroidery and a mantle, a staff topped with a glowing crystal flower.
+Look 5, Saint: radiant white-and-gold vestments with leaf patterns, a laurel crown, a staff topped with a small glowing golden tree.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK (casting): stepping toward the left, staff thrust forward at an enemy on the left, with a bold combat flash: a big solid burst of pale light and sparkles bursting from the staff tip toward the enemy, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Adventurer
+
+**Prompt 1 (attach `hero_craft_idle.png`):**
+
+```
+Make ONE wide image: the attached hero shown 5 times in a row, left to right, as 5 outfit upgrades of the same person. The hero is a rugged adventurer (the all-round DPS hero). Same face, hair, body proportions, height and pixel scale in all 5; only the outfit and gear change, and the face always stays visible.
+
+Look 1, Drifter: a ragged shirt, a rope belt, patched trousers, a small hatchet.
+Look 2, Traveler: a worn leather jerkin over a shirt, a satchel, a hand axe.
+Look 3, current outfit: patched travel coat, hand axe (keep exactly as the attached reference)
+Look 4, Ranger: fitted leather armor with a fur collar and bracers, a hooded half-cloak, a steel bearded axe.
+Look 5, Warlord: ornate dark leather and gold armor, a flowing hooded cloak, a gleaming double-bladed axe engraved with runes.
+
+Pose for all 5: idle battle stance facing left, weapon held ready, weight on back foot, exactly like the attached reference.
+
+Layout: plain flat light gray background, one thin ground line, all feet on it, generous space between the 5 so nothing overlaps. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+**Prompt 2 (attach the lineup from prompt 1):**
+
+```
+Using the attached lineup, make ONE wide image: a grid of 12 sprites in 3 rows and 4 columns.
+
+Columns, left to right: looks 1, 2, 4 and 5 from the lineup (skip the middle one, look 3). Same outfits, same face, same pixel scale.
+
+Row 1, ATTACK: lunging to the left mid-swing, axe slashing forward toward an enemy on the left, with a bold combat flash: a big solid white-and-pale-blue slash arc sweeping in front of the axe, fully opaque, no soft glow haze.
+Row 2, KNOCKED OUT: kneeling on one knee with head bowed, weapon resting on the ground, facing left.
+Row 3, VICTORY: facing left, weapon raised high in triumph, big grin.
+Every sprite in a row does the exact same pose.
+
+Layout: plain flat light gray background, a thin ground line under each row, all feet in a row on that line. Generous space between all sprites so nothing overlaps a neighbor or crosses into another row. No labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
+
+## Father fix-up (attack flash)
+
+**Attach the Father grid image you made last time:**
+
+```
+Redraw ONLY the top row of the attached grid (the 4 attack poses), same 4 outfits, same pose, same pixel scale and spacing, now with a bold combat flash: a big solid white-and-pale-blue slash arc sweeping in front of the sword, fully opaque, no soft glow haze. Plain flat light gray background, one thin ground line, no labels.
+
+STYLE: crisp 16-bit console RPG battle sprite pixel art matching the attached reference, limited palette, dark outline, cel shading lit from the upper left. No blur, no shadows on the ground.
+```
