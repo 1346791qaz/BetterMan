@@ -24,6 +24,8 @@ const P: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   check: 'M5 12.5l4.5 4.5L19 7',
   back: 'M15 5l-7 7 7 7',
+  chevronUp: 'M6 15l6-6 6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18',
   lock: 'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3',
   sword: 'M14.5 3H21v6.5L9 21l-6-6zM6 13l5 5M4 20l2-2',

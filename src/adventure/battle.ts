@@ -137,7 +137,7 @@ export function makeHero(h: HeroInput, idx: number): Unit {
 
 /** Global difficulty knobs, tuned by simulation (see balance.test.ts). */
 export const KNOBS = { hp: 0.65 * 1.5, atk: 4.0 * 1.3, hpGrow: 0.02, atkGrow: 0.03, boss: 1.15, elite: 1.7 };
-export const HERO_K = { tankHp: 1.35, dpsAtk: 1.25, dpsHp: 1.15, tankAtk: 1.0, taunt: 0.85, guard: 0.7, healerHp: 1.05, rest: 0.4 };
+export const HERO_K = { tankHp: 1.35, dpsAtk: 1.25, dpsHp: 1.15, tankAtk: 1.0, taunt: 0.85, guard: 0.7, healerHp: 1.05, rest: 0.25 };
 const GROW_FROM = 4;
 export const tune = (k: Partial<typeof KNOBS>) => Object.assign(KNOBS, k);
 /** Extra growth per level past Lv 4 so later zones keep pace with geared heroes (tuned by simulation). */
@@ -550,12 +550,27 @@ function useMove(b: Battle, u: Unit, m: Move, r: Rng): BattleEvent {
 export function recover(u: Unit) {
   if (u.ko) {
     u.ko = false;
-    u.hp = Math.round(u.maxHp * 0.3);
+    u.hp = Math.round(u.maxHp * 0.2);
   } else u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * HERO_K.rest));
-  u.mp = Math.min(u.maxMp, u.mp + Math.round(u.maxMp * 0.4));
+  u.mp = Math.min(u.maxMp, u.mp + Math.round(u.maxMp * 0.3));
   u.status = {};
   u.cooldowns = {};
   u.used = {};
+}
+
+/** Play a battle to the end on Auto (used by auto-resolve and the balance harness). */
+export function autoplay(b: Battle) {
+  let steps = 0;
+  while (!b.outcome && steps++ < 3000) {
+    const { uid } = nextTurn(b);
+    if (!uid) break;
+    const u = unit(b, uid);
+    if (u.side === 'party') {
+      const c = autoChoice(b, uid);
+      heroAct(b, uid, c.abilityId, c.target);
+    } else enemyAct(b, uid);
+  }
+  if (!b.outcome) b.outcome = 'lose'; // a stalemate counts as a loss
 }
 
 export type { Creature };

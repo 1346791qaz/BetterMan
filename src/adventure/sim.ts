@@ -1,7 +1,8 @@
 import type { Group } from '../game/types';
-import { autoChoice, enemyAct, heroAct, makeEnemy, makeHero, newBattle, nextTurn, recover, unit, type Battle, type Unit } from './battle';
+import { autoplay, makeEnemy, makeHero, newBattle, recover, type Unit } from './battle';
 import { ZONES } from './data';
-import { planRun } from './run';
+import { planRun, sizeDiff } from './run';
+export { autoplay };
 
 /**
  * Balance harness: plays whole runs on auto so difficulty can be measured and tuned.
@@ -27,19 +28,6 @@ export function simParty(groups: Group[], L: number, f: number): Unit[] {
   });
 }
 
-export function autoplay(b: Battle) {
-  let steps = 0;
-  while (!b.outcome && steps++ < 3000) {
-    const { uid } = nextTurn(b);
-    if (!uid) break;
-    const u = unit(b, uid);
-    if (u.side === 'party') {
-      const c = autoChoice(b, uid);
-      heroAct(b, uid, c.abilityId, c.target);
-    } else enemyAct(b, uid);
-  }
-}
-
 /** Play one full run (5 fights + boss). Returns how far the party got (6 = cleared). */
 export function simRun(groups: Group[], L: number, f: number, zi: number, si: number, seed: number): number {
   const z = ZONES[zi];
@@ -47,7 +35,7 @@ export function simRun(groups: Group[], L: number, f: number, zi: number, si: nu
   const party = simParty(groups, L, f);
   for (let i = 0; i < fights.length; i++) {
     const fi = fights[i];
-    const b = newBattle(party, fi.keys.map((k, j) => makeEnemy(k, fi.level, j, !!fi.boss && j === 0, fi.elite === j, fi.diff)), seed * 131 + i);
+    const b = newBattle(party, fi.keys.map((k, j) => makeEnemy(k, fi.level, j, !!fi.boss && j === 0, fi.elite === j, (fi.diff ?? 1) * sizeDiff(groups.length))), seed * 131 + i);
     autoplay(b);
     if (b.outcome !== 'win') return i;
     party.forEach(recover);
@@ -70,4 +58,11 @@ export const PARTIES: Record<string, Group[]> = {
   'D/D/D': ['craft', 'craft', 'craft'],
   'T/T/H': ['hearth', 'hearth', 'upkeep'],
   'T/H': ['hearth', 'upkeep'],
+  'T/H/D/D': ['hearth', 'upkeep', 'craft', 'craft'],
+  'T/T/H/D': ['hearth', 'hearth', 'upkeep', 'craft'],
+  'T/H/H/D': ['hearth', 'upkeep', 'upkeep', 'craft'],
+  'D/D/D/H': ['craft', 'craft', 'craft', 'upkeep'],
+  'D': ['craft'],
+  'T': ['hearth'],
+  'D/H': ['craft', 'upkeep'],
 };

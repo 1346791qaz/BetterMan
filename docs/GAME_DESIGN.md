@@ -368,8 +368,9 @@ The 15 themes for player-created jobs: Vowkeeper, Guardian, Shepherd, Scholar, P
 
 ### 10.2 Party and combat
 
-- Party of 3 jobs. Any combination is allowed. A balanced party (one of each group) gets +10% all stats.
-- Turn-based. Turn order by Haste. Speed controls: ×1, ×2, Auto (AI uses a simple priority list).
+- Party of up to 4 jobs, in an order the player sets (the leader stands in front and takes home the area crate). Any combination is allowed. A balanced party (one of each group) gets +10% all stats. Enemies scale with party size (calibrated so 1-3 heroes clear about as often as 4), and loot scales with size: a full party earns a third more than three heroes.
+- Turn-based. Turn order by Haste. Speed controls: ×1, ×3, Auto (AI uses a simple priority list). Between fights heroes recover 25% HP and 30% MP; the fallen get back up at 20%.
+- Auto-resolve: once a sub-area is cleared, a run there can be settled instantly for a token, played out by the same AI.
 - Each job has 4 abilities: **Basic** (free), **Signature** (MP), **Utility** (cooldown), **Limit** (charges from damage dealt/taken/healed).
 
 | Group | Basic | Signature | Utility | Limit |
@@ -588,9 +589,9 @@ Animate only transform and opacity. Particle budget about 150 on screen. Pause a
 
 ## 17b. Adventures: first playable slice (built)
 
-- Classic side-view battles: enemies on the left, party of up to 3 jobs on the right, blue command windows.
+- Classic side-view battles: enemies on the left, party of up to 4 jobs on the right, blue command windows.
 - Art: heroes composited from Liberated Pixel Cup layers (one outfit per gear theme; other themes use their group's outfit). Monsters, battle backgrounds and effects from Monster RPG 2 (CC0). Pipeline: `scripts/build_art.py`; credits in `public/art/CREDITS.md`, linked from Settings.
-- Turn order by speed each round. Tap each hero's turn, or Auto, at ×1/×2/×3. Enemies telegraph specials a turn ahead.
+- Turn order by speed each round. Tap each hero's turn, or Auto, at ×1/×3. Enemies telegraph specials a turn ahead.
 - Abilities per group (basic / signature / utility / limit), named per theme (Father: Dad Swing, Dad Voice, Protective Stance, Last Stand).
 - Briarhollow Thicket: 5 fights and a boss, enemies scale to the party's average level within Lv 1-10. Tuned by simulation: on full auto a balanced party clears ~83% at Lv 2, ~95% at Lv 5; most losses at the boss.
 - Between fights: +25% HP, +30% MP, fallen allies get up. Loss or retreat keeps half of Crowns and materials. Clear grants a crate (Rare the first time).
@@ -696,7 +697,7 @@ Tutorial:
 - Honey-Do quests have due dates; rewards favor early completion (no growing bounty).
 - No cap on Boons. Boons are crate-only.
 - No crafted Wards.
-- Adventures: tap turns with Auto at ×1/×2/×3; 20-30 minutes of game a day.
+- Adventures: tap turns with Auto at ×1/×3; 20-30 minutes of game a day.
 - Skip without penalty: Chain held, 2 skips per duty per 7 days.
 - Multiple local profiles with optional PIN (no accounts, no encryption).
 - Every-N duties: shown as "Due by <date>". Completed on time or early: next due = old due date + N. Completed late: next due = completion date + N. A missed due date costs the Chain once (Ward rules apply); the duty stays overdue until done. One completion per cycle.

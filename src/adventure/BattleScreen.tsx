@@ -18,7 +18,8 @@ const ENEMY_SPOTS = [[25, 58], [13, 80], [37, 91]];
 const ENEMY_SPOTS_4 = [[28, 50], [11, 68], [38, 76], [19, 95]];
 const BOSS_SPOT = [27, 90];
 const BOSS_ADDS = [[8, 58], [44, 54]];
-const HERO_SPOTS = [[60, 52], [71, 73], [81, 94]];
+// Party of up to 4, staggered front (top) to back (bottom); the leader stands in front.
+const HERO_SPOTS = [[57, 50], [67, 65], [77, 80], [86, 95]];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -276,7 +277,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
           <span className="serif" style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subOf(run).name}</span>
           <span className="small muted">{boss ? 'Boss' : `Fight ${run.index + 1} of ${run.fights.length}`} · Lv {run.level}{run.party.some((u) => u.synced) ? ' · Level synced' : ''}</span>
         </div>
-        {[1, 2, 3].map((n) => (
+        {[1, 3].map((n) => (
           <button key={n} onClick={() => setSpeed(n)} aria-pressed={speed === n} className="chip" style={{ minHeight: 34, padding: '0 10px', ...(speed === n ? { borderColor: 'var(--gold)', color: 'var(--gold-hi)', background: 'rgba(70,54,20,.65)' } : {}) }}>×{n}</button>
         ))}
         <button onClick={() => { fx.tap(); setConfirmRetreat(true); }} aria-label="Retreat" className="chip" style={{ minHeight: 34, padding: '0 8px' }}>

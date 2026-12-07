@@ -14,7 +14,7 @@ import { gatherTable, startGather, topLevel, zoneOpenForGathering, type Charm, t
 import { CREATURES, ZONES, outfitFor } from './data';
 import { CONSUMABLES } from '../game/data';
 import { creatureElement, ELEMENT_INFO, type Element } from './elements';
-import { defaultParty, finishRun, rebind, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, canJoin, minLevel, type Run } from './run';
+import { defaultParty, finishRun, lootScale, PARTY_MAX, rebind, resolveRun, startRun, subCleared, subOpen, SYNC_OVER, tokensLeft, canJoin, minLevel, type Run } from './run';
 import { bgUrl, heroSize, HeroSprite, MonsterSprite } from './Sprites';
 import { Tip } from '../ui/Tutorial';
 
@@ -24,7 +24,7 @@ export function AdventureScreen() {
   const [party, setParty] = useState<string[]>(() => defaultParty(s));
   const [picking, setPicking] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
-  const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean; broke?: string[] }>(null);
+  const [summary, setSummary] = useState<null | { outcome: string; crowns: number; materials: Record<string, number>; crate: boolean; broke?: string[]; auto?: string }>(null);
   const [mode, setMode] = useState<'battle' | 'gather'>('battle');
   const [gCharm, setGCharm] = useState<Charm | undefined>(undefined);
   const runRef = useRef<Run | null>(null);
@@ -55,6 +55,22 @@ export function AdventureScreen() {
     saveNow();
     saveRun(r);
     setRun(r);
+  };
+
+  /** Auto-resolve a cleared area: same odds and rewards as fighting it on Auto, no battle to watch. */
+  const quick = (zoneKey: string, sub: number) => {
+    if (!party.length) return;
+    const res = act((g) => {
+      const r = startRun(g, zoneKey, party, sub);
+      return r ? resolveRun(g, r) : null;
+    });
+    if (!res) { fx.error(); return; }
+    setZonePick(null);
+    saveNow();
+    const where = ZONES.find((z) => z.key === zoneKey)!.subs[sub].name;
+    setSummary({ outcome: res.outcome, crowns: res.crowns, materials: res.materials, crate: !!res.crate, broke: res.broke,
+      auto: res.outcome === 'win' ? `Auto-resolved ${where}: all 6 fights won.` : `Auto-resolved ${where}: the party fell in fight ${res.fought} of 6.` });
+    if (res.outcome === 'win') fx.levelUp(); else fx.error();
   };
 
   const end = (outcome: 'win' | 'lose' | 'retreat') => {
@@ -130,9 +146,9 @@ export function AdventureScreen() {
       )}
       {mode === 'battle' && <>
       <div className="ffwin col" style={{ padding: 12, gap: 10 }}>
-        <div className="spread"><b className="serif">Your party</b><button className="chip" style={{ minHeight: 32 }} onClick={() => setPicking(true)}>Change</button></div>
+        <div className="spread"><b className="serif">Your party · {jobs.length}/{PARTY_MAX}</b><button className="chip" style={{ minHeight: 32 }} onClick={() => setPicking(true)}>Change</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, jobs.length)}, minmax(0, 1fr))`, gap: 6, minHeight: 110 }}>
-          {jobs.map((j) => {
+          {jobs.map((j, i) => {
             const hero = outfitFor(j.theme, j.group, jobLook(s, j.id));
             const sz = heroSize(hero);
             return (
@@ -141,13 +157,15 @@ export function AdventureScreen() {
                 <div style={{ height: 132, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
                   <HeroSprite hero={hero} pose="idle" breathe style={{ width: `min(${sz.w * 2}px, 100%)`, height: 'auto' }} />
                 </div>
-                <span style={{ fontSize: 13, fontWeight: 600, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.name}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i === 0 ? '★ ' : ''}{j.name}</span>
                 <span className="small" style={{ color: GROUPS[j.group].light, whiteSpace: 'nowrap' }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>
               </div>
             );
           })}
         </div>
-        <span className="small" style={{ color: '#cfe3ff' }}>Stronger jobs and better gear make a stronger party. Only real duties level your jobs.</span>
+        <span className="small" style={{ color: '#cfe3ff' }}>
+          {jobs.length < PARTY_MAX ? `A party of ${jobs.length}: enemies are weaker to match, and loot is ${Math.round(lootScale(jobs.length) * 100)}% of a full party's ${Math.round(lootScale(PARTY_MAX) * 100)}%.` : 'A full party earns the most loot.'} The leader (first) takes home the area's crate.
+        </span>
       </div>
 
       {ZONES.map((z) => {
@@ -215,7 +233,9 @@ export function AdventureScreen() {
                         <span className="small" style={{ color: hint[1], flex: 'none' }}>{hint[0]}</span>
                         <GoldButton style={{ flex: 1 }} disabled={!tokens || !party.length || low.length > 0} onClick={() => begin(z.key, sub.index)}>{low.length ? `Needs Lv ${minLevel(z.key, sub.index)}+` : tokens ? 'Enter · 1 token' : 'No tokens left'}</GoldButton>
                       </div>
-                    ) : <span className="small muted"><Icon name="lock" size={14} /> Clear {z.subs[sub.index - 1]?.name ?? 'the previous world'} first</span>}
+                    ) : null}
+                    {!open ? <span className="small muted"><Icon name="lock" size={14} /> Clear {z.subs[sub.index - 1]?.name ?? 'the previous world'} first</span>
+                      : done && tokens > 0 && !low.length ? <GhostButton onClick={() => quick(z.key, sub.index)}>Auto-resolve · 1 token</GhostButton> : null}
                   </div>
                 );
               })}
@@ -223,12 +243,35 @@ export function AdventureScreen() {
           );
         })()}
         {picking && (
-          <Sheet title="Choose up to 3 jobs" onClose={() => setPicking(false)}>
+          <Sheet title={`Choose up to ${PARTY_MAX} jobs`} onClose={() => setPicking(false)}>
+            {party.length > 0 && (
+              <div className="col" style={{ gap: 6 }}>
+                <span className="label">Party order · the leader (first) takes home the area's crate</span>
+                {party.map((id, i) => {
+                  const j = s.jobs.find((x) => x.id === id);
+                  if (!j) return null;
+                  const move = (d: number) => { fx.tap(); setParty((p) => { const q = [...p]; [q[i], q[i + d]] = [q[i + d], q[i]]; return q; }); };
+                  return (
+                    <div key={id} className="panel row" style={{ padding: '6px 8px', gap: 8 }}>
+                      <b style={{ width: 22, textAlign: 'center', color: i === 0 ? '#ffe27a' : '#cfe3ff' }}>{i === 0 ? '★' : i + 1}</b>
+                      <span className="grow col" style={{ gap: 0, minWidth: 0 }}>
+                        <b style={{ fontSize: 14 }}>{j.name}</b>
+                        <span className="small" style={{ color: GROUPS[j.group].light }}>Lv {jobLevel(j.exp).level} · {GROUPS[j.group].role}</span>
+                      </span>
+                      <button className="icon-btn" aria-label={`Move ${j.name} up`} disabled={i === 0} style={{ opacity: i === 0 ? 0.3 : 1 }} onClick={() => move(-1)}><Icon name="chevronUp" /></button>
+                      <button className="icon-btn" aria-label={`Move ${j.name} down`} disabled={i === party.length - 1} style={{ opacity: i === party.length - 1 ? 0.3 : 1 }} onClick={() => move(1)}><Icon name="chevronDown" /></button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <span className="label">Jobs</span>
             {s.jobs.map((j) => {
               const on = party.includes(j.id);
+              const full = !on && party.length >= PARTY_MAX;
               return (
-                <button key={j.id} className={`panel row${on ? ' gold' : ''}`} style={{ textAlign: 'left', padding: 10 }}
-                  onClick={() => { fx.tap(); setParty((p) => (on ? p.filter((x) => x !== j.id) : p.length < 3 ? [...p, j.id] : p)); }}>
+                <button key={j.id} className={`panel row${on ? ' gold' : ''}`} style={{ textAlign: 'left', padding: 10, opacity: full ? 0.5 : 1 }}
+                  onClick={() => { fx.tap(); setParty((p) => (on ? p.filter((x) => x !== j.id) : p.length < PARTY_MAX ? [...p, j.id] : p)); }}>
                   <HeroSprite hero={outfitFor(j.theme, j.group, jobLook(s, j.id))} pose="idle" scale={1} />
                   <span className="grow col" style={{ gap: 2 }}>
                     <b>{j.name}</b>
@@ -244,6 +287,7 @@ export function AdventureScreen() {
         {summary && (
           <Sheet title={summary.outcome === 'gather' ? 'Gathering done' : summary.outcome === 'win' ? 'Area cleared!' : summary.outcome === 'lose' ? 'Defeated' : 'Retreated'} onClose={() => setSummary(null)}>
             <div className="col" style={{ gap: 6 }}>
+              {summary.auto && <span className="small" style={{ color: '#cfe3ff' }}>{summary.auto}</span>}
               {summary.outcome !== 'gather' && <span>+{fmt(summary.crowns)} Crowns</span>}
               {summary.outcome === 'gather' && !Object.keys(summary.materials).length && <span>Nothing this time. Aim for the gold ring.</span>}
               {Object.entries(summary.materials).map(([k, n]) => <span key={k}>+{n} {materialOf(k)?.name}</span>)}

@@ -175,3 +175,28 @@ describe('elemental gear', () => {
     expect(h.res?.fire).toBeCloseTo(0.15);
   });
 });
+
+describe('party size', () => {
+  it('enemies and loot scale to party size, and auto-resolve banks a run', async () => {
+    const { defaultParty, lootScale, PARTY_MAX, resolveRun, sizeDiff, startRun } = await import('./run');
+    const { newGame } = await import('../game/engine');
+    const { STARTER_BOONS, STARTER_JOBS } = await import('../game/data');
+    expect(PARTY_MAX).toBe(4);
+    expect(sizeDiff(4)).toBe(1);
+    expect(sizeDiff(3)).toBeLessThan(1);
+    expect(sizeDiff(1)).toBeLessThan(sizeDiff(2));
+    expect(lootScale(4)).toBeCloseTo(4 / 3);
+    expect(lootScale(3)).toBe(1);
+    const s = newGame({ name: 'T', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: new Date('2026-12-01T12:00:00') });
+    for (const j of s.jobs) j.exp = 5000;
+    const ids = defaultParty(s);
+    expect(ids.length).toBe(Math.min(4, s.jobs.length));
+    const run = startRun(s, ZONES[0].key, ids, 0)!;
+    expect(run.party.length).toBe(ids.length);
+    const before = s.hero.crowns;
+    const res = resolveRun(s, run);
+    expect(['win', 'lose']).toContain(res.outcome);
+    expect(res.fought).toBeGreaterThan(0);
+    expect(s.hero.crowns).toBeGreaterThan(before);
+  });
+});

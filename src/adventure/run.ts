@@ -4,10 +4,10 @@ import { ADV_FREE, equippedItems, lookTier, jobById } from '../game/engine';
 import type { Crate, GameState, Job, Rarity } from '../game/types';
 import { isBroken, runWear, wearJob } from '../game/wear';
 import { markStep } from '../game/tutorial';
-import { makeEnemy, makeHero, newBattle, recover, type Battle, type Unit } from './battle';
+import { autoplay, makeEnemy, makeHero, newBattle, recover, type Battle, type Unit } from './battle';
 import { CREATURES, ZONES, type Zone } from './data';
 import { ROLE_COST } from './bestiary';
-import { SUB_DIFF } from './difficulty';
+import { SIZE_DIFF, SUB_DIFF } from './difficulty';
 import { PIECE_RESIST, RESIST_CAP, shardOf, type Element } from './elements';
 
 export interface Loot { crowns: number; materials: Record<string, number> }
@@ -74,6 +74,13 @@ export function heroFromJob(s: GameState, job: Job, idx: number, cap?: number) {
   return hero;
 }
 
+/** Up to 4 jobs per run. */
+export const PARTY_MAX = 4;
+/** Enemies scale to party size (calibrated so any size clears about as often as a full party). */
+export const sizeDiff = (n: number) => SIZE_DIFF[Math.max(1, Math.min(PARTY_MAX, n))] ?? 1;
+/** Loot scales with party size: a full party of 4 earns a third more than a party of 3, a party of 1 a third as much. */
+export const lootScale = (n: number) => Math.max(1, Math.min(PARTY_MAX, n)) / 3;
+
 /** Default party: the strongest job of each group, topped up by level. */
 export function defaultParty(s: GameState): string[] {
   const byLvl = [...s.jobs].sort((a, b) => b.exp - a.exp);
@@ -82,9 +89,9 @@ export function defaultParty(s: GameState): string[] {
     const j = byLvl.find((x) => x.group === g);
     if (j) pick.push(j.id);
   }
-  for (const j of byLvl) if (pick.length < 3 && !pick.includes(j.id)) pick.push(j.id);
+  for (const j of byLvl) if (pick.length < PARTY_MAX && !pick.includes(j.id)) pick.push(j.id);
   const last = s.adventure?.lastParty?.filter((id) => s.jobs.some((j) => j.id === id));
-  return last?.length ? last.slice(0, 3) : pick.slice(0, 3);
+  return last?.length ? last.slice(0, PARTY_MAX) : pick.slice(0, PARTY_MAX);
 }
 
 /** Plan a run: 5 random fights from the sub-area's pool (never the same line-up twice), then its boss. */
@@ -139,8 +146,8 @@ export function startRun(s: GameState, zoneKey: string, jobIds: string[], subIdx
   if (!spendToken(s)) return null;
   const z = zoneOf(zoneKey);
   const cap = syncCap(zoneKey, subIdx);
-  const party = jobIds.map((id, i) => heroFromJob(s, jobById(s, id)!, i, cap));
-  s.adventure = { ...s.adventure, cleared: s.adventure?.cleared ?? [], runs: (s.adventure?.runs ?? 0) + 1, wins: s.adventure?.wins ?? 0, lastParty: jobIds };
+  const party = jobIds.slice(0, PARTY_MAX).map((id, i) => heroFromJob(s, jobById(s, id)!, i, cap));
+  s.adventure = { ...s.adventure, cleared: s.adventure?.cleared ?? [], runs: (s.adventure?.runs ?? 0) + 1, wins: s.adventure?.wins ?? 0, lastParty: jobIds.slice(0, PARTY_MAX) };
   const seed = newSeed();
   const fights = planRun(z, subIdx, seed);
   const run: Run = { zone: zoneKey, sub: subIdx, fights, index: 0, party, level: fights[0].level, loot: { crowns: 0, materials: {} }, seed, battle: newBattle([], [], seed) };
@@ -151,7 +158,7 @@ export function startRun(s: GameState, zoneKey: string, jobIds: string[], subIdx
 function setupFight(run: Run) {
   const f = run.fights[run.index];
   run.level = f.level;
-  const enemies = f.keys.map((k, i) => makeEnemy(k, f.level, i, !!f.boss && i === 0, f.elite === i, f.diff));
+  const enemies = f.keys.map((k, i) => makeEnemy(k, f.level, i, !!f.boss && i === 0, f.elite === i, (f.diff ?? 1) * sizeDiff(run.party.length)));
   run.battle = newBattle(run.party, enemies, (run.seed + run.index * 7919) >>> 0);
 }
 
@@ -180,6 +187,14 @@ export function fightLoot(run: Run): Loot {
     const rare = MATERIALS.find((m) => z.materials.includes(m.key) && m.rarity === 2);
     if (rare && r.chance(0.6)) got.materials[rare.key] = (got.materials[rare.key] ?? 0) + 1;
     got.crowns += 60 + run.level * 10;
+  }
+  // Scale to party size; fractional material counts round up by chance.
+  const ls = lootScale(run.party.length);
+  got.crowns = Math.round(got.crowns * ls);
+  for (const [k, n] of Object.entries(got.materials)) {
+    const v = n * ls;
+    const m = Math.floor(v) + (r.chance(v - Math.floor(v)) ? 1 : 0);
+    if (m > 0) got.materials[k] = m; else delete got.materials[k];
   }
   run.loot.crowns += got.crowns;
   for (const [k, n] of Object.entries(got.materials)) run.loot.materials[k] = (run.loot.materials[k] ?? 0) + n;
@@ -229,6 +244,21 @@ export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'ret
   const verb = outcome === 'win' ? 'Cleared' : outcome === 'lose' ? 'Fell in' : 'Retreated from';
   s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${sub.name} (${z.name}). +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
   return { crowns, materials, crate, broke };
+}
+
+/**
+ * Auto-resolve: play every remaining fight on Auto with no animation and bank the result, exactly as if the
+ * player had watched it on Auto. Only offered for areas already cleared once.
+ */
+export function resolveRun(s: GameState, run: Run) {
+  let fought = 0;
+  for (;;) {
+    autoplay(run.battle);
+    fought++;
+    if (run.battle.outcome !== 'win') return { outcome: 'lose' as const, fought, ...finishRun(s, run, 'lose') };
+    fightLoot(run);
+    if (!nextFight(run)) return { outcome: 'win' as const, fought, ...finishRun(s, run, 'win') };
+  }
 }
 
 /** After loading a saved run, the party must be the same objects as the battle's units again. */
