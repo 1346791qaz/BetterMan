@@ -106,6 +106,8 @@ xpToNext(L) = L <= 5 ? 300 : floor50(legacy(first level of L's band))
 
 Past the first band no level costs more than under the old curve. On moving to this curve, any job that would drop below the level it already had is topped up with just enough EXP to keep it (once, tracked by `levelCurve`). Saves remember the last level whose rewards were paid (`rewardedLevel`), so levels gained from the switch still pay their crates and Relics. About 139,500 EXP to Lv 50, ~10% less than before, and most of the saving comes early.
 
+**Level gate.** Each level needs 3 duties for that job since its last level (bonus completions, Honey-Dos and late review check-offs count), as well as the EXP. Until then the job's EXP stops one short of the next level and the rest banks; the third duty releases it. The count resets at each level, so banked EXP can never carry a job more than one level per 3 duties. The gate starts from each job's current level (no retroactive requirement) and doesn't apply at Lv 50. Undo puts the job back exactly when it was the job's latest duty. Late in the game the EXP cost already needs 10+ duties a level, so the gate only binds early or with very big duties. The job page and reward screen show "EXP ready · 2 more duties to reach Lv 8 · 340 banked".
+
 **Gear EXP.** The Job EXP trait scales with gear tier: tier 1 rolls 2-5%, tier 10 rolls 8-23%. Gear can add at most 10% + 5% per gear tier the job has reached (15% at Lv 1, 60% at Lv 45+); Relics and set bonuses add up to 20% more. Late levels, where the grind is longest, get the most help.
 
 ### 5.2 Hero level

@@ -113,6 +113,7 @@ export const GLOSSARY: { term: string; text: string }[] = [
   { term: 'Honey-Do', text: 'A one-off quest with a due date. Big EXP and a guaranteed crate.' },
   { term: 'Chain', text: 'Your on-schedule streak for a duty. Each link adds 10% EXP; milestones drop crates.' },
   { term: 'Ward', text: 'Saves a Chain, or your Daily Orders streak, when you miss a day. Auto-Ward guards the streak first. Hold up to 3; recharges every 7 duties.' },
+  { term: 'Level gate', text: 'Each level needs 3 duties for that job (bonus completions and Honey-Dos count), so one big duty can never skip a level. Extra EXP is banked and arrives when the gate opens.' },
   { term: 'Daily Orders', text: 'Report in, Hold the line (half of what is due today) and Venture out. Doing the first two each day builds a streak that raises every reward.' },
   { term: 'Skip', text: 'Rest a duty for a day with no reward and no broken Chain. Twice per duty per week.' },
   { term: 'Bonus completion', text: 'Upkeep duties can be done extra on rest days, once a day, for full rewards. The Chain and schedule stay as they are.' },

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { fmt, jobLevel, RARITY_COLORS, RARITY_NAMES } from '../game/core';
 import { GROUPS, SLOTS, TIER_LEVELS, themeOf, tierForLevel, traitDef } from '../game/data';
-import { chainPct, equip, equippedItems, isEquipped, itemScore, salvage, salvageValue, setCounts } from '../game/engine';
+import { chainPct, equip, gateLeft, gateText, equippedItems, isEquipped, itemScore, salvage, salvageValue, setCounts } from '../game/engine';
 import type { Item, Job, Slot } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
@@ -48,6 +48,7 @@ export function JobDetail({ id }: { id: string }) {
         <div className="grow col" style={{ gap: 5 }}>
           <div className="spread"><span className="serif gold-text" style={{ fontSize: 20, fontWeight: 700 }}>Level {lv.level}</span><span className="small muted">{lv.need ? `${fmt(lv.into)} / ${fmt(lv.need)}` : 'MAX'}</span></div>
           <Bar value={lv.into} max={lv.need || 1} height={8} />
+          {gateText(job) && <span className="small" style={{ color: gateLeft(job) > 0 && (job.bank ?? 0) > 0 ? '#f0d48e' : '#cfe3ff' }}>{gateText(job)}</span>}
           <span className="small muted">Item level {avgIlvl}{bestSet && bestSet[1] >= 2 ? ` · ${theme.sets[Number(bestSet[0]) - 1]} set ${bestSet[1]}/12` : ''}</span>
         </div>
       </div>
@@ -103,7 +104,7 @@ export function JobDetail({ id }: { id: string }) {
       {duties.map((d) => (
         <button key={d.id} className="panel spread" style={{ padding: 12, textAlign: 'left' }} onClick={() => nav.push({ name: 'dutyForm', id: d.id })}>
           <span>{d.name}</span>
-          <span className="small muted">{d.cadence.type === 'honeydo' ? (d.done ? 'Done' : 'Honey-Do') : `Chain ×${d.chain} (+${chainPct(s, d)}% EXP) · best ${d.bestChain}`}</span>
+          <span className="small muted">{d.cadence.type === 'honeydo' ? (d.done ? 'Done' : 'Honey-Do') : `${d.chain ? `Chain ×${d.chain} (+${chainPct(s, d)}% EXP)` : 'No Chain yet'} · best ${d.bestChain}`}</span>
         </button>
       ))}
 

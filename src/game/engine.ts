@@ -274,6 +274,21 @@ export function gateLeft(job: Job) {
   return Math.max(0, LEVEL_GATE - (job.gate ?? 0));
 }
 
+/**
+ * One line about the gate for a job, or null when there's nothing to say:
+ * "EXP ready · 2 more duties to reach Lv 8 · 340 banked", or "1 more duty before Lv 8 can be reached".
+ */
+export function gateText(job: Job): string | null {
+  const left = gateLeft(job);
+  const L = jobLevel(job.exp).level;
+  const bank = job.bank ?? 0;
+  const banked = bank > 0 ? ` · ${fmt(bank)} banked` : '';
+  const duties = `${left} more dut${left === 1 ? 'y' : 'ies'}`;
+  if (left > 0 && (bank > 0 || job.exp >= expCap(job))) return `EXP ready · ${duties} to reach Lv ${L + 1}${banked}`;
+  if (left > 0) return `${duties} before Lv ${L + 1} can be reached`;
+  return bank > 0 ? `${fmt(bank)} EXP banked for the levels ahead` : null;
+}
+
 /** Most EXP the job may hold now: just short of the level after the one its gate allows. */
 function expCap(job: Job) {
   const L = jobLevel(job.exp).level;

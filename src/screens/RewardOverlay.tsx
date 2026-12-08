@@ -98,6 +98,11 @@ export function RewardOverlay({ result, onClose }: { result: CompletionResult; o
           </div>
           <Bar value={showFull ? 1 : phase >= 3 ? lvl.into : jobLevel(result.expBefore).into} max={showFull ? 1 : phase >= 3 ? lvl.need : jobLevel(result.expBefore).need} height={10} />
           <AnimatePresence>
+            {phase >= 3 && result.gateLeft > 0 && (result.banked > 0 || lvl.need - lvl.into <= 1) && (
+              <motion.span key="gate" className="small" style={{ color: '#f0d48e', textAlign: 'center' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                EXP ready · {result.gateLeft} more dut{result.gateLeft === 1 ? 'y' : 'ies'} to reach Lv {lvl.level + 1}{result.banked > 0 ? ` · ${fmt(result.banked)} banked` : ''}
+              </motion.span>
+            )}
             {phase >= 4 && leveled && (
               <motion.div className="col" style={{ alignItems: 'center', gap: 6 }} initial={{ scaleX: 0, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 16 }}>
                 <span className="banner" style={{ fontSize: 18 }}>LEVEL UP</span>

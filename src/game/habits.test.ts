@@ -245,6 +245,19 @@ describe('level gate: 3 duties per level', () => {
     expect(job.gate).toBe(1);
   });
 
+  it('status text for the job page', async () => {
+    const { gateText } = await import('./engine');
+    const s = game();
+    const job = s.jobs[0];
+    expect(gateText(job)).toBe('3 more duties before Lv 2 can be reached');
+    Object.assign(job, { exp: 299, bank: 276, gate: 1 });
+    expect(gateText(job)).toBe('EXP ready · 2 more duties to reach Lv 2 · 276 banked');
+    Object.assign(job, { exp: 299, bank: 0, gate: 2 });
+    expect(gateText(job)).toBe('EXP ready · 1 more duty to reach Lv 2');
+    Object.assign(job, { exp: 100, bank: 0, gate: 3 });
+    expect(gateText(job)).toBeNull();
+  });
+
   it('no gate or bank at the level cap', async () => {
     const { expForLevel, MAX_JOB_LEVEL } = await import('./core');
     const s = game();
