@@ -222,13 +222,14 @@ describe('level gate: 3 duties per level', () => {
     const ds = [0, 1, 2].map((k) => addDuty(s, { jobId: job.id, name: `L${k}`, cadence: everyDay, effort: 'heavy' }, at('2026-11-30')));
     for (const d of ds) completeDuty(s, d.id, at('2026-11-30'));
     expect(jobLevel(job.exp).level).toBe(2);
-    const crates = s.crates.length;
+    const lv2 = () => s.crates.filter((c) => c.source.includes('reached Lv 2')).length;
+    expect(lv2()).toBe(1);
     undoCompletion(s, ds[2].id, at('2026-11-30'));
     expect(jobLevel(job.exp).level).toBe(1);
     expect(job.gate).toBe(2);
     completeDuty(s, ds[2].id, at('2026-11-30'));
     expect(jobLevel(job.exp).level).toBe(2);
-    expect(s.crates.length).toBe(crates); // Lv 2 was already paid; no second crate
+    expect(lv2()).toBe(1); // Lv 2 was already paid; no second level crate (a duty's own random crate may still drop)
   });
 
   it('undo with a later duty for the same job still returns the EXP and the gate count', async () => {
