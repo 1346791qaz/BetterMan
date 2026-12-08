@@ -39,8 +39,19 @@ export function uid() {
 export const MAX_JOB_LEVEL = 50;
 export const MAX_HERO_LEVEL = 99;
 
-export function xpToNext(level: number) {
+/** The original smooth curve; kept to find the levels saves had before the stepped curve (see grantLevels). */
+export function legacyXpToNext(level: number) {
   return Math.round(150 + 15 * Math.pow(level, 1.6));
+}
+
+/**
+ * EXP for the next level. Stepped: flat within each 5-level band (matching the gear tiers), rising between bands.
+ * Levels 1-5 cost 100 each for a quick start. Each band costs the old curve's first level of the band (rounded down to
+ * 50), so no level ever costs more than it did before.
+ */
+export function xpToNext(level: number) {
+  const start = Math.floor((level - 1) / 5) * 5 + 1;
+  return start === 1 ? 100 : Math.floor(legacyXpToNext(start) / 50) * 50;
 }
 
 function levelInfo(exp: number, mult: number, cap: number) {
@@ -56,6 +67,11 @@ function levelInfo(exp: number, mult: number, cap: number) {
 }
 
 export const jobLevel = (exp: number) => levelInfo(exp, 1, MAX_JOB_LEVEL);
+export function legacyJobLevel(exp: number) {
+  let level = 1;
+  while (level < MAX_JOB_LEVEL && exp >= legacyXpToNext(level)) exp -= legacyXpToNext(level++);
+  return level;
+}
 export const heroLevel = (exp: number) => levelInfo(exp, 2, MAX_HERO_LEVEL);
 
 // ---------- Days ----------

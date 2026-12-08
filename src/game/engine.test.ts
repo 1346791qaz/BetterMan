@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayKey, jobLevel, rng, weekday, xpToNext } from './core';
+import { addDays, dayKey, jobLevel, legacyXpToNext, rng, weekday, xpToNext } from './core';
 import { STARTER_BOONS, STARTER_JOBS } from './data';
 import {
   addDuty, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, openCrate, processDays, reviewDuties, todayProgress, undoCompletion,
@@ -17,12 +17,18 @@ const everyDay = { type: 'daily' as const, weekdays: [0, 1, 2, 3, 4, 5, 6] };
 
 describe('core', () => {
   it('level curve matches the design doc', () => {
-    expect(xpToNext(1)).toBe(165);
+    expect(xpToNext(1)).toBe(100);
+    expect(xpToNext(5)).toBe(100);
+    expect(xpToNext(6)).toBe(400); // flat within a band, steps between bands
+    expect(xpToNext(10)).toBe(400);
     let total = 0;
-    for (let l = 1; l < 50; l++) total += xpToNext(l);
-    expect(total).toBeGreaterThan(140_000);
-    expect(total).toBeLessThan(170_000);
-    expect(jobLevel(165).level).toBe(2);
+    for (let l = 1; l < 50; l++) {
+      total += xpToNext(l);
+      expect(xpToNext(l)).toBeLessThanOrEqual(legacyXpToNext(l)); // never costs more than the old curve
+    }
+    expect(total).toBeGreaterThan(130_000);
+    expect(total).toBeLessThan(150_000);
+    expect(jobLevel(100).level).toBe(2);
   });
   it('day key respects the reset hour', () => {
     expect(dayKey(at('2026-12-02', 2), 4)).toBe('2026-12-01');

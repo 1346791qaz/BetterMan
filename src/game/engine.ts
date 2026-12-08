@@ -2,7 +2,7 @@ import { skillsUnlockedAt } from '../adventure/skills';
 import { ELEMENT_DROP, ELEMENTS } from '../adventure/elements';
 import { KINDS, LEAN_SPLIT } from './catalog';
 import {
-  addDays, dueByDate, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, newSeed, rng, uid, weekKey, weekday,
+  addDays, dueByDate, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, legacyJobLevel, newSeed, rng, uid, weekKey, weekday,
   RARITY_NAMES, type Rng,
 } from './core';
 import {
@@ -138,11 +138,15 @@ export function setCounts(items: Item[]) {
   return c;
 }
 
+/** Most EXP gear can add for a job: 15% at tier 1, rising 5% per gear tier the job has reached, to 60% at Lv 45+. */
+export const expGearCap = (job: Job) => 10 + 5 * tierForLevel(jobLevel(job.exp).level);
+
 export function bonuses(s: GameState, jobId?: string): Bonuses {
   const b: Bonuses = { jobExp: 0, crateChance: 0, chainCap: 0, honeyFavor: 0, doubleChain: 0, crowns: 0, fortune: 0, firstDutyToken: false, wardFast: false };
   for (const job of s.jobs) {
     const items = equippedItems(s, job.id).filter((it) => !isBroken(it)); // broken gear gives nothing
     const mine = job.id === jobId;
+    let gearExp = 0;
     for (const it of items) {
       b.fortune += it.stats.Fortune ?? 0;
       for (const t of it.traits) {
@@ -153,7 +157,7 @@ export function bonuses(s: GameState, jobId?: string): Bonuses {
           case 'wardFast': b.wardFast = true; break;
           default:
             if (!mine) break;
-            if (t.key === 'jobExp') b.jobExp += t.value;
+            if (t.key === 'jobExp') gearExp += t.value;
             if (t.key === 'crateChance') b.crateChance += t.value;
             if (t.key === 'chainCap') b.chainCap += t.value;
             if (t.key === 'honeyFavor') b.honeyFavor += t.value;
@@ -162,6 +166,7 @@ export function bonuses(s: GameState, jobId?: string): Bonuses {
       }
     }
     if (mine && Object.values(setCounts(items)).some((n) => n >= 4)) b.jobExp += 5;
+    if (mine) b.jobExp += Math.min(gearExp, expGearCap(job));
   }
   for (const r of activeRelics(s)) {
     if (r.effect === 'crowns') b.crowns += r.value;
@@ -170,13 +175,16 @@ export function bonuses(s: GameState, jobId?: string): Bonuses {
     if (r.jobId === jobId && r.effect === 'jobExp') b.jobExp += r.value;
     if (r.jobId === jobId && r.effect === 'crateChance') b.crateChance += r.value;
   }
-  b.jobExp = Math.min(b.jobExp, 30);
+  const job = jobId ? jobById(s, jobId) : undefined;
+  b.jobExp = Math.min(b.jobExp, (job ? expGearCap(job) : 15) + 20); // Relics and set bonuses add up to 20 on top
   b.crateChance = Math.min(b.crateChance, 10);
   b.crowns = Math.min(b.crowns, 50);
   b.chainCap = Math.min(b.chainCap, 50);
   return b;
 }
 
+/** A duty's current Chain bonus as a whole percent (+10% per link, capped at +100% plus gear and Relic cap bonuses). */
+export const chainPct = (s: GameState, d: Duty) => Math.round(Math.min(0.1 * d.chain, 1 + bonuses(s, d.jobId).chainCap / 100) * 100);
 export const fortuneUpgradeChance = (fortune: number) => Math.min(fortune / 1000, 0.15);
 
 // ======================= Schedule =======================
@@ -253,6 +261,15 @@ export function todayProgress(s: GameState, day: string) {
 }
 
 /** Repair every-N duties created before N-day due dates existed (their first due date was the creation day). */
+function migrateLevels(s: GameState) {
+  for (const j of s.jobs) {
+    const lv = jobLevel(j.exp).level;
+    if (j.rewardedLevel !== undefined && j.rewardedLevel >= lv) continue;
+    const got = grantLevels(s, j, lv);
+    s.crates.push(...got.crates);
+  }
+}
+
 function migrateDuties(s: GameState) {
   for (const d of s.duties) {
     const c = d.cadence;
@@ -355,6 +372,7 @@ export function reviewDuties(s: GameState): Duty[] {
  */
 export function processDays(s: GameState, now = new Date()): AwayReport | null {
   migrateDuties(s);
+  migrateLevels(s);
   const t = today(s, now);
   if (s.lastProcessedDay >= t) { checkOrders(s, t); return null; }
   rollOrders(s, t); // the Orders streak takes its Ward before any Chain does
@@ -384,6 +402,38 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
   closeWeeks(s, t);
   checkOrders(s, t);
   return showReport(s, report);
+}
+
+/**
+ * Pay level-up rewards (crate, Relic milestones, unlock notes) for every level from the last one paid up to `to`.
+ * Tracking the last paid level means a level is rewarded once, even after an undo or a change to the EXP curve.
+ */
+export function grantLevels(s: GameState, job: Job, to: number, at = Date.now()) {
+  const crates: Crate[] = [];
+  const relics: Relic[] = [];
+  const side: string[] = [];
+  const from = job.rewardedLevel ?? legacyJobLevel(job.exp);
+  if (to <= from) { job.rewardedLevel ??= from; return { crates, relics, side }; }
+  for (let L = from + 1; L <= to; L++) {
+    const c: Crate = { id: uid(), tier: L % 5 === 0 ? 2 : 1, jobId: job.id, source: `${job.name} reached Lv ${L}`, seed: newSeed(), at };
+    crates.push(c);
+    log(s, 'level', `${job.name} reached level ${L}.`, at);
+    const ms = RELIC_MILESTONES.find((m) => m.level === L);
+    if (ms) {
+      const theme = themeOf(job.theme);
+      const relic: Relic = { id: uid(), jobId: job.id, milestone: L, name: theme.relics[RELIC_MILESTONES.indexOf(ms)], effect: ms.effect, value: ms.value };
+      s.relics.push(relic);
+      relics.push(relic);
+      const free = s.relicSlots.indexOf(null);
+      if (free >= 0) s.relicSlots[free] = relic.id;
+      log(s, 'relic', `Relic earned: ${relic.name}.`, at);
+    }
+    if (SLOTS.some((x) => x.unlock === L)) side.push(`New gear slot unlocked: ${SLOTS.filter((x) => x.unlock === L).map((x) => x.label).join(', ')}`);
+    for (const sk of skillsUnlockedAt(job.group, L, job.theme)) side.push(`New ${sk.type === 'passive' ? 'passive' : 'skill'}: ${sk.name}${sk.type === 'active' ? ' (choose it on the job page)' : ''}`);
+    if (TIER_LEVELS.includes(L) && L > 1) side.push(`New gear tier: ${themeOf(job.theme).sets[tierForLevel(L) - 1]} set`);
+  }
+  job.rewardedLevel = to;
+  return { crates, relics, side };
 }
 
 // ======================= Completing a duty =======================
@@ -474,30 +524,17 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   const exp = Math.round(base * mult);
 
   const levelBefore = jobLevel(job.exp).level;
+  job.rewardedLevel ??= levelBefore;
   const heroBefore = heroLevel(totalExp(s)).level;
   const expBefore = job.exp;
   job.exp += exp;
   const levelAfter = jobLevel(job.exp).level;
   const heroAfter = heroLevel(totalExp(s)).level;
 
-  for (let L = levelBefore + 1; L <= levelAfter; L++) {
-    const c: Crate = { id: uid(), tier: L % 5 === 0 ? 2 : 1, jobId: job.id, source: `${job.name} reached Lv ${L}`, seed: newSeed(), at };
-    crates.push(c);
-    log(s, 'level', `${job.name} reached level ${L}.`, at);
-    const ms = RELIC_MILESTONES.find((m) => m.level === L);
-    if (ms) {
-      const theme = themeOf(job.theme);
-      const relic: Relic = { id: uid(), jobId: job.id, milestone: L, name: theme.relics[RELIC_MILESTONES.indexOf(ms)], effect: ms.effect, value: ms.value };
-      s.relics.push(relic);
-      relics.push(relic);
-      const free = s.relicSlots.indexOf(null);
-      if (free >= 0) s.relicSlots[free] = relic.id;
-      log(s, 'relic', `Relic earned: ${relic.name}.`, at);
-    }
-    if (SLOTS.some((x) => x.unlock === L)) side.push(`New gear slot unlocked: ${SLOTS.filter((x) => x.unlock === L).map((x) => x.label).join(', ')}`);
-    for (const sk of skillsUnlockedAt(job.group, L, job.theme)) side.push(`New ${sk.type === 'passive' ? 'passive' : 'skill'}: ${sk.name}${sk.type === 'active' ? ' (choose it on the job page)' : ''}`);
-    if (TIER_LEVELS.includes(L) && L > 1) side.push(`New gear tier: ${themeOf(job.theme).sets[tierForLevel(L) - 1]} set`);
-  }
+  const lv = grantLevels(s, job, levelAfter, at);
+  crates.push(...lv.crates);
+  relics.push(...lv.relics);
+  side.push(...lv.side);
   if (heroAfter > heroBefore) log(s, 'hero', `Hero level ${heroAfter}!`, at);
 
   // Chain milestones
@@ -754,11 +791,11 @@ export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, sl
   while (traits.length < normalCount) {
     const td = r.pick(pool);
     if (traits.some((x) => x.key === td.key)) continue;
-    traits.push({ key: td.key, value: rollTrait(r, td.min, td.max, scale) });
+    traits.push({ key: td.key, value: rollGearTrait(r, td.key, td.min, td.max, scale, t) });
   }
   if (kind?.sig && !traits.some((x) => x.key === kind.sig)) {
     const td = TRAITS.find((x) => x.key === kind.sig)!;
-    traits.unshift({ key: td.key, value: rollTrait(r, td.min, td.max, scale) }); // the type's signature bonus
+    traits.unshift({ key: td.key, value: rollGearTrait(r, td.key, td.min, td.max, scale, t) }); // the type's signature bonus
   }
   if (rarity === 4) {
     const td = r.pick(TRAITS.filter((x) => x.legendary));
@@ -771,6 +808,13 @@ export function generateItem(r: Rng, job: Job, level: number, rarity: Rarity, sl
     name: `${theme.sets[t - 1]} ${kind?.name ?? theme.nouns[sd.base]}`,
     stats, traits, obtainedAt: at, ...(el ? { el } : {}), ...(kind ? { kind: kind.id } : {}),
   };
+}
+
+/** Job EXP grows with the gear tier: tier 1 rolls 2-5%, tier 10 rolls 8-23%. Other traits scale with item level. */
+export const expTraitRange = (tier: number) => { const max = 3 + 2 * tier; return [Math.ceil(max / 3), max] as const; };
+function rollGearTrait(r: Rng, key: string, min: number, max: number, scale: number, tier: number) {
+  if (key === 'jobExp') { const [a, b] = expTraitRange(tier); return rollTrait(r, a, b, 1); }
+  return rollTrait(r, min, max, scale);
 }
 
 function rollTrait(r: Rng, min: number, max: number, scale: number) {

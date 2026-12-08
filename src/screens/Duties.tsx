@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
 import { daysBetween, deadlineText, dueByDate, everyDueText, fmt, weekday, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
-import { bonuses, canBonus, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
+import { bonuses, canBonus, chainPct, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
 import type { Duty, GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
@@ -163,7 +163,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: (st === 'done' && duty.cadence.type !== 'every') || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
             {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}</>}
-            {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain}</span>}
+            {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain} · +{chainPct(s, duty)}% EXP</span>}
           </span>
         </span>
       </button>

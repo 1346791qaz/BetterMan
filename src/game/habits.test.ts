@@ -104,3 +104,33 @@ describe('daily orders', () => {
     expect(s.crates.some((c) => c.source === '7-day Orders streak' && c.tier === 2)).toBe(true);
   });
 });
+
+describe('stepped levels and gear EXP', () => {
+  it('pays crates for levels a save gained from the curve change, once', async () => {
+    const { legacyJobLevel, jobLevel } = await import('./core');
+    const s = game();
+    const j = s.jobs[0];
+    j.exp = 2000; // old curve: Lv 7; stepped curve: Lv 9
+    delete j.rewardedLevel;
+    expect(legacyJobLevel(j.exp)).toBe(7);
+    expect(jobLevel(j.exp).level).toBe(9);
+    const n = s.crates.length;
+    processDays(s, at('2026-12-01'));
+    expect(s.crates.length - n).toBe(2); // Lv 8, 9
+    expect(j.rewardedLevel).toBe(9);
+    processDays(s, at('2026-12-02'));
+    expect(s.crates.length - n).toBe(2); // not again
+  });
+
+  it('job EXP on gear grows with tier', async () => {
+    const { expTraitRange, generateItem } = await import('./engine');
+    const { rng } = await import('./core');
+    expect(expTraitRange(1)).toEqual([2, 5]);
+    expect(expTraitRange(10)).toEqual([8, 23]);
+    const s = game();
+    const vals = (lv: number) => Array.from({ length: 400 }, (_, i) => generateItem(rng(i + 1), s.jobs[0], lv, 3))
+      .flatMap((it) => it.traits.filter((t) => t.key === 'jobExp').map((t) => t.value));
+    const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+    expect(avg(vals(48))).toBeGreaterThan(avg(vals(3)) * 2.5);
+  });
+});

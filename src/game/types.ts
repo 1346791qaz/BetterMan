@@ -14,6 +14,7 @@ export interface Job {
   exp: number;
   createdAt: number;
   skills?: string[]; // chosen active skills for adventures (loadout)
+  rewardedLevel?: number; // highest level whose level-up rewards were paid
 }
 
 export type Cadence =

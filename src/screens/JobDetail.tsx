@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { fx } from '../fx/fx';
 import { fmt, jobLevel, RARITY_COLORS, RARITY_NAMES } from '../game/core';
 import { GROUPS, SLOTS, TIER_LEVELS, themeOf, tierForLevel, traitDef } from '../game/data';
-import { equip, equippedItems, isEquipped, itemScore, salvage, salvageValue, setCounts } from '../game/engine';
+import { chainPct, equip, equippedItems, isEquipped, itemScore, salvage, salvageValue, setCounts } from '../game/engine';
 import type { Item, Job, Slot } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
@@ -103,7 +103,7 @@ export function JobDetail({ id }: { id: string }) {
       {duties.map((d) => (
         <button key={d.id} className="panel spread" style={{ padding: 12, textAlign: 'left' }} onClick={() => nav.push({ name: 'dutyForm', id: d.id })}>
           <span>{d.name}</span>
-          <span className="small muted">{d.cadence.type === 'honeydo' ? (d.done ? 'Done' : 'Honey-Do') : `Chain ×${d.chain} · best ${d.bestChain}`}</span>
+          <span className="small muted">{d.cadence.type === 'honeydo' ? (d.done ? 'Done' : 'Honey-Do') : `Chain ×${d.chain} (+${chainPct(s, d)}% EXP) · best ${d.bestChain}`}</span>
         </button>
       ))}
 

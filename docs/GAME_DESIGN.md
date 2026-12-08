@@ -84,21 +84,29 @@ Starting suggestion (offered during onboarding, editable):
 
 ### 5.1 Leveling curve
 
-EXP to go from level L to L+1:
+EXP to go from level L to L+1 is stepped: flat within each 5-level band (the same bands as gear tiers), rising between bands. Levels 1-5 cost 100 each for a quick start; every later band costs the old smooth curve's first level of the band, rounded down to 50:
 
 ```
-xpToNext(L) = round(150 + 15 * L^1.6)
+legacy(L)  = round(150 + 15 * L^1.6)
+xpToNext(L) = L <= 5 ? 100 : floor50(legacy(first level of L's band))
 ```
 
-| Level | EXP to next | Cumulative to reach | Approx. days at ~290 EXP/day for that job |
+| Levels | EXP per level | Cumulative | Approx. days at ~290 EXP/day |
 |---|---|---|---|
-| 2 | 165 | 165 | 1 |
-| 10 | 747 | ~3,350 | 12 |
-| 20 | 1,960 | ~15,900 | 55 |
-| 30 | 3,610 | ~42,600 | 150 |
-| 50 (cap) | n/a | ~154,000 | ~530 |
+| 1-5 | 100 | 500 by Lv 6 | 2 |
+| 6-10 | 400 | 2,500 by Lv 11 | 9 |
+| 11-15 | 800 | 6,500 by Lv 16 | 22 |
+| 16-20 | 1,400 | 13,500 by Lv 21 | 47 |
+| 21-25 | 2,100 | 24,000 by Lv 26 | 83 |
+| 26-30 | 2,900 | 38,500 by Lv 31 | 133 |
+| 31-35 | 3,800 | 57,500 by Lv 36 | 198 |
+| 36-40 | 4,750 | 81,250 by Lv 41 | 280 |
+| 41-45 | 5,850 | 110,500 by Lv 46 | 381 |
+| 46-49 | 7,000 | 138,500 by Lv 50 | 478 |
 
-290 EXP/day assumes roughly 1.5 Standard duties per day for that job with an average Chain bonus. Fast early levels, about 1.5 years to max a well-used job.
+No level costs more than under the old curve, so switching never lowers a save's level. Saves remember the last level whose rewards were paid (`rewardedLevel`), so levels gained from the switch still pay their crates and Relics. About 138,500 EXP to Lv 50, ~10% less than before, and most of the saving comes early.
+
+**Gear EXP.** The Job EXP trait scales with gear tier: tier 1 rolls 2-5%, tier 10 rolls 8-23%. Gear can add at most 10% + 5% per gear tier the job has reached (15% at Lv 1, 60% at Lv 45+); Relics and set bonuses add up to 20% more. Late levels, where the grind is longest, get the most help.
 
 ### 5.2 Hero level
 

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { fx } from '../fx/fx';
 import { CONSUMABLES } from '../game/data';
 import { heroLevel } from '../game/core';
-import { autoWardPick, canComplete, completeDuty, dutyStatus, finalizeReview, jobById, reviewDuties, today, todayProgress, totalExp, wardCap } from '../game/engine';
+import { autoWardPick, canComplete, chainPct, completeDuty, dutyStatus, finalizeReview, jobById, reviewDuties, today, todayProgress, totalExp, wardCap } from '../game/engine';
 import type { GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, loadRun, signOut, useGame, useProfiles } from '../store';
@@ -146,7 +146,7 @@ export function Home() {
               {next ? (
                 <>
                   <span style={{ fontSize: 15, fontWeight: 500 }}>{next.name} is next</span>
-                  <span className="small" style={{ color: '#cfe3ff' }}>{nextJob?.name}{next.chain > 0 ? ` · Chain ×${next.chain}` : ''}</span>
+                  <span className="small" style={{ color: '#cfe3ff' }}>{nextJob?.name}{next.chain > 0 ? ` · Chain ×${next.chain} · +${chainPct(s, next)}% EXP` : ''}</span>
                 </>
               ) : s.duties.length === 0 ? (
                 <>
