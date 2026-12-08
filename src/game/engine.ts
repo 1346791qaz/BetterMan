@@ -2,7 +2,7 @@ import { skillsUnlockedAt } from '../adventure/skills';
 import { ELEMENT_DROP, ELEMENTS } from '../adventure/elements';
 import { KINDS, LEAN_SPLIT } from './catalog';
 import {
-  addDays, dueByDate, clampRarity, dayKey, daysBetween, fmt, heroLevel, jobLevel, legacyJobLevel, newSeed, rng, uid, weekKey, weekday,
+  addDays, dueByDate, clampRarity, dayKey, daysBetween, expForLevel, fmt, heroLevel, jobLevel, legacyJobLevel, newSeed, rng, uid, weekKey, weekday,
   RARITY_NAMES, type Rng,
 } from './core';
 import {
@@ -45,6 +45,7 @@ export function newGame(opts: {
   const jobs: Job[] = opts.jobs.map((j) => ({ ...j, id: uid(), exp: 0, createdAt: opts.now.getTime() }));
   const s: GameState = {
     version: 1,
+    levelCurve: LEVEL_CURVE,
     createdAt: opts.now.getTime(),
     hero: {
       name: opts.name || 'Hero of the House',
@@ -261,7 +262,20 @@ export function todayProgress(s: GameState, day: string) {
 }
 
 /** Repair every-N duties created before N-day due dates existed (their first due date was the creation day). */
+export const LEVEL_CURVE = 2;
+
 function migrateLevels(s: GameState) {
+  // Once, on moving to the current curve: no job drops below the level it had under any earlier curve.
+  // A job that would fall is topped up with just enough EXP to stay.
+  if ((s.levelCurve ?? 0) < LEVEL_CURVE) {
+    for (const j of s.jobs) {
+      // rewardedLevel holds the level a save reached under the 100-EXP first band; older saves only had the smooth curve.
+      const keep = Math.max(j.rewardedLevel ?? 1, legacyJobLevel(j.exp));
+      if (jobLevel(j.exp).level < keep) j.exp = expForLevel(keep);
+      j.rewardedLevel = Math.max(j.rewardedLevel ?? 1, keep);
+    }
+    s.levelCurve = LEVEL_CURVE;
+  }
   for (const j of s.jobs) {
     const lv = jobLevel(j.exp).level;
     if (j.rewardedLevel !== undefined && j.rewardedLevel >= lv) continue;

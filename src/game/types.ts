@@ -162,6 +162,7 @@ export interface GameState {
   travellers?: import('./travellers').TravellerState;
   tutorial?: { steps: string[]; tips: string[]; finished?: boolean; finishSeen?: boolean };
   /** On-time duties vs misses (skips count as misses), by week (Monday key). Closed weeks become weekResult. */
+  levelCurve?: number; // 2 = current stepped curve (300-EXP first band); older saves migrate once
   weeks?: Record<string, { done: number; missed: number }>;
   /** A finished week waiting for its Boon pick. tier: best Boon rarity earned, -1 = none. */
   weekResult?: { key: string; done: number; missed: number; tier: number };

@@ -17,18 +17,19 @@ const everyDay = { type: 'daily' as const, weekdays: [0, 1, 2, 3, 4, 5, 6] };
 
 describe('core', () => {
   it('level curve matches the design doc', () => {
-    expect(xpToNext(1)).toBe(100);
-    expect(xpToNext(5)).toBe(100);
+    expect(xpToNext(1)).toBe(300);
+    expect(xpToNext(5)).toBe(300);
     expect(xpToNext(6)).toBe(400); // flat within a band, steps between bands
     expect(xpToNext(10)).toBe(400);
     let total = 0;
     for (let l = 1; l < 50; l++) {
       total += xpToNext(l);
-      expect(xpToNext(l)).toBeLessThanOrEqual(legacyXpToNext(l)); // never costs more than the old curve
+      if (l > 5) expect(xpToNext(l)).toBeLessThanOrEqual(legacyXpToNext(l)); // past the first band, never above the old curve
     }
     expect(total).toBeGreaterThan(130_000);
     expect(total).toBeLessThan(150_000);
-    expect(jobLevel(100).level).toBe(2);
+    expect(jobLevel(299).level).toBe(1);
+    expect(jobLevel(300).level).toBe(2);
   });
   it('day key respects the reset hour', () => {
     expect(dayKey(at('2026-12-02', 2), 4)).toBe('2026-12-01');

@@ -44,14 +44,23 @@ export function legacyXpToNext(level: number) {
   return Math.round(150 + 15 * Math.pow(level, 1.6));
 }
 
+/** EXP per level for levels 1-5. Was 100 for a while; saves from then keep their levels (see engine migrateLevels). */
+export const FIRST_BAND = 300;
+
 /**
  * EXP for the next level. Stepped: flat within each 5-level band (matching the gear tiers), rising between bands.
- * Levels 1-5 cost 100 each for a quick start. Each band costs the old curve's first level of the band (rounded down to
- * 50), so no level ever costs more than it did before.
+ * Levels 1-5 cost FIRST_BAND each. Each later band costs the old curve's first level of the band, rounded down to 50.
  */
-export function xpToNext(level: number) {
+export function xpToNext(level: number, first = FIRST_BAND) {
   const start = Math.floor((level - 1) / 5) * 5 + 1;
-  return start === 1 ? 100 : Math.floor(legacyXpToNext(start) / 50) * 50;
+  return start === 1 ? first : Math.floor(legacyXpToNext(start) / 50) * 50;
+}
+
+/** Total EXP a job needs to stand at `level`. */
+export function expForLevel(level: number) {
+  let t = 0;
+  for (let l = 1; l < Math.min(level, MAX_JOB_LEVEL); l++) t += xpToNext(l);
+  return t;
 }
 
 function levelInfo(exp: number, mult: number, cap: number) {
@@ -67,6 +76,7 @@ function levelInfo(exp: number, mult: number, cap: number) {
 }
 
 export const jobLevel = (exp: number) => levelInfo(exp, 1, MAX_JOB_LEVEL);
+
 export function legacyJobLevel(exp: number) {
   let level = 1;
   while (level < MAX_JOB_LEVEL && exp >= legacyXpToNext(level)) exp -= legacyXpToNext(level++);

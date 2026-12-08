@@ -106,20 +106,36 @@ describe('daily orders', () => {
 });
 
 describe('stepped levels and gear EXP', () => {
-  it('pays crates for levels a save gained from the curve change, once', async () => {
-    const { legacyJobLevel, jobLevel } = await import('./core');
+  it('a save from an older curve keeps every level and gets no duplicate rewards', async () => {
+    const { expForLevel, jobLevel, legacyJobLevel } = await import('./core');
     const s = game();
-    const j = s.jobs[0];
-    j.exp = 2000; // old curve: Lv 7; stepped curve: Lv 9
-    delete j.rewardedLevel;
-    expect(legacyJobLevel(j.exp)).toBe(7);
-    expect(jobLevel(j.exp).level).toBe(9);
+    delete s.levelCurve; // as saved before this version
+    const [a, b, c] = s.jobs;
+    a.exp = 2000; a.rewardedLevel = 9; // Lv 9 under the 100-EXP first band (already paid)
+    b.exp = 600; delete b.rewardedLevel; // older still: smooth curve only, never tracked
+    c.exp = 4000; c.rewardedLevel = 11; // a job the new curve leaves where it was (or higher)
+    const before = jobLevel(c.exp).level;
     const n = s.crates.length;
     processDays(s, at('2026-12-01'));
-    expect(s.crates.length - n).toBe(2); // Lv 8, 9
-    expect(j.rewardedLevel).toBe(9);
+    expect(jobLevel(a.exp).level).toBe(9);
+    expect(a.exp).toBe(expForLevel(9)); // topped up just enough
+    expect(jobLevel(b.exp).level).toBe(legacyJobLevel(600)); // kept its old level, no higher
+    expect(c.exp).toBe(4000);
+    expect(jobLevel(c.exp).level).toBe(before);
+    expect(s.crates.length).toBe(n); // nothing new was earned
+    expect(s.levelCurve).toBe(2);
+    const e = a.exp;
     processDays(s, at('2026-12-02'));
-    expect(s.crates.length - n).toBe(2); // not again
+    expect(a.exp).toBe(e); // migration runs once
+  });
+
+  it('a new game starts on the current curve; a level takes 300 EXP early', () => {
+    const s = game();
+    expect(s.levelCurve).toBe(2);
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Lift', cadence: everyDay, effort: 'heavy' }, at('2026-11-30'));
+    const r = completeDuty(s, d.id, at('2026-11-30'))!;
+    expect(r.exp).toBe(275); // 250 +10% Chain
+    expect(r.levelAfter).toBe(1);
   });
 
   it('job EXP on gear grows with tier', async () => {
