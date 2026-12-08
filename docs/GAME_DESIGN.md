@@ -694,6 +694,20 @@ Tutorial:
 
 **Hero looks (planned).** Layered sprites: a bare hero per pose plus weapon, headgear and shield layers placed at measured hand and head anchors, with body outfits by type. Pilot prompts in ART_PROMPTS.md round 5C.
 
+## 17d. Mentorship and Retirement (planned, not built)
+
+Problem: a busy job reaches Lv 50 in about 5 months while thin jobs barely move, and EXP earned at the cap does nothing.
+
+**Mentorship pool.** Some EXP from strong jobs goes into a shared pool for the 3 lowest-level jobs that have at least one active duty (jobs with no duties never count, or the pool would sit unused). The pool pays out only when one of those jobs completes a duty (for example, double EXP until the pool runs dry). Helping a weak area of life still requires showing up for it; the pool never levels a job by itself. Prior art: FFXIV's Armoury bonus, Final Fantasy Tactics' JP spillover.
+
+**Retirement at Lv 50.** Optional, per job:
+- The job keeps its duties (real life doesn't stop) and still fights in adventures.
+- All EXP it earns afterward feeds the Mentorship pool.
+- Unlocks that class's hidden adventures and journey chapter, plus a mark of mastery (title or legendary look).
+- Can be undone (for example, if a future release raises the level cap). Unlocks stay earned.
+
+Open: whether jobs below 50 also feed the pool (and at what share), the payout rate, and how the bottom 3 are shown so the player knows where the bonus is.
+
 ## 17c. Bazaar and Travellers (decided)
 
 - Boons stay crate-only (not sold).
