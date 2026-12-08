@@ -709,6 +709,12 @@ A partner gets a PIN-locked view on the player's phone (Settings > Partner, or t
 - Home shows a card for the last approved batch.
 - Removing the partner (or Forgot PIN) turns their Honey-Dos into the player's own and reopens anything pending without paying it, so removing the partner is never a way to self-approve.
 
+## 17c7. Duty board order (built)
+
+Each duty can have a When: Morning (until 11), Midday (11 to 5), Evening (5 on, and after midnight until the day resets) or Anytime. Due today splits by it: the current part first, then earlier parts still undone ("running behind"), then Anytime, then later parts. With no When set anywhere, it stays one Due today list.
+
+Arrange (the handle icon on the Duty Board) shows drag handles and a When tag on each row of Due today and Open. Each duty has one manual rank shared by every section, so the order holds as duties move between Due today and Open; rearranging one section keeps its place relative to the rest. Duties never arranged go last, and Open falls back to the soonest due date for them.
+
 ## 17d. Mentorship and Retirement (planned, not built)
 
 Problem: a busy job reaches Lv 50 in about 5 months while thin jobs barely move, and EXP earned at the cap does nothing.

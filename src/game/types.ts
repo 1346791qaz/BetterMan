@@ -19,6 +19,8 @@ export interface Job {
   bank?: number; // EXP earned but held until enough duties open the next level
 }
 
+export type When = 'morning' | 'midday' | 'evening';
+
 export type Cadence =
   | { type: 'daily'; weekdays: number[] } // 0 = Monday ... 6 = Sunday
   | { type: 'weekly'; perWeek: number }
@@ -46,6 +48,8 @@ export interface Duty {
   weekCount?: number;
   slips?: string[]; // days this duty was skipped or missed (last 3 weeks), for the slipping-duty nudge
   nudgeDay?: string; // last day the player answered the nudge; quiet for 14 days after
+  when?: When; // part of the day it belongs to; missing = Anytime
+  order?: number; // manual rank on the duty board (lower first); missing = after every ranked duty
   from?: 'partner'; // a Honey-Do set by the partner: only they edit it and approve it
   reward?: { tier: Rarity; boon?: string }; // partner Honey-Do: the crate they chose and an optional real-world reward
   pending?: { at: number; day: string; prevLastDoneDay?: string }; // marked done, waiting for the partner's approval

@@ -3,7 +3,8 @@ import { fx } from '../fx/fx';
 import { addDays, deadlineText, dueByDate } from '../game/core';
 import { EFFORTS, GROUPS } from '../game/data';
 import { addDuty, today } from '../game/engine';
-import type { Cadence, Effort } from '../game/types';
+import type { Cadence, Effort, When } from '../game/types';
+import { WHENS } from '../game/board';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { Icon } from '../ui/Icon';
@@ -28,6 +29,7 @@ export function DutyForm({ id, honey, jobId, focus }: { id?: string; honey?: boo
   const [everyN, setEveryN] = useState(c?.type === 'every' ? c.n : 3);
   const [due, setDue] = useState(c?.type === 'honeydo' ? c.due : addDays(day, 6));
   const [effort, setEffort] = useState<Effort>(existing?.effort ?? 'standard');
+  const [when, setWhen] = useState<When | undefined>(existing?.when);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const schedRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) setTimeout(() => schedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }, [focus]);
@@ -47,9 +49,9 @@ export function DutyForm({ id, honey, jobId, focus }: { id?: string; honey?: boo
       if (existing) {
         const d = g.duties.find((x) => x.id === existing.id)!;
         if (d.cadence.type !== cadence.type) d.chain = 0;
-        Object.assign(d, { name: name.trim(), jobId: job, cadence, effort });
+        Object.assign(d, { name: name.trim(), jobId: job, cadence, effort, when: kind === 'honeydo' ? undefined : when });
       } else {
-        addDuty(g, { name: name.trim(), jobId: job, cadence, effort });
+        addDuty(g, { name: name.trim(), jobId: job, cadence, effort, ...(when && kind !== 'honeydo' ? { when } : {}) });
       }
     });
     fx.milestone();
@@ -130,6 +132,18 @@ export function DutyForm({ id, honey, jobId, focus }: { id?: string; honey?: boo
           </div>
         )}
       </div>
+
+      {kind !== 'honeydo' && (
+        <div className="field">
+          <span className="label">When in the day</span>
+          <div className="row" style={{ gap: 6 }}>
+            {([[undefined, 'Anytime'], ...WHENS.map((w) => [w.key, w.name])] as [When | undefined, string][]).map(([k, l]) => (
+              <button key={l} className={`chip${when === k ? ' on' : ''}`} style={{ flex: 1, justifyContent: 'center', padding: 0 }} onClick={() => { fx.tap(); setWhen(k); }}>{l}</button>
+            ))}
+          </div>
+          <span className="small muted">Due today groups by part of the day, with the current part on top.</span>
+        </div>
+      )}
 
       <div className="field">
         <span className="label">Effort</span>

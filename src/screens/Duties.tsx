@@ -1,10 +1,11 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { byRank, dueGroups, partOfDay, reorderDuties, WHENS } from '../game/board';
 import { fx } from '../fx/fx';
 import { daysBetween, deadlineText, dueByDate, everyDueText, fmt, weekday, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
 import { bonuses, canBonus, chainPct, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, unskipDuty, type DutyStatus } from '../game/engine';
-import type { Duty, GameState } from '../game/types';
+import type { Duty, GameState, When } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
 import { isPartnerDuty, pendingHoneyDos, rewardText, submitHoneyDo } from '../game/partner';
@@ -59,15 +60,19 @@ export function Duties({ honey }: { honey?: boolean }) {
   const nav = useNav();
   const [mode, setMode] = useState<'duties' | 'honey'>(honey ? 'honey' : 'duties');
   const [filter, setFilter] = useState<string>('all');
+  const [arrange, setArrange] = useState(false);
   const day = today(s);
   const list = s.duties.filter((d) => !d.archived && (filter === 'all' || d.jobId === filter));
 
-  const groups: { label: string; items: Duty[] }[] = [];
+  const groups: { label: string; items: Duty[]; arrangeable?: boolean }[] = [];
   if (mode === 'duties') {
     const reg = list.filter((d) => d.cadence.type !== 'honeydo');
     const st = (d: Duty) => dutyStatus(d, day);
-    groups.push({ label: 'Due today', items: reg.filter((d) => st(d) === 'overdue' || st(d) === 'due') });
-    groups.push({ label: 'Open', items: reg.filter((d) => st(d) === 'open').sort((a, b) => (a.cadence.type === 'every' ? a.cadence.nextDue : 'z').localeCompare(b.cadence.type === 'every' ? b.cadence.nextDue : 'z')) });
+    const dueNow = reg.filter((d) => st(d) === 'overdue' || st(d) === 'due');
+    for (const g of dueGroups(dueNow, s.duties, partOfDay(new Date(), s.settings.dayResetHour))) groups.push({ label: g.label, items: g.items, arrangeable: true });
+    const nextDue = (d: Duty) => (d.cadence.type === 'every' ? d.cadence.nextDue : 'z');
+    // Manual order first; duties never arranged fall back to the soonest due date.
+    groups.push({ label: 'Open', arrangeable: true, items: byRank(reg.filter((d) => st(d) === 'open'), s.duties).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || nextDue(a).localeCompare(nextDue(b))) });
     const upcoming = (d: Duty) => d.cadence.type === 'every' && (st(d) === 'rest' || st(d) === 'done');
     groups.push({ label: 'Done', items: reg.filter((d) => st(d) === 'done' && !upcoming(d)) });
     groups.push({ label: 'Upcoming', items: reg.filter(upcoming).sort((a, b) => (a.cadence as { nextDue: string }).nextDue.localeCompare((b.cadence as { nextDue: string }).nextDue)) });
@@ -84,11 +89,11 @@ export function Duties({ honey }: { honey?: boolean }) {
 
   return (
     <Screen title={mode === 'honey' ? 'Honey-Do Quests' : 'Duty Board'} sub={WEEKDAYS[weekday(day)]} onBack={nav.back}
-      right={<>{mode === 'honey' && <button className="icon-btn" aria-label="Partner view" onClick={() => { fx.tap(); nav.push({ name: 'partner' }); }}><Icon name="heart" size={24} color="#f0a0b8" /></button>}<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button></>}>
+      right={<>{mode === 'duties' && <button className="icon-btn" aria-label={arrange ? 'Done arranging' : 'Arrange duties'} aria-pressed={arrange} onClick={() => { fx.tap(); setArrange((v) => !v); }}>{arrange ? <span style={{ color: '#f0d48e', fontWeight: 600, fontSize: 14 }}>Done</span> : <Icon name="grip" size={24} color="#f0d48e" />}</button>}{mode === 'honey' && <button className="icon-btn" aria-label="Partner view" onClick={() => { fx.tap(); nav.push({ name: 'partner' }); }}><Icon name="heart" size={24} color="#f0a0b8" /></button>}<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button></>}>
       <Tip id={mode === 'honey' ? 'honey' : 'duties'} />
       <div className="seg">
         <button className={mode === 'duties' ? 'on' : ''} onClick={() => { fx.tap(); setMode('duties'); }}>Duties</button>
-        <button className={mode === 'honey' ? 'on' : ''} onClick={() => { fx.tap(); setMode('honey'); }}>Honey-Do</button>
+        <button className={mode === 'honey' ? 'on' : ''} onClick={() => { fx.tap(); setMode('honey'); setArrange(false); }}>Honey-Do</button>
       </div>
       <div className="row" style={{ overflowX: 'auto', gap: 8, paddingBottom: 2, flex: 'none' }}>
         <button className={`chip${filter === 'all' ? ' on' : ''}`} onClick={() => { fx.tap(); setFilter('all'); }}>All</button>
@@ -104,12 +109,19 @@ export function Duties({ honey }: { honey?: boolean }) {
           </div>
         </div>
       )}
-      {groups.filter((g) => g.items.length).map((g) => (
+      {arrange && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Drag the handle to reorder. Tap the time tag to set when in the day a duty belongs.{filter !== 'all' ? ' Only the duties shown move.' : ''}
+        </p>
+      )}
+      {groups.filter((g) => g.items.length && (!arrange || g.arrangeable)).map((g) => (
         <div key={g.label} className="col">
           <Divider label={g.label} />
-          <AnimatePresence initial={false}>
-            {g.items.map((d) => <DutyRow key={d.id} duty={d} day={day} preview={previewExp(s, d, day)} />)}
-          </AnimatePresence>
+          {arrange ? <ArrangeList items={g.items} /> : (
+            <AnimatePresence initial={false}>
+              {g.items.map((d) => <DutyRow key={d.id} duty={d} day={day} preview={previewExp(s, d, day)} />)}
+            </AnimatePresence>
+          )}
         </div>
       ))}
     </Screen>
@@ -214,5 +226,45 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         <Icon name="check" color="#86d69c" stroke={2.4} />
       ) : null}
     </motion.div>
+  );
+}
+
+const WHEN_CYCLE: (When | undefined)[] = [undefined, 'morning', 'midday', 'evening'];
+const whenName = (w?: When) => WHENS.find((x) => x.key === w)?.name ?? 'Anytime';
+
+/** One section in Arrange mode: drag by the handle; the new order saves on drop. */
+function ArrangeList({ items }: { items: Duty[] }) {
+  const key = items.map((d) => d.id).join();
+  const [ids, setIds] = useState(items.map((d) => d.id));
+  const latest = useRef(ids);
+  useEffect(() => { setIds(items.map((d) => d.id)); latest.current = items.map((d) => d.id); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const byId = new Map(items.map((d) => [d.id, d]));
+  const save = () => { fx.tap(); act((g) => reorderDuties(g, latest.current)); };
+  return (
+    <Reorder.Group axis="y" values={ids} onReorder={(v) => { latest.current = v; setIds(v); }} className="col" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 'inherit' }}>
+      {ids.map((id) => byId.get(id) && <ArrangeRow key={id} duty={byId.get(id)!} onDrop={save} />)}
+    </Reorder.Group>
+  );
+}
+
+function ArrangeRow({ duty, onDrop }: { duty: Duty; onDrop: () => void }) {
+  const s = useGame()!;
+  const controls = useDragControls();
+  const job = jobById(s, duty.jobId);
+  const cycle = () => {
+    fx.tap();
+    const next = WHEN_CYCLE[(WHEN_CYCLE.indexOf(duty.when) + 1) % WHEN_CYCLE.length];
+    act((g) => { const d = g.duties.find((x) => x.id === duty.id); if (d) d.when = next; });
+  };
+  return (
+    <Reorder.Item value={duty.id} dragListener={false} dragControls={controls} onDragEnd={onDrop} className="panel row" style={{ padding: '10px 12px', gap: 12, touchAction: 'pan-y' }}>
+      {job && <JobBadge job={job} size={32} />}
+      <span className="grow" style={{ fontWeight: 600, fontSize: 15, minWidth: 0 }}>{duty.name}</span>
+      <button className={`chip${duty.when ? ' on' : ''}`} style={{ flex: 'none', height: 34, fontSize: 12, padding: '0 10px' }} onClick={cycle} aria-label={`${duty.name}: ${whenName(duty.when)}. Tap to change`}>{whenName(duty.when)}</button>
+      <span onPointerDown={(e) => controls.start(e)} aria-label={`Drag ${duty.name}`} role="button"
+        style={{ touchAction: 'none', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'grab', flex: 'none' }}>
+        <Icon name="grip" size={24} color="#9fb8e0" />
+      </span>
+    </Reorder.Item>
   );
 }

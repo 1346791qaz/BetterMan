@@ -22,6 +22,7 @@ const P: Record<string, string> = {
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 8h6',
   settings: 'M12 12m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
   plus: 'M12 5v14M5 12h14',
+  grip: 'M5 8h14M5 12h14M5 16h14',
   check: 'M5 12.5l4.5 4.5L19 7',
   back: 'M15 5l-7 7 7 7',
   chevronUp: 'M6 15l6-6 6 6',
