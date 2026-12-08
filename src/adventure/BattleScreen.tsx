@@ -287,7 +287,8 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       </div>
 
       {/* Battlefield */}
-      <div style={{ position: 'relative', height: '52vh', minHeight: 300, overflow: 'hidden', borderTop: '2px solid #2a3c74', borderBottom: '2px solid #2a3c74',
+      {/* The battlefield takes what's left after the bars and the windows below, so nothing hides under the phone's nav buttons. */}
+      <div style={{ position: 'relative', flex: 'none', height: 'clamp(200px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 440px), 52vh)', overflow: 'hidden', borderTop: '2px solid #2a3c74', borderBottom: '2px solid #2a3c74',
         background: `linear-gradient(180deg, ${zone.sky[0]} 0%, ${zone.sky[1]} 30%)` }}>
         <BattleSky zone={zone} />
         {[...enemies, ...heroes].map((u) => {
@@ -342,7 +343,7 @@ export function BattleScreen({ run, onEnd, backSignal }: { run: Run; onEnd: (out
       </div>
 
       {/* Lower windows */}
-      <div className="grow col" style={{ padding: '8px 8px calc(16px + var(--safe-bottom))', gap: 8, minHeight: 0 }}>
+      <div className="grow col" style={{ padding: '8px 8px calc(16px + var(--safe-bottom))', gap: 8, minHeight: 0, overflowY: 'auto' }}>
         <div className="ffwin col" style={{ gap: 4, padding: '8px 10px' }}>
           {heroes.map((h) => (
             <div key={h.uid} className="row" style={{ gap: 8, opacity: h.ko ? 0.5 : 1, background: active === h.uid ? 'rgba(255,226,122,.12)' : undefined, borderRadius: 4, padding: '2px 4px' }}>
