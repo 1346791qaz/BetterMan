@@ -698,7 +698,12 @@ Tutorial:
 
 Problem: a busy job reaches Lv 50 in about 5 months while thin jobs barely move, and EXP earned at the cap does nothing.
 
-**Mentorship pool.** Some EXP from strong jobs goes into a shared pool for the 3 lowest-level jobs that have at least one active duty (jobs with no duties never count, or the pool would sit unused). The pool pays out only when one of those jobs completes a duty (for example, double EXP until the pool runs dry). Helping a weak area of life still requires showing up for it; the pool never levels a job by itself. Prior art: FFXIV's Armoury bonus, Final Fantasy Tactics' JP spillover.
+**Mentorship pool.** EXP from strong jobs goes into a shared pool for the weakest jobs. Only jobs with at least one active duty count (otherwise the pool would sit on jobs that never act). By that count of jobs:
+- 1 job: no pool.
+- 2-3 jobs: the top 1 feeds the bottom 1.
+- 4-5 jobs: the top 2 feed the bottom 2.
+- 6+ jobs: the top 3 feed the bottom 3.
+Feeders give 20% of the EXP they earn (on top of their own EXP, not taken from it). A retired job gives 100% of what it earns, whether or not it is a top job. Only the bottom jobs receive. The pool pays out only when one of those jobs completes a duty (for example, double EXP until the pool runs dry). Helping a weak area of life still requires showing up for it; the pool never levels a job by itself. Prior art: FFXIV's Armoury bonus, Final Fantasy Tactics' JP spillover.
 
 **Retirement at Lv 50.** Optional, per job:
 - The job keeps its duties (real life doesn't stop) and still fights in adventures.
@@ -706,7 +711,7 @@ Problem: a busy job reaches Lv 50 in about 5 months while thin jobs barely move,
 - Unlocks that class's hidden adventures and journey chapter, plus a mark of mastery (title or legendary look).
 - Can be undone (for example, if a future release raises the level cap). Unlocks stay earned.
 
-Open: whether jobs below 50 also feed the pool (and at what share), the payout rate, and how the bottom 3 are shown so the player knows where the bonus is.
+Open: the payout rate (start at double EXP on bottom-job duties while the pool lasts) and how the bottom jobs are shown so the player knows where the bonus is.
 
 ## 17c. Bazaar and Travellers (decided)
 
