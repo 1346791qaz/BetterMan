@@ -307,16 +307,6 @@ export function addJobExp(job: Job, amount: number) {
   if (jobLevel(job.exp).level > before) job.gate = 0;
 }
 
-/** Take back a completion's EXP (bank first) and its gate count. */
-function undoJobExp(job: Job, amount: number) {
-  const before = jobLevel(job.exp).level;
-  const fromBank = Math.min(job.bank ?? 0, amount);
-  job.bank = (job.bank ?? 0) - fromBank;
-  job.exp = Math.max(0, job.exp - (amount - fromBank));
-  // Dropped back a level: it took a full gate to get there, less this duty. Otherwise just count it back.
-  job.gate = jobLevel(job.exp).level < before ? LEVEL_GATE - 1 : Math.max(0, (job.gate ?? 0) - 1);
-}
-
 function migrateLevels(s: GameState) {
   // Once, on moving to the current curve: no job drops below the level it had under any earlier curve.
   // A job that would fall is topped up with just enough EXP to stay.
@@ -473,7 +463,7 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
 
 /**
  * Pay level-up rewards (crate, Relic milestones, unlock notes) for every level from the last one paid up to `to`.
- * Tracking the last paid level means a level is rewarded once, even after an undo or a change to the EXP curve.
+ * Tracking the last paid level means a level is rewarded once, even after a change to the EXP curve.
  */
 export function grantLevels(s: GameState, job: Job, to: number, at = Date.now()) {
   const crates: Crate[] = [];
@@ -594,7 +584,6 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   job.rewardedLevel ??= levelBefore;
   const heroBefore = heroLevel(totalExp(s)).level;
   const expBefore = job.exp;
-  const prev = { exp: job.exp, bank: job.bank ?? 0, gate: job.gate ?? 0 }; // for an exact undo
   job.gate = (job.gate ?? 0) + 1; // this duty counts toward opening the next level
   addJobExp(job, exp);
   const levelAfter = jobLevel(job.exp).level;
@@ -706,7 +695,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
 
   s.buffs = s.buffs.filter((x) => x.remaining > 0);
   s.crates.push(...crates);
-  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, prev, ...(bonus ? { bonus: true } : {}) });
+  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, ...(bonus ? { bonus: true } : {}) });
   if (!bonus) tally(s, duty, day, 'done');
   if (late) addSlip(duty, day, true); // done after all: not a slip
   log(s, 'duty', `${duty.name} complete${late ? ' (logged late for yesterday)' : ''}. +${fmt(exp)} ${job.name} EXP.`, at);
@@ -723,7 +712,6 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   };
 }
 
-/** Undo the most recent completion of a duty today (mis-tap protection). Rewards already granted stay. */
 // ======================= Reminders =======================
 export const DEFAULT_REMINDERS = ['07:00', '12:00', '17:00', '22:00'];
 
@@ -800,35 +788,6 @@ export function unskipDuty(s: GameState, dutyId: string, now = new Date()) {
   addSlip(d, day, true);
   if (d.cadence.type === 'every') d.cadence.nextDue = d.prevNextDue ?? addDays(d.cadence.nextDue, -d.cadence.n);
   log(s, 'undo', `Un-skipped ${d.name}.`, now.getTime());
-  return true;
-}
-
-export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
-  const day = today(s, now);
-  const idx = s.completions.map((c) => c.dutyId).lastIndexOf(dutyId);
-  const comp = s.completions[idx];
-  const duty = s.duties.find((d) => d.id === dutyId);
-  const job = duty && jobById(s, duty.jobId);
-  if (!comp || comp.day !== day || !duty || !job) return false;
-  const latestForJob = !s.completions.slice(idx + 1).some((c) => c.jobId === job.id);
-  if (latestForJob && comp.prev) Object.assign(job, comp.prev); // nothing since: put the job back exactly
-  else undoJobExp(job, comp.exp);
-  s.completions.splice(idx, 1);
-  wearJob(s, job.id, -WEAR_PER_DUTY);
-  s.daily.completions = Math.max(0, s.daily.completions - 1);
-  if (!comp.bonus) tally(s, duty, comp.day, 'done', -1);
-  if (comp.bonus) {
-    duty.lastDoneDay = duty.prevLastDoneDay;
-    duty.bonusDay = undefined;
-    log(s, 'undo', `Undid ${duty.name}.`);
-    return true;
-  }
-  duty.lastDoneDay = undefined;
-  if (duty.cadence.type !== 'honeydo') duty.chain = Math.max(0, duty.chain - 1);
-  if (duty.cadence.type === 'weekly') duty.weekCount = Math.max(0, (duty.weekCount ?? 1) - 1);
-  if (duty.cadence.type === 'every') duty.cadence.nextDue = duty.prevNextDue ?? addDays(duty.cadence.nextDue, -duty.cadence.n);
-  if (duty.cadence.type === 'honeydo') duty.done = false;
-  log(s, 'undo', `Undid ${duty.name}.`);
   return true;
 }
 

@@ -201,51 +201,6 @@ describe('level gate: 3 duties per level', () => {
     expect(s.jobs[0].gate).toBe(2);
   });
 
-  it('undo takes EXP from the bank first and gives the duty back to the gate', async () => {
-    const { undoCompletion } = await import('./engine');
-    const s = game();
-    const job = s.jobs[0];
-    const a = heavy(s);
-    const b = addDuty(s, { jobId: job.id, name: 'Lift 2', cadence: everyDay, effort: 'heavy' }, at('2026-11-30'));
-    completeDuty(s, a.id, at('2026-11-30'));
-    completeDuty(s, b.id, at('2026-11-30'));
-    expect([job.exp, job.bank, job.gate]).toEqual([299, 251, 2]);
-    expect(undoCompletion(s, b.id, at('2026-11-30'))).toBe(true);
-    expect([job.exp, job.bank, job.gate]).toEqual([275, 0, 1]);
-  });
-
-  it('undo across a level-up leaves the gate one duty short', async () => {
-    const { undoCompletion } = await import('./engine');
-    const { jobLevel } = await import('./core');
-    const s = game();
-    const job = s.jobs[0];
-    const ds = [0, 1, 2].map((k) => addDuty(s, { jobId: job.id, name: `L${k}`, cadence: everyDay, effort: 'heavy' }, at('2026-11-30')));
-    for (const d of ds) completeDuty(s, d.id, at('2026-11-30'));
-    expect(jobLevel(job.exp).level).toBe(2);
-    const lv2 = () => s.crates.filter((c) => c.source.includes('reached Lv 2')).length;
-    expect(lv2()).toBe(1);
-    undoCompletion(s, ds[2].id, at('2026-11-30'));
-    expect(jobLevel(job.exp).level).toBe(1);
-    expect(job.gate).toBe(2);
-    completeDuty(s, ds[2].id, at('2026-11-30'));
-    expect(jobLevel(job.exp).level).toBe(2);
-    expect(lv2()).toBe(1); // Lv 2 was already paid; no second level crate (a duty's own random crate may still drop)
-  });
-
-  it('undo with a later duty for the same job still returns the EXP and the gate count', async () => {
-    const { undoCompletion } = await import('./engine');
-    const s = game();
-    const job = s.jobs[0];
-    const a = heavy(s);
-    const b = addDuty(s, { jobId: job.id, name: 'Lift 2', cadence: everyDay, effort: 'heavy' }, at('2026-11-30'));
-    completeDuty(s, a.id, at('2026-11-30'));
-    completeDuty(s, b.id, at('2026-11-30')); // later one for the same job
-    const total = job.exp + job.bank!;
-    expect(undoCompletion(s, a.id, at('2026-11-30'))).toBe(true);
-    expect(job.exp + job.bank!).toBe(total - 275);
-    expect(job.gate).toBe(1);
-  });
-
   it('status text for the job page', async () => {
     const { gateText } = await import('./engine');
     const s = game();

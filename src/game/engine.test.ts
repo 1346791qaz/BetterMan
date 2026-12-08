@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, dayKey, jobLevel, legacyXpToNext, rng, weekday, xpToNext } from './core';
 import { STARTER_BOONS, STARTER_JOBS } from './data';
 import {
-  addDuty, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, openCrate, processDays, reviewDuties, todayProgress, undoCompletion,
+  addDuty, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, openCrate, processDays, reviewDuties, todayProgress,
 } from './engine';
 import type { Rarity } from './types';
 
@@ -138,16 +138,6 @@ describe('duties and chains', () => {
     expect(completeDuty(s, a.id, at('2026-12-01'))!.dailyClear).toBe(false);
     expect(completeDuty(s, b.id, at('2026-12-01'))!.dailyClear).toBe(true);
     expect(todayProgress(s, '2026-12-01')).toEqual({ total: 2, done: 2 });
-  });
-
-  it('undo reverts exp and chain', () => {
-    const s = game();
-    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'A', cadence: everyDay, effort: 'quick' }, at('2026-12-01'));
-    completeDuty(s, d.id, at('2026-12-01'));
-    expect(undoCompletion(s, d.id, at('2026-12-01'))).toBe(true);
-    expect(s.jobs[0].exp).toBe(0);
-    expect(s.duties[0].chain).toBe(0);
-    expect(canComplete(s.duties[0], '2026-12-01')).toBe(true);
   });
 
   it('wards recharge every 7 duties', () => {
@@ -381,13 +371,6 @@ describe("user's 30-day example", () => {
     expect(dueByDate(due(s), 4)).toBe('Thu, Feb 4');
   });
 
-  it('undo restores the previous due date', () => {
-    const s = game();
-    const d = mk30(s);
-    completeDuty(s, d.id, at('2027-01-05'));
-    undoCompletion(s, d.id, at('2027-01-05'));
-    expect(due(s)).toBe('2026-12-30');
-  });
 });
 
 describe('home counter', () => {

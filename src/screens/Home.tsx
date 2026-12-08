@@ -228,6 +228,7 @@ function ReviewSheet({ s, onLater }: { s: GameState; onLater: () => void }) {
   const nav = useNav();
   const list = reviewDuties(s);
   const [warded, setWarded] = useState<string[]>(() => autoWardPick(s, list));
+  const [asking, setAsking] = useState<string | null>(null); // the duty whose 'I did it' awaits Yes/No
   const ward = warded.filter((id) => list.some((d) => d.id === id && d.chain > 0));
   const left = s.hero.wards - ward.length;
   const breaking = list.filter((d) => d.chain > 0 && !ward.includes(d.id));
@@ -266,9 +267,16 @@ function ReviewSheet({ s, onLater }: { s: GameState; onLater: () => void }) {
                 : <span style={{ width: 44, flex: 'none' }} />}
               <div className="grow col" style={{ gap: 2, minWidth: 0 }}>
                 <span style={{ fontSize: 15, fontWeight: 500 }}>{d.name}</span>
-                <span className="small" style={{ color: d.chain === 0 ? '#cfe3ff' : on ? '#9fe0ff' : '#ffd2c8' }}>{job?.name} · {status}</span>
+                <span className="small" style={{ color: asking === d.id ? '#f0d48e' : d.chain === 0 ? '#cfe3ff' : on ? '#9fe0ff' : '#ffd2c8' }}>{asking === d.id ? "Really done yesterday? This can't be undone." : `${job?.name} · ${status}`}</span>
               </div>
-              <GoldButton onClick={() => did(d.id)} style={{ padding: '8px 12px', fontSize: 13 }}>I did it</GoldButton>
+              {asking === d.id ? (
+                <span className="row" style={{ gap: 6 }}>
+                  <GhostButton onClick={() => { fx.tap(); setAsking(null); }} style={{ padding: '8px 10px', fontSize: 13 }}>No</GhostButton>
+                  <GoldButton onClick={() => { setAsking(null); did(d.id); }} style={{ padding: '8px 12px', fontSize: 13 }}>Yes</GoldButton>
+                </span>
+              ) : (
+                <GoldButton onClick={() => { fx.tap(); setAsking(d.id); }} style={{ padding: '8px 12px', fontSize: 13 }}>I did it</GoldButton>
+              )}
             </div>
           );
         })}

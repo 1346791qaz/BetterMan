@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_BOONS, STARTER_JOBS } from './data';
 import { repairCost, repairItem } from './craft';
-import { addDuty, bonuses, canBonus, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, processDays, todayProgress, undoCompletion } from './engine';
+import { addDuty, bonuses, canBonus, canComplete, completeDuty, dutyStatus, equip, finalizeReview, generateItem, newGame, processDays, todayProgress } from './engine';
 import { rng } from './core';
 import { CRACKS_TO_SHATTER, DUR_MAX, durOf, isBroken, maxDur, wearJob } from './wear';
 import type { Item } from './types';
@@ -50,20 +50,6 @@ describe('bonus completions (Upkeep only)', () => {
     const d = addDuty(s, { jobId: father.id, name: 'Date night', cadence: monFri, effort: 'standard' }, at('2026-11-30'));
     expect(canBonus(s, d, '2026-12-01')).toBe(false);
     expect(completeDuty(s, d.id, at('2026-12-01'))).toBeNull();
-  });
-
-  it('undo of a bonus restores the earlier state', () => {
-    const s = game();
-    const hyg = s.jobs.find((j) => j.name === 'Hygienist')!;
-    const d = addDuty(s, { jobId: hyg.id, name: 'CrossFit', cadence: monFri, effort: 'standard' }, at('2026-11-30'));
-    completeDuty(s, d.id, at('2026-11-30'));
-    const exp = hyg.exp;
-    completeDuty(s, d.id, at('2026-12-01'));
-    expect(undoCompletion(s, d.id, at('2026-12-01'))).toBe(true);
-    expect(hyg.exp).toBe(exp);
-    expect(d.lastDoneDay).toBe('2026-11-30');
-    expect(d.chain).toBe(1);
-    expect(canBonus(s, d, '2026-12-01')).toBe(true);
   });
 
   it('works for every-N and weekly duties once they are satisfied', () => {

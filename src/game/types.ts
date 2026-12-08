@@ -41,7 +41,7 @@ export interface Duty {
   skippedDays?: string[];
   prevNextDue?: string; // every-N: due date before the last completion or skip, for undo and today's count
   bonusDay?: string; // day of the last bonus (off-schedule) completion
-  prevLastDoneDay?: string; // lastDoneDay before that bonus, for undo
+  prevLastDoneDay?: string; // lastDoneDay before that bonus
   weekKey?: string;
   weekCount?: number;
   slips?: string[]; // days this duty was skipped or missed (last 3 weeks), for the slipping-duty nudge
@@ -133,7 +133,7 @@ export interface GameState {
   };
   jobs: Job[];
   duties: Duty[];
-  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number; bonus?: boolean; prev?: { exp: number; bank: number; gate: number } }[];
+  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number; bonus?: boolean }[];
   items: Item[];
   equipped: Record<string, Partial<Record<Slot, string>>>; // jobId -> slot -> itemId
   crates: Crate[];

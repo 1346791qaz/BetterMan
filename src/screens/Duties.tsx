@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { fx } from '../fx/fx';
 import { daysBetween, deadlineText, dueByDate, everyDueText, fmt, weekday, weekKey } from '../game/core';
 import { EFFORTS } from '../game/data';
-import { bonuses, canBonus, chainPct, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, undoCompletion, unskipDuty, type DutyStatus } from '../game/engine';
+import { bonuses, canBonus, chainPct, canSkip, completeDuty, dutyStatus, jobById, skipDuty, skipsLeft, today, unskipDuty, type DutyStatus } from '../game/engine';
 import type { Duty, GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
@@ -136,11 +136,8 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
     if (res) setTimeout(() => nav.showReward(res), 380);
     setBusy(false);
   };
-  const undo = () => {
-    fx.tap();
-    act((g) => undoCompletion(g, duty.id));
-  };
   const [askSkip, setAskSkip] = useState(false);
+  const [askDone, setAskDone] = useState(false); // completions can't be undone, so each one is confirmed
   const skippable = canSkip(duty, day);
   const skip = () => {
     fx.ward();
@@ -162,12 +159,17 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         <span className="grow col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: (st === 'done' && duty.cadence.type !== 'every') || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
-            {askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}</>}
-            {!askSkip && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain} · +{chainPct(s, duty)}% EXP</span>}
+            {askDone ? <span style={{ color: '#f0d48e' }}>Mark as done? This can't be undone.</span> : askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}</>}
+            {!askSkip && !askDone && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain} · +{chainPct(s, duty)}% EXP</span>}
           </span>
         </span>
       </button>
-      {askSkip ? (
+      {askDone ? (
+        <>
+          <button className="btn-ghost" style={{ height: 44, padding: '0 12px', fontSize: 13 }} onClick={() => { fx.tap(); setAskDone(false); }}>No</button>
+          <button ref={btn} className="btn-gold" style={{ height: 44, padding: '0 14px', fontSize: 13 }} onClick={() => { setAskDone(false); complete(); }} aria-label={`Yes, ${duty.name} is done`}>Yes</button>
+        </>
+      ) : askSkip ? (
         <>
           <button className="btn-ghost" style={{ height: 44, padding: '0 10px', fontSize: 13 }} onClick={() => { fx.tap(); setAskSkip(false); }}>Cancel</button>
           <button className="btn-gold" style={{ height: 44, padding: '0 10px', fontSize: 12 }} onClick={skip} aria-label={`Confirm skip ${duty.name}, ${skipsLeft(duty, day) - 1} skips left this week`}>Skip</button>
@@ -185,7 +187,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
             <span className="exp" style={{ fontSize: 15 }}>+{fmt(preview)}</span>
             <span style={{ fontSize: 10, color: 'var(--muted)' }}>EXP</span>
           </span>
-          <motion.button ref={btn} whileTap={{ scale: 0.85 }} onClick={complete} aria-label={`Complete ${duty.name}`}
+          <motion.button whileTap={{ scale: 0.85 }} onClick={() => { fx.tap(); setAskDone(true); }} aria-label={`Complete ${duty.name}`}
             style={{ width: 48, height: 48, flex: 'none', borderRadius: 10, border: '1px solid #d8b86a', background: 'linear-gradient(160deg,#2b3459,#141c33)', color: '#f3dca0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="check" size={24} stroke={2.4} />
           </motion.button>
@@ -196,14 +198,12 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
             <span className="exp" style={{ fontSize: 15 }}>+{fmt(preview)}</span>
             <span style={{ fontSize: 10, color: 'var(--muted)' }}>BONUS</span>
           </span>
-          <motion.button ref={btn} whileTap={{ scale: 0.85 }} onClick={complete} aria-label={`Bonus completion: ${duty.name}`}
+          <motion.button whileTap={{ scale: 0.85 }} onClick={() => { fx.tap(); setAskDone(true); }} aria-label={`Bonus completion: ${duty.name}`}
             style={{ width: 48, height: 48, flex: 'none', borderRadius: 10, border: '1px dashed #d8b86a', background: 'rgba(20,28,51,.6)', color: '#f3dca0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="plus" size={22} stroke={2.4} />
           </motion.button>
         </>
-      ) : doneToday ? (
-        <button className="icon-btn" onClick={undo} aria-label={`Undo ${duty.name}`}><Icon name="undo" color="#9fb8e0" /></button>
-      ) : st === 'done' || st === 'finished' || (st === 'rest' && duty.cadence.type === 'every') ? (
+      ) : doneToday || st === 'done' || st === 'finished' || (st === 'rest' && duty.cadence.type === 'every') ? (
         <Icon name="check" color="#86d69c" stroke={2.4} />
       ) : null}
     </motion.div>
