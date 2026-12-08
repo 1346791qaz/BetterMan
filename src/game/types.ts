@@ -15,6 +15,8 @@ export interface Job {
   createdAt: number;
   skills?: string[]; // chosen active skills for adventures (loadout)
   rewardedLevel?: number; // highest level whose level-up rewards were paid
+  gate?: number; // duties done since reaching the current level (a level needs LEVEL_GATE of them)
+  bank?: number; // EXP earned but held until enough duties open the next level
 }
 
 export type Cadence =
@@ -131,7 +133,7 @@ export interface GameState {
   };
   jobs: Job[];
   duties: Duty[];
-  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number; bonus?: boolean }[];
+  completions: { dutyId: string; jobId: string; day: string; at: number; exp: number; bonus?: boolean; prev?: { exp: number; bank: number; gate: number } }[];
   items: Item[];
   equipped: Record<string, Partial<Record<Slot, string>>>; // jobId -> slot -> itemId
   crates: Crate[];
@@ -200,6 +202,8 @@ export interface CompletionResult {
   side: string[];
   wardGained: boolean;
   dailyClear: boolean;
+  banked: number; // EXP waiting in the job's bank after this duty
+  gateLeft: number; // duties still needed before the next level can be reached (0 = open)
 }
 
 export interface LootDrop {

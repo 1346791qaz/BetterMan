@@ -2,7 +2,7 @@ import { skillsUnlockedAt } from '../adventure/skills';
 import { ELEMENT_DROP, ELEMENTS } from '../adventure/elements';
 import { KINDS, LEAN_SPLIT } from './catalog';
 import {
-  addDays, dueByDate, clampRarity, dayKey, daysBetween, expForLevel, fmt, heroLevel, jobLevel, legacyJobLevel, newSeed, rng, uid, weekKey, weekday,
+  addDays, dueByDate, clampRarity, dayKey, daysBetween, expForLevel, fmt, heroLevel, jobLevel, legacyJobLevel, MAX_JOB_LEVEL, newSeed, rng, uid, weekKey, weekday,
   RARITY_NAMES, type Rng,
 } from './core';
 import {
@@ -263,6 +263,44 @@ export function todayProgress(s: GameState, day: string) {
 
 /** Repair every-N duties created before N-day due dates existed (their first due date was the creation day). */
 export const LEVEL_CURVE = 2;
+
+// ======================= The level gate =======================
+/** Duties a job must do at each level before it can reach the next, so one or two big duties never skip a level. */
+export const LEVEL_GATE = 3;
+
+/** Duties still needed before the job can reach its next level (0 = open, or at the cap). */
+export function gateLeft(job: Job) {
+  if (jobLevel(job.exp).level >= MAX_JOB_LEVEL) return 0;
+  return Math.max(0, LEVEL_GATE - (job.gate ?? 0));
+}
+
+/** Most EXP the job may hold now: just short of the level after the one its gate allows. */
+function expCap(job: Job) {
+  const L = jobLevel(job.exp).level;
+  if (L >= MAX_JOB_LEVEL) return Infinity;
+  const reach = gateLeft(job) === 0 ? L + 1 : L;
+  return reach >= MAX_JOB_LEVEL ? Infinity : expForLevel(reach + 1) - 1;
+}
+
+/** Add EXP (plus anything banked) up to the gate; the rest stays banked. Reaching a new level resets the gate. */
+export function addJobExp(job: Job, amount: number) {
+  const before = jobLevel(job.exp).level;
+  const pool = amount + (job.bank ?? 0);
+  const take = Math.max(0, Math.min(pool, expCap(job) - job.exp));
+  job.exp += take;
+  job.bank = pool - take;
+  if (jobLevel(job.exp).level > before) job.gate = 0;
+}
+
+/** Take back a completion's EXP (bank first) and its gate count. */
+function undoJobExp(job: Job, amount: number) {
+  const before = jobLevel(job.exp).level;
+  const fromBank = Math.min(job.bank ?? 0, amount);
+  job.bank = (job.bank ?? 0) - fromBank;
+  job.exp = Math.max(0, job.exp - (amount - fromBank));
+  // Dropped back a level: it took a full gate to get there, less this duty. Otherwise just count it back.
+  job.gate = jobLevel(job.exp).level < before ? LEVEL_GATE - 1 : Math.max(0, (job.gate ?? 0) - 1);
+}
 
 function migrateLevels(s: GameState) {
   // Once, on moving to the current curve: no job drops below the level it had under any earlier curve.
@@ -541,7 +579,9 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   job.rewardedLevel ??= levelBefore;
   const heroBefore = heroLevel(totalExp(s)).level;
   const expBefore = job.exp;
-  job.exp += exp;
+  const prev = { exp: job.exp, bank: job.bank ?? 0, gate: job.gate ?? 0 }; // for an exact undo
+  job.gate = (job.gate ?? 0) + 1; // this duty counts toward opening the next level
+  addJobExp(job, exp);
   const levelAfter = jobLevel(job.exp).level;
   const heroAfter = heroLevel(totalExp(s)).level;
 
@@ -651,7 +691,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
 
   s.buffs = s.buffs.filter((x) => x.remaining > 0);
   s.crates.push(...crates);
-  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, ...(bonus ? { bonus: true } : {}) });
+  s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, prev, ...(bonus ? { bonus: true } : {}) });
   if (!bonus) tally(s, duty, day, 'done');
   if (late) addSlip(duty, day, true); // done after all: not a slip
   log(s, 'duty', `${duty.name} complete${late ? ' (logged late for yesterday)' : ''}. +${fmt(exp)} ${job.name} EXP.`, at);
@@ -664,7 +704,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   return {
     dutyName: duty.name, jobId: job.id, base, lines, exp, chain: duty.chain,
     levelBefore, levelAfter, expBefore, expAfter: job.exp, heroLevelBefore: heroBefore, heroLevelAfter: heroAfter,
-    crates, relics, side, wardGained, dailyClear, honeyNote,
+    crates, relics, side, wardGained, dailyClear, honeyNote, banked: job.bank ?? 0, gateLeft: gateLeft(job),
   };
 }
 
@@ -755,7 +795,9 @@ export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
   const duty = s.duties.find((d) => d.id === dutyId);
   const job = duty && jobById(s, duty.jobId);
   if (!comp || comp.day !== day || !duty || !job) return false;
-  job.exp = Math.max(0, job.exp - comp.exp);
+  const latestForJob = !s.completions.slice(idx + 1).some((c) => c.jobId === job.id);
+  if (latestForJob && comp.prev) Object.assign(job, comp.prev); // nothing since: put the job back exactly
+  else undoJobExp(job, comp.exp);
   s.completions.splice(idx, 1);
   wearJob(s, job.id, -WEAR_PER_DUTY);
   s.daily.completions = Math.max(0, s.daily.completions - 1);

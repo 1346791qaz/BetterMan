@@ -150,3 +150,119 @@ describe('stepped levels and gear EXP', () => {
     expect(avg(vals(48))).toBeGreaterThan(avg(vals(3)) * 2.5);
   });
 });
+
+describe('level gate: 3 duties per level', () => {
+  const heavy = (s: ReturnType<typeof game>, j = 0) => addDuty(s, { jobId: s.jobs[j].id, name: 'Lift', cadence: everyDay, effort: 'heavy' }, at('2026-11-30'));
+
+  it('big duties bank EXP until the third duty opens the level, then the gate resets', async () => {
+    const { jobLevel } = await import('./core');
+    const s = game();
+    const job = s.jobs[0];
+    const d = heavy(s);
+    let r = completeDuty(s, d.id, at('2026-11-30'))!; // 275
+    expect([job.exp, job.bank, r.gateLeft, r.levelAfter]).toEqual([275, 0, 2, 1]);
+    r = completeDuty(s, d.id, at('2026-12-01'))!; // 300: would reach Lv 2, held one short
+    expect([job.exp, job.bank, r.gateLeft, r.levelAfter, r.banked]).toEqual([299, 276, 1, 1, 276]);
+    r = completeDuty(s, d.id, at('2026-12-02'))!; // 325 + 276 banked: opens Lv 2, stops one short of Lv 3
+    expect(r.levelAfter).toBe(2);
+    expect([job.exp, job.bank, job.gate, r.gateLeft]).toEqual([599, 301, 0, 3]);
+    expect(jobLevel(job.exp + job.bank!).level).toBe(4); // EXP enough for Lv 4; duties enough for Lv 2
+    expect(r.crates.some((c) => c.source.includes('reached Lv 2'))).toBe(true);
+  });
+
+  it('small duties are held back by EXP, not the gate', () => {
+    const s = game();
+    const d = addDuty(s, { jobId: s.jobs[0].id, name: 'Floss', cadence: everyDay, effort: 'quick' }, at('2026-11-30'));
+    for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) completeDuty(s, d.id, at(day));
+    expect(s.jobs[0].bank).toBe(0);
+    expect(s.jobs[0].gate).toBe(3); // gate open, waiting on EXP
+  });
+
+  it('Honey-Dos and bonus completions count toward the gate', () => {
+    const s = game();
+    const up = s.jobs.find((j) => j.group === 'upkeep')!;
+    const i = s.jobs.indexOf(up);
+    const hd = addDuty(s, { jobId: up.id, name: 'Fix door', cadence: { type: 'honeydo', due: '2026-12-10' }, effort: 'heavy' }, at('2026-11-30'));
+    const wk = addDuty(s, { jobId: up.id, name: 'Run', cadence: { type: 'daily', weekdays: [0] }, effort: 'heavy' }, at('2026-11-30'));
+    completeDuty(s, hd.id, at('2026-11-30')); // Monday: Honey-Do
+    completeDuty(s, wk.id, at('2026-11-30')); // Monday: scheduled
+    const r = completeDuty(s, wk.id, at('2026-12-01'))!; // Tuesday: bonus completion of the Monday run
+    expect(s.completions.at(-1)!.bonus).toBe(true);
+    expect(r.levelAfter).toBeGreaterThan(1);
+    expect(s.jobs[i].gate).toBe(0);
+  });
+
+  it('a duty logged late in the review counts too', () => {
+    const s = game();
+    const d = heavy(s);
+    completeDuty(s, d.id, at('2026-11-30'));
+    processDays(s, at('2026-12-02'));
+    completeDuty(s, d.id, at('2026-12-02'), true);
+    expect(s.jobs[0].gate).toBe(2);
+  });
+
+  it('undo takes EXP from the bank first and gives the duty back to the gate', async () => {
+    const { undoCompletion } = await import('./engine');
+    const s = game();
+    const job = s.jobs[0];
+    const a = heavy(s);
+    const b = addDuty(s, { jobId: job.id, name: 'Lift 2', cadence: everyDay, effort: 'heavy' }, at('2026-11-30'));
+    completeDuty(s, a.id, at('2026-11-30'));
+    completeDuty(s, b.id, at('2026-11-30'));
+    expect([job.exp, job.bank, job.gate]).toEqual([299, 251, 2]);
+    expect(undoCompletion(s, b.id, at('2026-11-30'))).toBe(true);
+    expect([job.exp, job.bank, job.gate]).toEqual([275, 0, 1]);
+  });
+
+  it('undo across a level-up leaves the gate one duty short', async () => {
+    const { undoCompletion } = await import('./engine');
+    const { jobLevel } = await import('./core');
+    const s = game();
+    const job = s.jobs[0];
+    const ds = [0, 1, 2].map((k) => addDuty(s, { jobId: job.id, name: `L${k}`, cadence: everyDay, effort: 'heavy' }, at('2026-11-30')));
+    for (const d of ds) completeDuty(s, d.id, at('2026-11-30'));
+    expect(jobLevel(job.exp).level).toBe(2);
+    const crates = s.crates.length;
+    undoCompletion(s, ds[2].id, at('2026-11-30'));
+    expect(jobLevel(job.exp).level).toBe(1);
+    expect(job.gate).toBe(2);
+    completeDuty(s, ds[2].id, at('2026-11-30'));
+    expect(jobLevel(job.exp).level).toBe(2);
+    expect(s.crates.length).toBe(crates); // Lv 2 was already paid; no second crate
+  });
+
+  it('undo with a later duty for the same job still returns the EXP and the gate count', async () => {
+    const { undoCompletion } = await import('./engine');
+    const s = game();
+    const job = s.jobs[0];
+    const a = heavy(s);
+    const b = addDuty(s, { jobId: job.id, name: 'Lift 2', cadence: everyDay, effort: 'heavy' }, at('2026-11-30'));
+    completeDuty(s, a.id, at('2026-11-30'));
+    completeDuty(s, b.id, at('2026-11-30')); // later one for the same job
+    const total = job.exp + job.bank!;
+    expect(undoCompletion(s, a.id, at('2026-11-30'))).toBe(true);
+    expect(job.exp + job.bank!).toBe(total - 275);
+    expect(job.gate).toBe(1);
+  });
+
+  it('no gate or bank at the level cap', async () => {
+    const { expForLevel, MAX_JOB_LEVEL } = await import('./core');
+    const s = game();
+    const job = s.jobs[0];
+    job.exp = expForLevel(MAX_JOB_LEVEL); job.rewardedLevel = MAX_JOB_LEVEL;
+    const d = heavy(s);
+    const r = completeDuty(s, d.id, at('2026-11-30'))!;
+    expect([job.bank, r.gateLeft]).toEqual([0, 0]);
+    expect(job.exp).toBe(expForLevel(MAX_JOB_LEVEL) + r.exp);
+  });
+
+  it('existing jobs start the gate at their current level', () => {
+    const s = game();
+    const job = s.jobs[0];
+    job.exp = 1500; // Lv 6, from before the gate
+    delete job.gate;
+    const d = heavy(s);
+    completeDuty(s, d.id, at('2026-11-30'));
+    expect(job.gate).toBe(1);
+  });
+});
