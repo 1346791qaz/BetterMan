@@ -35,7 +35,7 @@ export function UpdateGate({ onPass }: { onPass: (offline: boolean) => void }) {
         <>
           <h1 style={{ fontSize: 22 }}>Updating to v{upd.version}</h1>
           <div style={{ width: '100%' }}><Bar value={upd.done} max={upd.total} height={10} /></div>
-          <span className="small muted">{upd.done} of {upd.total} files</span>
+          <span className="small muted">{upd.done} of {upd.total} files{upd.reused ? ` · ${upd.reused} unchanged, reused` : ''}</span>
         </>
       ) : upd.kind === 'ready' ? (
         <h1 style={{ fontSize: 22 }}>Restarting into v{upd.version}...</h1>
