@@ -148,6 +148,11 @@ async function hashPin(pin: string, salt: string) {
   return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 
+/** A salted PIN hash for the partner profile (same scheme as profile PINs). */
+export async function hashSecret(pin: string, salt = newId() + newId()) {
+  return { salt, hash: await hashPin(pin, salt) };
+}
+
 export async function checkPin(id: string, pin: string) {
   const p = index.profiles.find((x) => x.id === id);
   if (!p) return false;

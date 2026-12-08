@@ -506,7 +506,7 @@ function honeyModifier(due: string, day: string) {
  * Complete a duty. With `late`, it is logged for the day under review (yesterday) instead: the Chain grows as if
  * it had been done on time, and rewards count toward today's caps.
  */
-export function completeDuty(s: GameState, dutyId: string, now = new Date(), late = false): CompletionResult | null {
+export function completeDuty(s: GameState, dutyId: string, now = new Date(), late = false, opts: { honeyDay?: string } = {}): CompletionResult | null {
   if (!late) {
     processDays(s, now);
     if (s.pendingReview) finalizeReview(s, now); // checking off today closes yesterday's review
@@ -517,6 +517,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   const duty = s.duties.find((d) => d.id === dutyId);
   if (!duty) return null;
   if (late && !missedOn(duty, day)) return null;
+  if (duty.from === 'partner' && !opts.honeyDay) return null; // partner Honey-Dos pay out only when approved
   const bonus = !late && !canComplete(duty, day) && canBonus(s, duty, day);
   if (!bonus && !canComplete(duty, day)) return null;
   const job = jobById(s, duty.jobId);
@@ -537,7 +538,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   let honeyCrateUp = 0;
   if (isHoney) {
     base = Math.round(eff.exp * 2.5);
-    const hm = honeyModifier((duty.cadence as { due: string }).due, day);
+    const hm = honeyModifier((duty.cadence as { due: string }).due, opts.honeyDay ?? day); // partner approvals use the day it was marked done
     honeyNote = hm.note;
     honeyCrateUp = hm.crateUp;
     if (hm.mod !== 0) {
@@ -666,7 +667,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   // Crates
   const charm = s.buffs.find((x) => x.key === 'crateCharm');
   if (isHoney) {
-    const tier = clampRarity({ quick: 1, standard: 2, heavy: 3 }[duty.effort] + honeyCrateUp);
+    const tier = duty.reward ? duty.reward.tier : clampRarity({ quick: 1, standard: 2, heavy: 3 }[duty.effort] + honeyCrateUp);
     crates.push({ id: uid(), tier, jobId: job.id, source: `Honey-Do: ${duty.name}`, seed: newSeed(), at });
   } else {
     const chance = eff.crate + Math.min(duty.chain, 20) * 0.01 + b.crateChance / 100 + (charm ? 0.1 : 0);

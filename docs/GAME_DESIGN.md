@@ -698,6 +698,17 @@ Tutorial:
 
 **Hero looks (planned).** Layered sprites: a bare hero per pose plus weapon, headgear and shield layers placed at measured hand and head anchors, with body outfits by type. Pilot prompts in ART_PROMPTS.md round 5C.
 
+## 17c6. Partner mode (built)
+
+A partner gets a PIN-locked view on the player's phone (Settings > Partner, or the heart on the Honey-Do board). PIN only: Android biometrics accept any fingerprint enrolled on the phone, so they can't tell the partner from the player. Leaving the screen locks it.
+
+- The partner sets Honey-Dos: name, which of the hero's jobs, due date, effort, the crate tier (Common to Legendary), and an optional real-world reward that becomes a Boon ("From Sam: pick the movie Friday").
+- The hero can't edit or delete partner Honey-Dos, and can't pay one out directly.
+- Marking one done (Yes/No, final) locks in the day. It counts as done for the board, Hold the line and the daily clear; EXP, crate and Boon wait.
+- The partner sees what is waiting and taps Approve all. EXP is priced as of the day it was marked done (early bonus kept, no overdue loss for slow approval) and counts toward the level gate. Send back reopens one with no rewards.
+- Home shows a card for the last approved batch.
+- Removing the partner (or Forgot PIN) turns their Honey-Dos into the player's own and reopens anything pending without paying it, so removing the partner is never a way to self-approve.
+
 ## 17d. Mentorship and Retirement (planned, not built)
 
 Problem: a busy job reaches Lv 50 in about 5 months while thin jobs barely move, and EXP earned at the cap does nothing.

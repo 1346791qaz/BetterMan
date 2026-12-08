@@ -12,6 +12,7 @@ export type Route =
   | { name: 'inventory'; tab?: string }
   | { name: 'journal' }
   | { name: 'settings' }
+  | { name: 'partner' }
   | { name: 'boons' }
   | { name: 'adventure' }
   | { name: 'workbench' }

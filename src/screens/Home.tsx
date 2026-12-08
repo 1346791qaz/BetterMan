@@ -132,6 +132,15 @@ export function Home() {
             </div>
             <button className="icon-btn" aria-label="Dismiss" onClick={() => { fx.tap(); act((g) => { g.awayReport = undefined; }); }}><Icon name="close" /></button>
           </div>
+        ) : s.partnerResult ? (
+          <div className="glass row" style={{ padding: '12px 14px', borderRadius: 16, marginBottom: 14, borderColor: 'var(--gold)' }}>
+            <Icon name="gift" color="#f0d48e" />
+            <div className="grow col" style={{ gap: 2 }}>
+              <span style={{ fontSize: 15, fontWeight: 500 }}>{s.partner?.name ?? 'Your partner'} approved {s.partnerResult.items.length} Honey-Do{s.partnerResult.items.length === 1 ? '' : 's'}</span>
+              <span className="small" style={{ color: '#cfe3ff' }}>{s.partnerResult.items.map((x) => `${x.name} +${x.exp} EXP${x.boon ? `, ${x.boon}` : ''}`).join(' · ')}. Crates are waiting.</span>
+            </div>
+            <button className="icon-btn" aria-label="Dismiss" onClick={() => { fx.tap(); act((g) => { g.partnerResult = undefined; }); }}><Icon name="close" /></button>
+          </div>
         ) : s.weekResult ? (
           <WeekCard s={s} onOpen={() => setSheet('week')} />
         ) : slipping ? (

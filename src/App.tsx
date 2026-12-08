@@ -17,6 +17,7 @@ import { Journal } from './screens/Journal';
 import { Onboarding } from './screens/Onboarding';
 import { RewardOverlay } from './screens/RewardOverlay';
 import { Settings } from './screens/Settings';
+import { Partner } from './screens/Partner';
 import { Boons } from './screens/Boons';
 import { AdventureScreen } from './adventure/AdventureScreen';
 import { Workbench } from './screens/Workbench';
@@ -160,6 +161,7 @@ function renderRoute(r: Route) {
     case 'inventory': return <Inventory tab={r.tab} />;
     case 'journal': return <Journal />;
     case 'settings': return <Settings />;
+    case 'partner': return <Partner />;
     case 'boons': return <Boons />;
     case 'adventure': return <AdventureScreen />;
     case 'workbench': return <Workbench />;

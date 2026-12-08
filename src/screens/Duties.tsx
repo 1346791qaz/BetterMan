@@ -7,6 +7,7 @@ import { bonuses, canBonus, chainPct, canSkip, completeDuty, dutyStatus, jobById
 import type { Duty, GameState } from '../game/types';
 import { useNav } from '../nav';
 import { act, useGame } from '../store';
+import { isPartnerDuty, pendingHoneyDos, rewardText, submitHoneyDo } from '../game/partner';
 import { Icon } from '../ui/Icon';
 import { Divider, JobBadge, Screen } from '../ui/kit';
 import { Tip } from '../ui/Tutorial';
@@ -31,6 +32,7 @@ function previewExp(s: GameState, d: Duty, day: string) {
 function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
   const c = d.cadence;
   if (c.type === 'honeydo') {
+    if (d.pending) return 'Waiting for approval';
     if (d.done) return 'Complete';
     const n = daysBetween(day, c.due);
     return deadlineText(c.due, day, reset) + (n >= 3 ? ' · early bonus' : '');
@@ -74,14 +76,15 @@ export function Duties({ honey }: { honey?: boolean }) {
   } else {
     const hd = list.filter((d) => d.cadence.type === 'honeydo');
     const due = (d: Duty) => (d.cadence.type === 'honeydo' ? d.cadence.due : '');
+    groups.push({ label: `Waiting for ${s.partner?.name ?? 'approval'}`, items: pendingHoneyDos(s).filter((d) => list.includes(d)) });
     groups.push({ label: 'Open quests', items: hd.filter((d) => !d.done).sort((a, b) => due(a).localeCompare(due(b))) });
-    groups.push({ label: 'Completed', items: hd.filter((d) => d.done).slice(-10).reverse() });
+    groups.push({ label: 'Completed', items: hd.filter((d) => d.done && !d.pending).slice(-10).reverse() });
   }
   const empty = groups.every((g) => g.items.length === 0);
 
   return (
     <Screen title={mode === 'honey' ? 'Honey-Do Quests' : 'Duty Board'} sub={WEEKDAYS[weekday(day)]} onBack={nav.back}
-      right={<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button>}>
+      right={<>{mode === 'honey' && <button className="icon-btn" aria-label="Partner view" onClick={() => { fx.tap(); nav.push({ name: 'partner' }); }}><Icon name="heart" size={24} color="#f0a0b8" /></button>}<button className="icon-btn" aria-label="New duty" onClick={() => nav.push({ name: 'dutyForm', honey: mode === 'honey' })}><Icon name="plus" size={26} color="#f0d48e" stroke={2.2} /></button></>}>
       <Tip id={mode === 'honey' ? 'honey' : 'duties'} />
       <div className="seg">
         <button className={mode === 'duties' ? 'on' : ''} onClick={() => { fx.tap(); setMode('duties'); }}>Duties</button>
@@ -125,6 +128,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
   const bonusToday = duty.bonusDay === day && duty.lastDoneDay === day;
   const doneToday = duty.lastDoneDay === day && st !== 'finished' || (st === 'finished' && duty.lastDoneDay === day);
   const isHoney = duty.cadence.type === 'honeydo';
+  const partner = isPartnerDuty(duty);
   const overdue = st === 'overdue';
   const breaking = !isHoney && duty.chain >= 2 && st === 'due';
 
@@ -132,8 +136,11 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
     if (busy) return;
     setBusy(true);
     fx.complete(btn.current, null);
-    const res = act((g) => completeDuty(g, duty.id));
-    if (res) setTimeout(() => nav.showReward(res), 380);
+    if (partner) act((g) => submitHoneyDo(g, duty.id)); // rewards wait for the partner's approval
+    else {
+      const res = act((g) => completeDuty(g, duty.id));
+      if (res) setTimeout(() => nav.showReward(res), 380);
+    }
     setBusy(false);
   };
   const [askSkip, setAskSkip] = useState(false);
@@ -154,12 +161,12 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         background: overdue ? 'linear-gradient(160deg, rgba(90,40,20,.6), rgba(18,26,60,.9))' : isHoney && doable ? 'linear-gradient(160deg, rgba(70,52,18,.5), rgba(10,24,64,.88))' : undefined,
         animation: overdue ? 'ember 2.4s ease-in-out infinite' : undefined,
       }}>
-      <button onClick={() => nav.push({ name: 'dutyForm', id: duty.id })} aria-label={`Edit ${duty.name}`} style={{ border: 0, background: 'transparent', padding: 0, display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }}>
+      <button onClick={() => !partner && nav.push({ name: 'dutyForm', id: duty.id })} aria-label={partner ? duty.name : `Edit ${duty.name}`} style={{ border: 0, background: 'transparent', padding: 0, display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }}>
         <JobBadge job={job} size={36} />
         <span className="grow col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: (st === 'done' && duty.cadence.type !== 'every') || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
-            {askDone ? <span style={{ color: '#f0d48e' }}>Mark as done? This can't be undone.</span> : askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}</>}
+            {askDone ? <span style={{ color: '#f0d48e' }}>{partner ? `Mark as done? ${s.partner?.name ?? 'Your partner'} approves the rewards.` : "Mark as done? This can't be undone."}</span> : askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}{partner ? <span style={{ color: '#f0a0b8' }}> · From {s.partner?.name}: {rewardText(duty)}</span> : null}</>}
             {!askSkip && !askDone && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain} · +{chainPct(s, duty)}% EXP</span>}
           </span>
         </span>

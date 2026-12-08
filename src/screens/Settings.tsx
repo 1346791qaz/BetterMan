@@ -47,6 +47,12 @@ export function Settings() {
 
   return (
     <Screen title="Settings" onBack={nav.back}>
+      <Divider label="Partner" />
+      <button className="panel row" style={{ gap: 10, textAlign: 'left' }} onClick={() => { fx.tap(); nav.push({ name: 'partner' }); }}>
+        <Icon name="heart" color="#f0a0b8" />
+        <span className="grow">{s.partner ? `${s.partner.name}'s view` : 'Add your partner'}<br />
+          <span className="small muted">{s.partner ? 'PIN-locked. Set Honey-Dos, choose rewards, approve what is done.' : 'They set Honey-Dos for you and approve them with their own PIN.'}</span></span>
+      </button>
       <Divider label="Hero" />
       <div className="field">
         <label htmlFor="name">Name</label>

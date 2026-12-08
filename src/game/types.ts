@@ -46,6 +46,9 @@ export interface Duty {
   weekCount?: number;
   slips?: string[]; // days this duty was skipped or missed (last 3 weeks), for the slipping-duty nudge
   nudgeDay?: string; // last day the player answered the nudge; quiet for 14 days after
+  from?: 'partner'; // a Honey-Do set by the partner: only they edit it and approve it
+  reward?: { tier: Rarity; boon?: string }; // partner Honey-Do: the crate they chose and an optional real-world reward
+  pending?: { at: number; day: string; prevLastDoneDay?: string }; // marked done, waiting for the partner's approval
 }
 
 export interface TraitRoll { key: string; value: number }
@@ -170,6 +173,10 @@ export interface GameState {
   weekResult?: { key: string; done: number; missed: number; tier: number };
   /** Daily Orders: today's progress and the check-in streak. */
   orders?: Orders;
+  /** The player's partner: a PIN-locked view on this phone for setting and approving Honey-Dos. */
+  partner?: { name: string; pinHash: string; pinSalt: string };
+  /** The last batch the partner approved, shown once on Home. */
+  partnerResult?: { at: number; items: { name: string; exp: number; tier: Rarity; boon?: string }[] };
 }
 
 export type OrderKey = 'checkin' | 'hold' | 'venture';
