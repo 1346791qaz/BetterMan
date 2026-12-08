@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fx } from '../fx/fx';
 import { addDays, deadlineText, dueByDate } from '../game/core';
 import { EFFORTS, GROUPS } from '../game/data';
@@ -13,7 +13,7 @@ type Kind = Cadence['type'];
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; jobId?: string }) {
+export function DutyForm({ id, honey, jobId, focus }: { id?: string; honey?: boolean; jobId?: string; focus?: 'schedule' }) {
   const s = useGame()!;
   const nav = useNav();
   const existing = id ? s.duties.find((d) => d.id === id) : undefined;
@@ -29,6 +29,9 @@ export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; j
   const [due, setDue] = useState(c?.type === 'honeydo' ? c.due : addDays(day, 6));
   const [effort, setEffort] = useState<Effort>(existing?.effort ?? 'standard');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const schedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) setTimeout(() => schedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }, [focus]);
+  const slips = existing?.slips?.filter((x) => x > addDays(day, -14)).length ?? 0;
 
   const selJob = s.jobs.find((j) => j.id === job);
   const valid = name.trim().length > 0 && !!selJob && (kind !== 'daily' || weekdays.length > 0);
@@ -84,8 +87,10 @@ export function DutyForm({ id, honey, jobId }: { id?: string; honey?: boolean; j
         </div>
       </div>
 
-      <div className="field">
-        <span className="label">How often</span>
+      <div className="field" ref={schedRef}
+        style={focus ? { padding: 12, margin: '0 -12px', borderRadius: 14, border: '1.5px solid var(--gold)', boxShadow: '0 0 18px rgba(240,190,90,.35)', background: 'rgba(70,54,20,.25)' } : undefined}>
+        <span className="label" style={focus ? { color: 'var(--gold-hi)' } : undefined}>How often</span>
+        {focus && <span className="small" style={{ color: '#f0d48e' }}>Skipped or missed {slips} time{slips === 1 ? '' : 's'} in two weeks. A lighter schedule you keep beats one you skip.</span>}
         <div className="seg">
           {([['daily', 'Daily'], ['weekly', 'Weekly'], ['every', 'Every N'], ['honeydo', 'Honey-Do']] as [Kind, string][]).map(([k, l]) => (
             <button key={k} className={kind === k ? 'on' : ''} onClick={() => { fx.tap(); setKind(k); }}>{l}</button>

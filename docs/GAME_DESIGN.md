@@ -201,7 +201,6 @@ Crate tier from a random duty roll: 60% Common, 28% Uncommon, 10% Rare, 2% Epic.
 | Gear | 16 | A piece for the earning job, tier ≤ its level |
 | Consumable buff | 12 | Elixir of Momentum, Crate Charm (+crate chance), Lucky Draught (+Fortune) |
 | Tokens | 8 | Adventure or Gathering tokens |
-| Boon (real-world reward) | 6 | Player-defined, see 7.3 |
 | Cosmetic | 4 | Titles, crest colors, portrait frames |
 | Ward | 2 | Only if below cap |
 
@@ -219,7 +218,11 @@ Player-defined list, each with a rarity and an optional cooldown:
 | Epic | Solo afternoon off |
 | Legendary | Takeout night, your pick |
 
-Boons are held in inventory and redeemed with a tap (logged in the Journal). They can also be bought in the Bazaar with Crowns. Cooldowns stop the same Boon dropping twice in a short span.
+Boons are earned, not dropped. **The weekly reckoning:** every scheduled duty done on time counts for the week; every miss or Skip counts against it (Honey-Dos don't count). When the week closes (after Sunday's review), the on-time share picks the best Boon rarity on offer: 70% Common, 80% Uncommon, 90% Rare, 95% Epic, a perfect week of 10+ duties Legendary. Fewer than 3 due earns none. The player picks any of their Boons at or below that rarity (Crowns if none fit). Boons are held in inventory and redeemed with a tap (logged in the Journal). Crates never hold Boons.
+
+**Slipping duties:** a duty skipped or missed 3+ times in 14 days gets a Home card: Adjust schedule opens the duty with its schedule section highlighted; "It's right" quiets it for 14 days. The point is to make fixing an over-ambitious schedule easier than skipping it.
+
+**Daily Orders:** three app-wide goals each day. Report in (open the app), Hold the line (finish at least half, rounded up, of what is due today; a day with nothing due counts), Venture out (finish an Adventure or a Gathering trip). Each pays Crowns that grow with the streak for 10 days; Hold the line adds a Ward charge, Venture out a Gathering Token; all three add a crate (better at 7 and 14 days). Report in plus Hold the line each day builds the streak; 7/14/30/60/100 days drop milestone crates. A missed day costs the streak unless Auto-Ward covers it (streak 2+), and the streak gets Wards before Chains do. Unclaimed rewards pay out at rollover. The goal is a floor: on a bad day there is still something worth showing up for.
 
 ### 7.4 Relics
 

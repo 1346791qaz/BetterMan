@@ -152,7 +152,7 @@ function renderRoute(r: Route) {
   switch (r.name) {
     case 'home': return <Home />;
     case 'duties': return <Duties honey={r.honey} />;
-    case 'dutyForm': return <DutyForm id={r.id} honey={r.honey} jobId={r.jobId} />;
+    case 'dutyForm': return <DutyForm id={r.id} honey={r.honey} jobId={r.jobId} focus={r.focus} />;
     case 'jobForm': return <JobForm id={r.id} />;
     case 'hero': return <Hero />;
     case 'job': return <JobDetail id={r.id} />;

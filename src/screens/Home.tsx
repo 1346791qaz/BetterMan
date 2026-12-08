@@ -15,6 +15,8 @@ import { Icon } from '../ui/Icon';
 import { Crystal, GhostButton, GoldButton, JobBadge, Sheet, WardPips } from '../ui/kit';
 import { FirstStepsCard } from '../ui/Tutorial';
 import { currentStep } from '../game/tutorial';
+import { slippingDuty } from '../game/habits';
+import { NudgeCard, OrdersSheet, OrdersStrip, WeekCard, WeekSheet } from '../ui/Habits';
 
 export function Home() {
   const s = useGame()!;
@@ -38,6 +40,8 @@ export function Home() {
   useEffect(() => { loadRun().then((r) => setRunWaiting(!!r)); }, []);
   const review = reviewDuties(s);
   const [reviewHidden, setReviewHidden] = useState(false);
+  const [sheet, setSheet] = useState<'orders' | 'week' | null>(null);
+  const slipping = !!slippingDuty(s, day);
 
   const tiles = [
     { label: 'Duties', icon: 'scroll', badge: open.filter((d) => d.cadence.type !== 'honeydo').length, go: () => nav.push({ name: 'duties' }) },
@@ -72,10 +76,10 @@ export function Home() {
           </button>
         </div>
 
-        <div style={{ position: 'relative', height: 'clamp(230px, 37vh, 300px)', flex: 'none', display: 'flex', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', height: 'clamp(180px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 560px), 300px)', flex: 'none', display: 'flex', justifyContent: 'center' }}>
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
             style={{ position: 'absolute', top: 0, willChange: 'transform', filter: 'drop-shadow(0 0 30px rgba(150,215,255,.85)) drop-shadow(0 0 70px rgba(80,160,255,.5))' }}>
-            <Crystal size={160} />
+            <Crystal size={Math.round(Math.max(90, Math.min(160, (window.innerHeight - 560) * 0.55)))} />
           </motion.div>
           <div style={{ position: 'absolute', bottom: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <span style={{ fontFamily: 'var(--cond)', fontWeight: 600, fontSize: 'clamp(80px, 13vh, 110px)', lineHeight: 1, textShadow: '0 4px 18px rgba(0,30,90,.7)' }}>
@@ -111,6 +115,7 @@ export function Home() {
             <span className="grow" style={{ fontSize: 14 }}>v{update.version} needs a new app install. Tap to download.</span>
           </a>
         )}
+        {!showSteps && <OrdersStrip s={s} onOpen={() => setSheet('orders')} />}
         {review.length > 0 && reviewHidden && (
           <button className="glass row" onClick={() => { fx.tap(); setReviewHidden(false); }} style={{ padding: '10px 14px', borderRadius: 14, marginBottom: 10, textAlign: 'left', borderColor: 'var(--gold)' }}>
             <Icon name="scroll" color="#f0d48e" />
@@ -127,6 +132,10 @@ export function Home() {
             </div>
             <button className="icon-btn" aria-label="Dismiss" onClick={() => { fx.tap(); act((g) => { g.awayReport = undefined; }); }}><Icon name="close" /></button>
           </div>
+        ) : s.weekResult ? (
+          <WeekCard s={s} onOpen={() => setSheet('week')} />
+        ) : slipping ? (
+          <NudgeCard s={s} />
         ) : showSteps ? (
           <FirstStepsCard />
         ) : (
@@ -191,6 +200,8 @@ export function Home() {
       </div>
       <AnimatePresence>
         {review.length > 0 && !reviewHidden && <ReviewSheet s={s} onLater={() => setReviewHidden(true)} />}
+        {sheet === 'orders' && <OrdersSheet s={s} onClose={() => setSheet(null)} />}
+        {sheet === 'week' && s.weekResult && <WeekSheet s={s} onClose={() => setSheet(null)} />}
       </AnimatePresence>
     </div>
   );

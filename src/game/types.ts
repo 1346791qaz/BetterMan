@@ -41,6 +41,8 @@ export interface Duty {
   prevLastDoneDay?: string; // lastDoneDay before that bonus, for undo
   weekKey?: string;
   weekCount?: number;
+  slips?: string[]; // days this duty was skipped or missed (last 3 weeks), for the slipping-duty nudge
+  nudgeDay?: string; // last day the player answered the nudge; quiet for 14 days after
 }
 
 export interface TraitRoll { key: string; value: number }
@@ -158,6 +160,23 @@ export interface GameState {
   bazaar?: { day: string; stall: StallItem[]; bought: string[] };
   travellers?: import('./travellers').TravellerState;
   tutorial?: { steps: string[]; tips: string[]; finished?: boolean; finishSeen?: boolean };
+  /** On-time duties vs misses (skips count as misses), by week (Monday key). Closed weeks become weekResult. */
+  weeks?: Record<string, { done: number; missed: number }>;
+  /** A finished week waiting for its Boon pick. tier: best Boon rarity earned, -1 = none. */
+  weekResult?: { key: string; done: number; missed: number; tier: number };
+  /** Daily Orders: today's progress and the check-in streak. */
+  orders?: Orders;
+}
+
+export type OrderKey = 'checkin' | 'hold' | 'venture';
+export interface Orders {
+  day: string;
+  done: OrderKey[];
+  claimed: OrderKey[];
+  bonusClaimed?: boolean;
+  streak: number;
+  best: number;
+  streakDay?: string; // last day that counted toward the streak (or was held by a Ward)
 }
 
 export interface CompletionResult {

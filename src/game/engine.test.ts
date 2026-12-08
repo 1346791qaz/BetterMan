@@ -7,7 +7,12 @@ import {
 import type { Rarity } from './types';
 
 const at = (d: string, h = 12) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00`);
-const game = (d = '2026-12-01') => newGame({ name: 'Test', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: at(d) });
+// Daily Orders frozen (a far-future day) so their Ward use and rewards don't touch the Chain tests; habits.test.ts covers them.
+const game = (d = '2026-12-01') => {
+  const s = newGame({ name: 'Test', jobs: STARTER_JOBS, boons: STARTER_BOONS, now: at(d) });
+  s.orders = { day: '9999-12-31', done: [], claimed: [], streak: 0, best: 0 };
+  return s;
+};
 const everyDay = { type: 'daily' as const, weekdays: [0, 1, 2, 3, 4, 5, 6] };
 
 describe('core', () => {

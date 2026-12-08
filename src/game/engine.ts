@@ -15,6 +15,7 @@ import type {
 } from './types';
 import { isBroken, wearJob, WEAR_PER_DUTY } from './wear';
 import { markStep } from './tutorial';
+import { addSlip, checkOrders, closeWeeks, rollOrders, tally } from './habits';
 
 // ======================= Caps and constants =======================
 export const BASE_WARD_CAP = 3;
@@ -288,6 +289,12 @@ export function autoWardPick(s: GameState, duties: Duty[]): string[] {
  * `wardIds` is the player's pick from the review; without it, Auto-Ward picks.
  */
 function settleDay(s: GameState, d: string, missed: Duty[], report: AwayReport, wardIds?: string[]) {
+  for (const x of missed) {
+    const c = x.cadence;
+    const n = c.type === 'weekly' ? Math.max(1, c.perWeek - (x.weekKey === weekKey(d) ? x.weekCount ?? 0 : 0)) : 1;
+    tally(s, x, d, 'missed', n);
+    addSlip(x, d);
+  }
   const atRisk = missed.filter((x) => x.chain > 0);
   const pick = wardIds ?? autoWardPick(s, atRisk);
   const saved: string[] = [];
@@ -330,6 +337,7 @@ export function finalizeReview(s: GameState, now = new Date(), wardIds?: string[
   const report: AwayReport = { day: today(s, now), saved: [], broken: [], wardsUsed: 0 };
   const missed = s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day));
   settleDay(s, pr.day, missed, report, wardIds);
+  closeWeeks(s, today(s, now));
   return showReport(s, report);
 }
 
@@ -348,7 +356,8 @@ export function reviewDuties(s: GameState): Duty[] {
 export function processDays(s: GameState, now = new Date()): AwayReport | null {
   migrateDuties(s);
   const t = today(s, now);
-  if (s.lastProcessedDay >= t) return null;
+  if (s.lastProcessedDay >= t) { checkOrders(s, t); return null; }
+  rollOrders(s, t); // the Orders streak takes its Ward before any Chain does
   const report: AwayReport = { day: t, saved: [], broken: [], wardsUsed: 0 };
   // A review left open from an earlier day settles first.
   if (s.pendingReview) {
@@ -372,6 +381,8 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
   s.daily = freshDaily(t);
   s.daily.freeAdv += activeRelics(s).filter((r) => r.effect === 'freeAdv').reduce((a, r) => a + r.value, 0);
   updateTravellers(s, t);
+  closeWeeks(s, t);
+  checkOrders(s, t);
   return showReport(s, report);
 }
 
@@ -590,11 +601,14 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   s.buffs = s.buffs.filter((x) => x.remaining > 0);
   s.crates.push(...crates);
   s.completions.push({ dutyId: duty.id, jobId: job.id, day, at, exp, ...(bonus ? { bonus: true } : {}) });
+  if (!bonus) tally(s, duty, day, 'done');
+  if (late) addSlip(duty, day, true); // done after all: not a slip
   log(s, 'duty', `${duty.name} complete${late ? ' (logged late for yesterday)' : ''}. +${fmt(exp)} ${job.name} EXP.`, at);
   if (late && pr) {
     pr.dutyIds = pr.dutyIds.filter((x) => x !== duty.id);
-    if (!pr.dutyIds.length) s.pendingReview = undefined;
+    if (!pr.dutyIds.length) { s.pendingReview = undefined; closeWeeks(s, today(s, now)); }
   }
+  if (!late) checkOrders(s, day);
 
   return {
     dutyName: duty.name, jobId: job.id, base, lines, exp, chain: duty.chain,
@@ -664,6 +678,9 @@ export function skipDuty(s: GameState, dutyId: string, now = new Date()) {
     d.prevNextDue = d.cadence.nextDue;
     d.cadence.nextDue = d.cadence.nextDue < day ? addDays(day, d.cadence.n - 1) : addDays(d.cadence.nextDue, d.cadence.n);
   }
+  tally(s, d, day, 'missed');
+  addSlip(d, day);
+  checkOrders(s, day);
   log(s, 'skip', `Skipped ${d.name} today. Chain held at ×${d.chain}.`, now.getTime());
   return true;
 }
@@ -673,6 +690,8 @@ export function unskipDuty(s: GameState, dutyId: string, now = new Date()) {
   const d = s.duties.find((x) => x.id === dutyId);
   if (!d?.skippedDays?.includes(day)) return false;
   d.skippedDays = d.skippedDays.filter((x) => x !== day);
+  tally(s, d, day, 'missed', -1);
+  addSlip(d, day, true);
   if (d.cadence.type === 'every') d.cadence.nextDue = d.prevNextDue ?? addDays(d.cadence.nextDue, -d.cadence.n);
   log(s, 'undo', `Un-skipped ${d.name}.`, now.getTime());
   return true;
@@ -689,6 +708,7 @@ export function undoCompletion(s: GameState, dutyId: string, now = new Date()) {
   s.completions.splice(idx, 1);
   wearJob(s, job.id, -WEAR_PER_DUTY);
   s.daily.completions = Math.max(0, s.daily.completions - 1);
+  if (!comp.bonus) tally(s, duty, comp.day, 'done', -1);
   if (comp.bonus) {
     duty.lastDoneDay = duty.prevLastDoneDay;
     duty.bonusDay = undefined;
@@ -808,7 +828,7 @@ const CRATE_ODDS: [Rarity, number][][] = [
   [[2, 40], [3, 45], [4, 15]],
 ];
 const CATEGORY_WEIGHTS: [LootDrop['kind'], number][] = [
-  ['crowns', 28], ['material', 24], ['gear', 16], ['consumable', 12], ['tokens', 8], ['boon', 6], ['title', 4], ['ward', 2],
+  ['crowns', 28], ['material', 24], ['gear', 16], ['consumable', 12], ['tokens', 8], ['title', 4], ['ward', 2],
 ];
 const CROWN_RANGES = [[20, 50], [50, 100], [100, 180], [180, 280], [280, 400]];
 

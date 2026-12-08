@@ -4,7 +4,7 @@ import type { CompletionResult } from './game/types';
 export type Route =
   | { name: 'home' }
   | { name: 'duties'; honey?: boolean }
-  | { name: 'dutyForm'; id?: string; honey?: boolean; jobId?: string }
+  | { name: 'dutyForm'; id?: string; honey?: boolean; jobId?: string; focus?: 'schedule' }
   | { name: 'jobForm'; id?: string }
   | { name: 'hero' }
   | { name: 'job'; id: string }

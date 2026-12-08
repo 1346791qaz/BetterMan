@@ -1,6 +1,7 @@
 import { jobLevel, newSeed, rng, uid } from '../game/core';
 import { MATERIALS } from '../game/data';
-import { ADV_FREE, equippedItems, lookTier, jobById } from '../game/engine';
+import { ADV_FREE, equippedItems, lookTier, jobById, today } from '../game/engine';
+import { markOrder } from '../game/habits';
 import type { Crate, GameState, Job, Rarity } from '../game/types';
 import { isBroken, runWear, wearJob } from '../game/wear';
 import { markStep } from '../game/tutorial';
@@ -241,6 +242,7 @@ export function finishRun(s: GameState, run: Run, outcome: 'win' | 'lose' | 'ret
   const wear = runWear(run.index + 1);
   const broke = [...new Set(run.party.map((u) => u.jobId!))].flatMap((id) => wearJob(s, id, wear));
   markStep(s, 'battle');
+  markOrder(s, 'venture', today(s));
   const verb = outcome === 'win' ? 'Cleared' : outcome === 'lose' ? 'Fell in' : 'Retreated from';
   s.journal.unshift({ at: Date.now(), kind: 'adventure', text: `${verb} ${sub.name} (${z.name}). +${crowns} Crowns${Object.keys(materials).length ? `, ${Object.values(materials).reduce((a, b) => a + b, 0)} materials` : ''}.` });
   return { crowns, materials, crate, broke };

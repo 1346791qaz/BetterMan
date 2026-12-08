@@ -14,7 +14,7 @@ export const STEP_REWARD = 50;
 
 export const FIRST_STEPS: { key: string; title: string; text: string; go: string }[] = [
   { key: 'duty', title: 'Finish a real duty', text: 'Do one thing on your list for real, then check it off on the Duty Board.', go: 'duties' },
-  { key: 'crate', title: 'Open your welcome crate', text: 'Crates drop from duties. They hold gear, Boons and Crowns.', go: 'crates' },
+  { key: 'crate', title: 'Open your welcome crate', text: 'Crates drop from duties. They hold gear, materials and Crowns.', go: 'crates' },
   { key: 'gear', title: 'Check a job\'s gear', text: 'Open any job from the Hero screen to see and equip its gear.', go: 'hero' },
   { key: 'battle', title: 'Go on an adventure', text: 'Your jobs are your party. Take them into Briarhollow.', go: 'adventure' },
   { key: 'workbench', title: 'Visit the Workbench', text: 'Craft gear, brew potions and repair what wears out.', go: 'workbench' },
@@ -112,11 +112,12 @@ export const GLOSSARY: { term: string; text: string }[] = [
   { term: 'Duty', text: 'A recurring task: on certain weekdays, a number of times a week, or every N days.' },
   { term: 'Honey-Do', text: 'A one-off quest with a due date. Big EXP and a guaranteed crate.' },
   { term: 'Chain', text: 'Your on-schedule streak for a duty. Each link adds 10% EXP; milestones drop crates.' },
-  { term: 'Ward', text: 'Saves a Chain when you miss a scheduled day. Hold up to 3; recharges every 7 duties.' },
+  { term: 'Ward', text: 'Saves a Chain, or your Daily Orders streak, when you miss a day. Auto-Ward guards the streak first. Hold up to 3; recharges every 7 duties.' },
+  { term: 'Daily Orders', text: 'Report in, Hold the line (half of what is due today) and Venture out. Doing the first two each day builds a streak that raises every reward.' },
   { term: 'Skip', text: 'Rest a duty for a day with no reward and no broken Chain. Twice per duty per week.' },
   { term: 'Bonus completion', text: 'Upkeep duties can be done extra on rest days, once a day, for full rewards. The Chain and schedule stay as they are.' },
   { term: 'Crate', text: 'Loot box earned only by doing things. Rarity: Common, Uncommon, Rare, Epic, Legendary.' },
-  { term: 'Boon', text: 'A real-world treat you defined. Drops from crates; claim it when you take it.' },
+  { term: 'Boon', text: 'A real-world treat you defined. Earned by a strong week (70%+ of duties on time); claim it when you take it.' },
   { term: 'Favor', text: 'Earned per job group with each duty. Travellers ask for them.' },
   { term: 'Crowns', text: 'Gold. Spend at the Bazaar and Workbench.' },
   { term: 'Relic', text: 'A permanent bonus. Equip up to 5 on the Hero screen.' },

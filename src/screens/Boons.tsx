@@ -20,7 +20,7 @@ export function Boons() {
     <Screen title="Boons" sub="Real-world rewards you have earned" onBack={nav.back}>
       <Tip id="boons" />
       <Divider label={`Earned (${s.boons.length})`} />
-      {s.boons.length === 0 && <div className="empty">No Boons waiting. They drop from crates. Rarer crates drop bigger treats.</div>}
+      {s.boons.length === 0 && <div className="empty">No Boons waiting. Finish 70% of a week's duties on time to earn one; better weeks earn bigger treats. Skips count as misses.</div>}
       <AnimatePresence initial={false}>
         {s.boons.map((b) => (
           <motion.div key={b.id} layout exit={{ opacity: 0, scale: 0.9 }} className="panel row" style={{ borderColor: RARITY_COLORS[b.rarity], boxShadow: `0 0 14px ${RARITY_COLORS[b.rarity]}33` }}>
@@ -39,7 +39,7 @@ export function Boons() {
       </AnimatePresence>
 
       <Divider label="Your Boon list" />
-      <span className="small muted">These are what crates can drop. Cooldown stops the same Boon dropping again too soon.</span>
+      <span className="small muted">These are what a strong week can earn: 70% on time for Common, 80% Uncommon, 90% Rare, 95% Epic, a perfect week of 10+ for Legendary.</span>
       {[...s.boonDefs].sort((a, b) => a.rarity - b.rarity).map((d) => (
         <button key={d.id} className="panel row" style={{ textAlign: 'left', padding: 12 }} onClick={() => setEdit(d.id)}>
           <RarityTag rarity={d.rarity} />

@@ -1,5 +1,6 @@
 import { jobLevel, rng } from '../game/core';
-import { bonuses, fortuneUpgradeChance } from '../game/engine';
+import { bonuses, fortuneUpgradeChance, today } from '../game/engine';
+import { markOrder } from '../game/habits';
 import type { GameState } from '../game/types';
 import { ZONES } from './data';
 
@@ -122,6 +123,7 @@ export function endGather(s: GameState) {
     const n = Object.values(found).reduce((a, b) => a + b, 0);
     const verb = s.gathering.kind === 'mine' ? 'Mined' : 'Gathered';
     s.journal.unshift({ at: Date.now(), kind: 'gather', text: `${verb} ${n} material${n === 1 ? '' : 's'} in ${zone?.name ?? 'the wilds'}.` });
+    markOrder(s, 'venture', today(s));
   }
   s.gathering = undefined;
   return found;
