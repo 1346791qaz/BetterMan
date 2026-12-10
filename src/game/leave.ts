@@ -8,6 +8,7 @@ import type { GameState } from './types';
  * breaks, no Ward is spent, misses don't count against the week or as slips, and the Orders streak holds.
  * Anything done still pays and still grows its Chain. Every-N duties due on leave move to the first day back,
  * weekly targets shrink with the leave days in that week, and Honey-Do overdue days don't count leave.
+ * Hold the line can still be earned on leave; a leave day without it just bridges the Orders streak.
  * 3 days a month, unused days roll over up to 10. Yesterday can be marked while its review is open.
  */
 

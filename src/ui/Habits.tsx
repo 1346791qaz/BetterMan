@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fx } from '../fx/fx';
 import { RARITY_COLORS, RARITY_NAMES } from '../game/core';
 import { today } from '../game/engine';
 import {
-  answerNudge, claimOrder, claimOrderBonus, claimWeek, holdNeed, liveStreak, ORDERS, orderReward, slippingDuty, STREAK_MILESTONES, WEEK_STEPS, weekNow,
+  answerNudge, checkOrders, claimOrder, claimOrderBonus, claimWeek, holdNeed, liveStreak, ORDERS, orderReward, slippingDuty, STREAK_MILESTONES, WEEK_STEPS, weekNow,
 } from '../game/habits';
 import type { GameState, OrderKey } from '../game/types';
 import { useNav } from '../nav';
@@ -45,6 +45,7 @@ export function OrdersSheet({ s, onClose }: { s: GameState; onClose: () => void 
   const hold = holdNeed(s, day);
   const w = weekNow(s, day);
   const [got, setGot] = useState<string[]>([]);
+  useEffect(() => { act((g) => checkOrders(g, today(g))); }, []); // re-check on open so a met order is always claimable
   const claim = (k: OrderKey) => { fx.milestone(); setGot(act((g) => claimOrder(g, k)) ?? []); };
   const bonus = () => { fx.milestone(); const r = act((g) => claimOrderBonus(g)); setGot(r ? [r] : []); };
   const allClaimed = o?.claimed.length === ORDERS.length;

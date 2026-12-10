@@ -118,6 +118,17 @@ describe('leave', () => {
     expect(completeDuty(s, d.id, at('2026-12-03'))!.honeyNote).toBe('1 day overdue');
   });
 
+  it('Hold the line still counts on a leave day when it is held', () => {
+    const s = game();
+    s.orders = undefined;
+    const d = addDuty(s, { jobId: job(s), name: 'Brush teeth', cadence: everyDay, effort: 'quick' }, at('2026-11-30'));
+    takeLeave(s, ['2026-12-01'], at('2026-11-30'));
+    processDays(s, at('2026-12-01'));
+    expect(s.orders!.done).toEqual(['checkin']);
+    completeDuty(s, d.id, at('2026-12-01'));
+    expect(s.orders!.done).toContain('hold');
+  });
+
   it('holds the Orders streak over leave, and restores it when yesterday is marked late', () => {
     const s = game();
     s.settings.autoWard = false;

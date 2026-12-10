@@ -724,7 +724,7 @@ On a leave day:
 - Anything done still pays, grows its Chain and counts as on time for the week.
 - Every-N duties due on leave move to the first day back.
 - Weekly duties need fewer that week: target × (7 − leave days) / 7, rounded up (3 a week with 3 days off: 2).
-- The Daily Orders streak is held (bridged without Wards), not grown: Hold the line isn't marked on leave. If yesterday becomes leave after the streak already ended over it, the streak comes back.
+- The Daily Orders streak is held: a leave day without Hold the line is bridged without Wards, and holding the line on leave still counts and grows it. If yesterday becomes leave after the streak already ended over it, the streak comes back.
 - Honey-Do overdue loss doesn't count leave days.
 - Home shows "On leave today".
 

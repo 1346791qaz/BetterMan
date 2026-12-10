@@ -1,6 +1,6 @@
 import { addDays, clampRarity, daysBetween, fmt, newSeed, RARITY_NAMES, uid, weekKey } from './core';
 import { GATHER_HOLD_CAP, todayProgress, wardCap } from './engine';
-import { leaveBetween, onLeave } from './leave';
+import { leaveBetween } from './leave';
 import type { Duty, GameState, OrderKey, Orders, Rarity } from './types';
 
 /**
@@ -181,7 +181,6 @@ export function markOrder(s: GameState, key: OrderKey, day: string) {
 /** Re-check the orders that depend on the board (Hold the line). Report in is marked on every app open. */
 export function checkOrders(s: GameState, day: string) {
   markOrder(s, 'checkin', day);
-  if (onLeave(s, day)) return; // on leave the streak is held, not grown
   const h = holdNeed(s, day);
   if (h.done >= h.need) markOrder(s, 'hold', day);
 }
