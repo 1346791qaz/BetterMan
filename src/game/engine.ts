@@ -339,9 +339,12 @@ function migrateDuties(s: GameState) {
 }
 
 function missedOn(s: GameState, d: Duty, day: string): boolean {
-  if (d.archived || d.createdDay > day || onLeave(s, day)) return false;
+  if (d.archived || d.createdDay > day) return false;
   const c = d.cadence;
   if (d.skippedDays?.includes(day)) return false;
+  // Leave forgives the day. Weekly duties are judged on Sunday for the whole week, so they are always checked,
+  // against a target already reduced by that week's leave days.
+  if (onLeave(s, day) && c.type !== 'weekly') return false;
   if (c.type === 'daily') return c.weekdays.includes(weekday(day)) && d.lastDoneDay !== day;
   if (c.type === 'weekly') {
     if (weekday(day) !== 6) return false;

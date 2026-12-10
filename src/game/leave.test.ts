@@ -76,6 +76,20 @@ describe('leave', () => {
     expect(s.weekResult ?? { missed: 0 }).toMatchObject({ missed: 0 });
   });
 
+  it('leave on Sunday does not forgive a weekly shortfall beyond the reduced target', () => {
+    const s = game();
+    s.settings.autoWard = false;
+    const d = addDuty(s, { jobId: job(s), name: 'Gym', cadence: { type: 'weekly', perWeek: 3 }, effort: 'standard' }, at('2026-11-29'));
+    d.createdDay = '2026-11-23';
+    d.chain = 4;
+    completeDuty(s, d.id, at('2026-11-30')); // 1 of 3, target 3 with only Sunday off
+    takeLeave(s, ['2026-12-06'], at('2026-11-30'));
+    expect(weekTarget(s, 3, '2026-12-06')).toBe(3);
+    processDays(s, at('2026-12-08'));
+    finalizeReview(s, at('2026-12-08'));
+    expect(d.chain).toBe(0);
+  });
+
   it('3 days a month, rolling over up to 10; future days can be given back', () => {
     const s = game();
     expect(s.leave!.bank).toBe(3);
