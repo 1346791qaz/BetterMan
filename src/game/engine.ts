@@ -1,3 +1,4 @@
+import { honeyPriceDay, leaveShift, onLeave, refreshLeave, weekTarget } from './leave';
 import { skillsUnlockedAt } from '../adventure/skills';
 import { ELEMENT_DROP, ELEMENTS } from '../adventure/elements';
 import { KINDS, LEAN_SPLIT } from './catalog';
@@ -337,8 +338,8 @@ function migrateDuties(s: GameState) {
   }
 }
 
-function missedOn(d: Duty, day: string): boolean {
-  if (d.archived || d.createdDay > day) return false;
+function missedOn(s: GameState, d: Duty, day: string): boolean {
+  if (d.archived || d.createdDay > day || onLeave(s, day)) return false;
   const c = d.cadence;
   if (d.skippedDays?.includes(day)) return false;
   if (c.type === 'daily') return c.weekdays.includes(weekday(day)) && d.lastDoneDay !== day;
@@ -346,7 +347,7 @@ function missedOn(d: Duty, day: string): boolean {
     if (weekday(day) !== 6) return false;
     if (d.createdDay > weekKey(day)) return false; // created mid-week: grace week
     const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
-    return count < c.perWeek;
+    return count < weekTarget(s, c.perWeek, day);
   }
   if (c.type === 'every') return c.nextDue === day;
   return false;
@@ -365,7 +366,7 @@ export function autoWardPick(s: GameState, duties: Duty[]): string[] {
 function settleDay(s: GameState, d: string, missed: Duty[], report: AwayReport, wardIds?: string[]) {
   for (const x of missed) {
     const c = x.cadence;
-    const n = c.type === 'weekly' ? Math.max(1, c.perWeek - (x.weekKey === weekKey(d) ? x.weekCount ?? 0 : 0)) : 1;
+    const n = c.type === 'weekly' ? Math.max(1, weekTarget(s, c.perWeek, d) - (x.weekKey === weekKey(d) ? x.weekCount ?? 0 : 0)) : 1;
     tally(s, x, d, 'missed', n);
     addSlip(x, d);
   }
@@ -409,7 +410,7 @@ export function finalizeReview(s: GameState, now = new Date(), wardIds?: string[
   if (!pr) return null;
   s.pendingReview = undefined;
   const report: AwayReport = { day: today(s, now), saved: [], broken: [], wardsUsed: 0 };
-  const missed = s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day));
+  const missed = s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(s, x, pr.day));
   settleDay(s, pr.day, missed, report, wardIds);
   closeWeeks(s, today(s, now));
   return showReport(s, report);
@@ -419,7 +420,7 @@ export function finalizeReview(s: GameState, now = new Date(), wardIds?: string[
 export function reviewDuties(s: GameState): Duty[] {
   const pr = s.pendingReview;
   if (!pr) return [];
-  return s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day));
+  return s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(s, x, pr.day));
 }
 
 /**
@@ -431,6 +432,7 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
   migrateDuties(s);
   migrateLevels(s);
   const t = today(s, now);
+  refreshLeave(s, t);
   if (s.lastProcessedDay >= t) { checkOrders(s, t); return null; }
   rollOrders(s, t); // the Orders streak takes its Ward before any Chain does
   const report: AwayReport = { day: t, saved: [], broken: [], wardsUsed: 0 };
@@ -438,13 +440,14 @@ export function processDays(s: GameState, now = new Date()): AwayReport | null {
   if (s.pendingReview) {
     const pr = s.pendingReview;
     s.pendingReview = undefined;
-    settleDay(s, pr.day, s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(x, pr.day)), report);
+    settleDay(s, pr.day, s.duties.filter((x) => pr.dutyIds.includes(x.id) && missedOn(s, x, pr.day)), report);
   }
   const yesterday = addDays(t, -1);
   let d = s.lastProcessedDay;
   let guard = 0;
   while (d < t && guard++ < 400) {
-    const missed = s.duties.filter((x) => missedOn(x, d));
+    if (onLeave(s, d)) leaveShift(s, d); // every-N due on leave move to the first day back
+    const missed = s.duties.filter((x) => missedOn(s, x, d));
     if (d === yesterday && missed.length) {
       s.pendingReview = { day: d, dutyIds: missed.map((x) => x.id) };
     } else {
@@ -516,7 +519,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   const day = late ? pr!.day : today(s, now);
   const duty = s.duties.find((d) => d.id === dutyId);
   if (!duty) return null;
-  if (late && !missedOn(duty, day)) return null;
+  if (late && !missedOn(s, duty, day)) return null;
   if (duty.from === 'partner' && !opts.honeyDay) return null; // partner Honey-Dos pay out only when approved
   const bonus = !late && !canComplete(duty, day) && canBonus(s, duty, day);
   if (!bonus && !canComplete(duty, day)) return null;
@@ -538,7 +541,7 @@ export function completeDuty(s: GameState, dutyId: string, now = new Date(), lat
   let honeyCrateUp = 0;
   if (isHoney) {
     base = Math.round(eff.exp * 2.5);
-    const hm = honeyModifier((duty.cadence as { due: string }).due, opts.honeyDay ?? day); // partner approvals use the day it was marked done
+    const hm = honeyModifier((duty.cadence as { due: string }).due, honeyPriceDay(s, (duty.cadence as { due: string }).due, opts.honeyDay ?? day)); // partner approvals use the day it was marked done
     honeyNote = hm.note;
     honeyCrateUp = hm.crateUp;
     if (hm.mod !== 0) {

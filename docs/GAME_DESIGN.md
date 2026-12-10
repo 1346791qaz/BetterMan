@@ -715,6 +715,21 @@ Each duty can have a When: Morning (until 11), Midday (11 to 5), Evening (5 on, 
 
 Arrange (the handle icon on the Duty Board) shows drag handles and a When tag on each row of Due today and Open. Each duty has one manual rank shared by every section, so the order holds as duties move between Due today and Open; rearranging one section keeps its place relative to the rest. Duties never arranged go last, and Open falls back to the soonest due date for them.
 
+## 17c8. Leave (built)
+
+For days the hero can't keep up: a conference, a camping trip. Taken from the strip on the Duty Board (today, tomorrow, or a date range up to 90 days ahead), or for yesterday from the review while it is still open. 3 leave days a month, unused days roll over up to 10. Days today or later can be given back.
+
+On a leave day:
+- No duty counts as missed: no Chain breaks, no Ward is spent, no slip for the nudge, no miss in the weekly reckoning.
+- Anything done still pays, grows its Chain and counts as on time for the week.
+- Every-N duties due on leave move to the first day back.
+- Weekly duties need fewer that week: target × (7 − leave days) / 7, rounded up (3 a week with 3 days off: 2).
+- The Daily Orders streak is held (bridged without Wards), not grown: Hold the line isn't marked on leave. If yesterday becomes leave after the streak already ended over it, the streak comes back.
+- Honey-Do overdue loss doesn't count leave days.
+- Home shows "On leave today".
+
+The cap keeps leave for real absences rather than lazy days; marking further back than yesterday isn't allowed for the same reason.
+
 ## 17d. Mentorship and Retirement (planned, not built)
 
 Problem: a busy job reaches Lv 50 in about 5 months while thin jobs barely move, and EXP earned at the cap does nothing.

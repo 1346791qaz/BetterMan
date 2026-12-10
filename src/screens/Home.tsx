@@ -1,3 +1,4 @@
+import { onLeave, takeLeave } from '../game/leave';
 import { AnimatePresence, motion } from 'motion/react';
 import { fx } from '../fx/fx';
 import { CONSUMABLES } from '../game/data';
@@ -86,7 +87,7 @@ export function Home() {
               {prog.done}<span style={{ color: 'rgba(255,255,255,.55)' }}>/</span>{prog.total}
             </span>
             <span style={{ padding: '4px 12px', borderRadius: 6, background: 'rgba(6,20,60,.7)', border: '1px solid rgba(170,210,255,.35)', fontSize: 11, fontWeight: 600, letterSpacing: '.16em', color: '#dbeaff' }}>
-              {prog.total === 0 ? 'NO DUTIES DUE TODAY' : prog.done === prog.total ? 'ALL DUTIES CLEARED' : 'DUTIES TODAY'}
+              {onLeave(s, day) ? 'ON LEAVE TODAY' : prog.total === 0 ? 'NO DUTIES DUE TODAY' : prog.done === prog.total ? 'ALL DUTIES CLEARED' : 'DUTIES TODAY'}
             </span>
           </div>
         </div>
@@ -298,6 +299,11 @@ function ReviewSheet({ s, onLater }: { s: GameState; onLater: () => void }) {
         <GhostButton onClick={onLater}>Decide later</GhostButton>
       </div>
       <p className="small muted" style={{ margin: '10px 0 0' }}>Checking off a duty for today also closes this review, using Auto-Ward.</p>
+      {(s.leave?.bank ?? 0) > 0 && (
+        <GhostButton style={{ marginTop: 10 }} onClick={() => { fx.ward(); act((g) => takeLeave(g, [g.pendingReview!.day])); }}>
+          I was out: take yesterday as leave ({s.leave!.bank} left)
+        </GhostButton>
+      )}
     </Sheet>
   );
 }

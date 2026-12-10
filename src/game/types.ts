@@ -177,6 +177,8 @@ export interface GameState {
   weekResult?: { key: string; done: number; missed: number; tier: number };
   /** Daily Orders: today's progress and the check-in streak. */
   orders?: Orders;
+  /** Leave days taken (recent and booked), days available, and the last month leave was granted. */
+  leave?: { days: string[]; bank: number; month: string };
   /** The player's partner: a PIN-locked view on this phone for setting and approving Honey-Dos. */
   partner?: { name: string; pinHash: string; pinSalt: string };
   /** The last batch the partner approved, shown once on Home. */
@@ -192,6 +194,7 @@ export interface Orders {
   streak: number;
   best: number;
   streakDay?: string; // last day that counted toward the streak (or was held by a Ward)
+  lost?: { streak: number; streakDay: string }; // the streak that just ended, in case leave covers the gap after all
 }
 
 export interface CompletionResult {

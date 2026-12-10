@@ -1,5 +1,6 @@
 import { addDays, clampRarity, daysBetween, fmt, newSeed, RARITY_NAMES, uid, weekKey } from './core';
 import { GATHER_HOLD_CAP, todayProgress, wardCap } from './engine';
+import { leaveBetween, onLeave } from './leave';
 import type { Duty, GameState, OrderKey, Orders, Rarity } from './types';
 
 /**
@@ -117,7 +118,7 @@ export const ORDERS: { key: OrderKey; name: string; text: string; icon: string }
 /** Streak days with a milestone crate. */
 export const STREAK_MILESTONES: [number, Rarity][] = [[7, 2], [14, 2], [30, 3], [60, 3], [100, 4]];
 
-const fresh = (day: string, o?: Orders): Orders => ({ day, done: [], claimed: [], streak: o?.streak ?? 0, best: o?.best ?? 0, streakDay: o?.streakDay });
+const fresh = (day: string, o?: Orders): Orders => ({ day, done: [], claimed: [], streak: o?.streak ?? 0, best: o?.best ?? 0, streakDay: o?.streakDay, ...(o?.lost ? { lost: o.lost } : {}) });
 
 /** How many of today's due duties Hold the line needs. */
 export function holdNeed(s: GameState, day: string) {
@@ -144,15 +145,16 @@ export function rollOrders(s: GameState, day: string) {
   if (o.claimed.length === ORDERS.length && !o.bonusClaimed) claimOrderBonus(s);
   const yesterday = addDays(day, -1);
   if (o.streak > 0 && o.streakDay && o.streakDay < yesterday) {
-    let gap = daysBetween(o.streakDay, yesterday);
+    let gap = daysBetween(o.streakDay, yesterday) - leaveBetween(s, o.streakDay, yesterday); // leave days hold the streak
     let used = 0;
     while (gap > 0 && o.streak >= 2 && s.settings.autoWard && s.hero.wards > 0) { s.hero.wards--; gap--; used++; }
     if (gap === 0) {
       o.streakDay = yesterday;
-      journal(s, 'ward', `${used === 1 ? 'A Ward' : `${used} Wards`} held your ${o.streak}-day Orders streak.`);
+      if (used) journal(s, 'ward', `${used === 1 ? 'A Ward' : `${used} Wards`} held your ${o.streak}-day Orders streak.`);
     } else {
       if (used) s.hero.wards += used; // not enough Wards to bridge the gap: keep them
       journal(s, 'chain', `Orders streak ended at ${o.streak} days.`);
+      o.lost = { streak: o.streak, streakDay: o.streakDay };
       o.streak = 0;
     }
   }
@@ -179,6 +181,7 @@ export function markOrder(s: GameState, key: OrderKey, day: string) {
 /** Re-check the orders that depend on the board (Hold the line). Report in is marked on every app open. */
 export function checkOrders(s: GameState, day: string) {
   markOrder(s, 'checkin', day);
+  if (onLeave(s, day)) return; // on leave the streak is held, not grown
   const h = holdNeed(s, day);
   if (h.done >= h.need) markOrder(s, 'hold', day);
 }

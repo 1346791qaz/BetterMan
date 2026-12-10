@@ -12,6 +12,8 @@ import { isPartnerDuty, pendingHoneyDos, rewardText, submitHoneyDo } from '../ga
 import { Icon } from '../ui/Icon';
 import { Divider, JobBadge, Screen } from '../ui/kit';
 import { Tip } from '../ui/Tutorial';
+import { LeaveSheet, LeaveStrip } from '../ui/Leave';
+import { honeyPriceDay, weekTarget } from '../game/leave';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -19,7 +21,7 @@ function previewExp(s: GameState, d: Duty, day: string) {
   const b = bonuses(s, d.jobId);
   const eff = EFFORTS[d.effort];
   if (d.cadence.type === 'honeydo') {
-    const early = daysBetween(day, d.cadence.due);
+    const early = daysBetween(honeyPriceDay(s, d.cadence.due, day), d.cadence.due); // overdue days on leave don't count
     const mod = early >= 3 ? 0.25 : early > 0 ? 0.1 : early === 0 ? 0 : Math.max(-0.5, 0.1 * early);
     return Math.round(eff.exp * 2.5 * (1 + mod) * (1 + b.jobExp / 100));
   }
@@ -30,7 +32,7 @@ function previewExp(s: GameState, d: Duty, day: string) {
   return Math.round(eff.exp * (1 + chain) * mom * (1 + b.jobExp / 100));
 }
 
-function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
+function dueText(s: GameState, d: Duty, day: string, st: DutyStatus, reset: number) {
   const c = d.cadence;
   if (c.type === 'honeydo') {
     if (d.pending) return 'Waiting for approval';
@@ -40,7 +42,8 @@ function dueText(d: Duty, day: string, st: DutyStatus, reset: number) {
   }
   if (c.type === 'weekly') {
     const count = d.weekKey === weekKey(day) ? d.weekCount ?? 0 : 0;
-    return `${count} of ${c.perWeek} this week`;
+    const target = weekTarget(s, c.perWeek, day);
+    return `${count} of ${target} this week${target < c.perWeek ? ' (leave)' : ''}`;
   }
   if (c.type === 'every') {
     if (st === 'skipped') return 'Skipped, Chain held';
@@ -61,6 +64,7 @@ export function Duties({ honey }: { honey?: boolean }) {
   const [mode, setMode] = useState<'duties' | 'honey'>(honey ? 'honey' : 'duties');
   const [filter, setFilter] = useState<string>('all');
   const [arrange, setArrange] = useState(false);
+  const [leave, setLeave] = useState(false);
   const day = today(s);
   const list = s.duties.filter((d) => !d.archived && (filter === 'all' || d.jobId === filter));
 
@@ -109,6 +113,7 @@ export function Duties({ honey }: { honey?: boolean }) {
           </div>
         </div>
       )}
+      {mode === 'duties' && !arrange && <LeaveStrip s={s} onOpen={() => setLeave(true)} />}
       {arrange && (
         <p className="small muted" style={{ margin: 0 }}>
           Drag the handle to reorder. Tap the time tag to set when in the day a duty belongs.{filter !== 'all' ? ' Only the duties shown move.' : ''}
@@ -124,6 +129,7 @@ export function Duties({ honey }: { honey?: boolean }) {
           )}
         </div>
       ))}
+      <AnimatePresence>{leave && <LeaveSheet s={s} onClose={() => setLeave(false)} />}</AnimatePresence>
     </Screen>
   );
 }
@@ -178,7 +184,7 @@ function DutyRow({ duty, day, preview }: { duty: Duty; day: string; preview: num
         <span className="grow col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15, textDecoration: (st === 'done' && duty.cadence.type !== 'every') || st === 'finished' ? 'line-through' : undefined }}>{duty.name}</span>
           <span className="small" style={{ color: 'var(--muted)' }}>
-            {askDone ? <span style={{ color: '#f0d48e' }}>{partner ? `Mark as done? ${s.partner?.name ?? 'Your partner'} approves the rewards.` : "Mark as done? This can't be undone."}</span> : askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}{partner ? <span style={{ color: '#f0a0b8' }}> · From {s.partner?.name}: {rewardText(duty)}</span> : null}</>}
+            {askDone ? <span style={{ color: '#f0d48e' }}>{partner ? `Mark as done? ${s.partner?.name ?? 'Your partner'} approves the rewards.` : "Mark as done? This can't be undone."}</span> : askSkip ? <span style={{ color: '#cfe3ff' }}>No reward, Chain held · {skipsLeft(duty, day)} skip{skipsLeft(duty, day) === 1 ? '' : 's'} left this week</span> : <>{job.name} · {bonusToday ? 'Bonus done today' : dueText(s, duty, day, st, s.settings.dayResetHour)}{bonusable ? ' · extra welcome' : ''}{partner ? <span style={{ color: '#f0a0b8' }}> · From {s.partner?.name}: {rewardText(duty)}</span> : null}</>}
             {!askSkip && !askDone && !isHoney && duty.chain > 0 && <span style={{ color: breaking ? '#f2a36b' : 'var(--gold)' }}> · Chain ×{duty.chain} · +{chainPct(s, duty)}% EXP</span>}
           </span>
         </span>

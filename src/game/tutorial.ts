@@ -119,6 +119,7 @@ export const GLOSSARY: { term: string; text: string }[] = [
   { term: 'Bonus completion', text: 'Upkeep duties can be done extra on rest days, once a day, for full rewards. The Chain and schedule stay as they are.' },
   { term: 'Crate', text: 'Loot box earned only by doing things. Rarity: Common, Uncommon, Rare, Epic, Legendary.' },
   { term: 'Boon', text: 'A real-world treat you defined. Earned by a strong week (70%+ of duties on time); claim it when you take it.' },
+  { term: 'Leave', text: 'Days you can\'t keep up (a trip, a conference). Nothing breaks on leave, and whatever you still do counts. 3 a month, up to 10 saved. Take it on the Duty Board, or for yesterday from the review.' },
   { term: 'Partner', text: 'Your partner\'s PIN-locked view. They set Honey-Dos and choose the reward; when you mark one done, the rewards wait until they approve.' },
   { term: 'Favor', text: 'Earned per job group with each duty. Travellers ask for them.' },
   { term: 'Crowns', text: 'Gold. Spend at the Bazaar and Workbench.' },
