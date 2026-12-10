@@ -51,6 +51,7 @@ describe('leave', () => {
     const r = completeDuty(s, d.id, at('2026-12-01'))!;
     expect(r.chain).toBe(2);
     expect(r.exp).toBeGreaterThan(0);
+    expect(s.weeks?.['2026-11-30']).toEqual({ done: 1, missed: 0 }); // but leave days are left out of the week's Boon
   });
 
   it('moves every-N duties due on leave to the first day back', () => {

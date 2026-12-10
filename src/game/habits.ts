@@ -1,6 +1,6 @@
 import { addDays, clampRarity, daysBetween, fmt, newSeed, RARITY_NAMES, uid, weekKey } from './core';
 import { GATHER_HOLD_CAP, todayProgress, wardCap } from './engine';
-import { leaveBetween } from './leave';
+import { leaveBetween, onLeave } from './leave';
 import type { Duty, GameState, OrderKey, Orders, Rarity } from './types';
 
 /**
@@ -16,9 +16,10 @@ const journal = (s: GameState, kind: string, text: string) => {
 };
 
 // ======================= The weekly reckoning =======================
-/** Count an on-time duty (done) or a miss for the week containing `day`. Honey-Dos don't count. */
+/** Count an on-time duty (done) or a miss for the week containing `day`. Honey-Dos and leave-day completions don't count. */
 export function tally(s: GameState, d: Duty, day: string, field: 'done' | 'missed', n = 1) {
   if (d.cadence.type === 'honeydo' || !n) return;
+  if (field === 'done' && onLeave(s, day)) return; // leave days are left out of the week's Boon entirely
   const k = weekKey(day);
   const w = ((s.weeks ??= {})[k] ??= { done: 0, missed: 0 });
   w[field] = Math.max(0, w[field] + n);

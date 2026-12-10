@@ -37,7 +37,7 @@ export function LeaveSheet({ s, onClose }: { s: GameState; onClose: () => void }
   return (
     <Sheet title="Leave" onClose={onClose}>
       <p className="small muted" style={{ margin: 0 }}>
-        For days you can't keep up, like a conference or a camping trip. On leave nothing breaks: no Chain breaks, no Ward is spent, the week and your Orders streak hold. Anything you still do pays and grows its Chain.
+        For days you can't keep up, like a conference or a camping trip. On leave nothing breaks: no Chain breaks, no Ward is spent, and your Orders streak holds. Leave days are left out of the week's Boon. Anything you still do pays and grows its Chain.
       </p>
       <div className="panel row" style={{ gap: 10, background: 'var(--panel-2)' }}>
         <Icon name="moon" color="#f0d48e" />

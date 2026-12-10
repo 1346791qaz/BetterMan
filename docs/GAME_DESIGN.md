@@ -720,8 +720,9 @@ Arrange (the handle icon on the Duty Board) shows drag handles and a When tag on
 For days the hero can't keep up: a conference, a camping trip. Taken from the strip on the Duty Board (today, tomorrow, or a date range up to 90 days ahead), or for yesterday from the review while it is still open. 3 leave days a month, unused days roll over up to 10. Days today or later can be given back.
 
 On a leave day:
-- No duty counts as missed: no Chain breaks, no Ward is spent, no slip for the nudge, no miss in the weekly reckoning.
-- Anything done still pays, grows its Chain and counts as on time for the week.
+- No duty counts as missed: no Chain breaks, no Ward is spent, no slip for the nudge.
+- Leave days are left out of the weekly reckoning entirely: neither misses nor completions count toward the Boon. (Weekly duties are still judged on Sunday against their reduced target.)
+- Anything done still pays and grows its Chain.
 - Every-N duties due on leave move to the first day back.
 - Weekly duties need fewer that week: target × (7 − leave days) / 7, rounded up (3 a week with 3 days off: 2).
 - The Daily Orders streak is held: a leave day without Hold the line is bridged without Wards, and holding the line on leave still counts and grows it. If yesterday becomes leave after the streak already ended over it, the streak comes back.
